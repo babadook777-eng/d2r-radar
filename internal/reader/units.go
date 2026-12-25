@@ -7,16 +7,18 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 
 	"d2rradar/internal/profile"
 )
 
 type walkedUnit struct {
-	u       Unit
-	addr    uint64
-	invPtr  uint64
-	pathPtr uint64
-	dataPtr uint64
+	u        Unit
+	addr     uint64
+	invPtr   uint64
+	pathPtr  uint64
+	dataPtr  uint64
+	levelPtr uint64
 }
 
 func fieldValue(buf []byte, f profile.Field) uint64 {
@@ -43,7 +45,7 @@ func (r *Reader) fieldU64(buf []byte, name string) uint64 {
 
 // walkUnitType iterates all configured buckets of a unit category with visited,
 // per-bucket maxNodesPerBucket and limit bounds, checking each node's unitType.
-func (r *Reader) walkUnitType(ctx context.Context, unitType uint32, limit int) ([]walkedUnit, []string, bool) {
+func (r *Reader) walkUnitType(ctx context.Context, unitType uint32, limit int, sess *snapshotSession) ([]walkedUnit, []string, bool) {
 	out := []walkedUnit{}
 	var warns []string
 	ut := r.p.UnitTable
@@ -52,7 +54,7 @@ func (r *Reader) walkUnitType(ctx context.Context, unitType uint32, limit int) (
 	if !ok || !g.Available() {
 		return out, []string{"unit table global is missing or unavailable"}, false
 	}
-	tableAddr, err := r.globalAddr(g)
+	tableAddr, err := r.globalAddr(g, sess)
 	if err != nil {
 		return out, []string{fmt.Sprintf("unit table global resolve failed: %v", err)}, false
 	}
@@ -62,9 +64,14 @@ func (r *Reader) walkUnitType(ctx context.Context, unitType uint32, limit int) (
 	}
 	catBase := tableAddr + catBytes
 	bucketSize := uint64(ut.Buckets) * 8
-	heads, err := r.read(catBase, int(bucketSize))
-	if err != nil {
-		return out, []string{fmt.Sprintf("unit table category %d bucket array read failed", unitType)}, false
+	var heads []byte
+	if sess != nil && catBase == sess.utPreflightAddr && uint64(len(sess.utPreflightHeads)) == bucketSize {
+		heads = sess.utPreflightHeads
+	} else {
+		heads, err = r.read(catBase, int(bucketSize))
+		if err != nil {
+			return out, []string{fmt.Sprintf("unit table category %d bucket array read failed", unitType)}, false
+		}
 	}
 
 	nextField := r.p.Unit.Fields[ut.NextField]
@@ -105,15 +112,16 @@ func (r *Reader) walkUnitType(ctx context.Context, unitType uint32, limit int) (
 				ptr = nextPtr
 				continue
 			}
-			u, warnsU := r.parseUnit(ub)
+			u, levelPtr, warnsU := r.parseUnit(ub)
 			warns = append(warns, warnsU...)
 			invPtr := r.fieldU64(ub, "inventoryPtr")
 			out = append(out, walkedUnit{
-				u:       u,
-				addr:    ptr,
-				invPtr:  invPtr,
-				pathPtr: r.fieldU64(ub, "pathPtr"),
-				dataPtr: r.fieldU64(ub, "unitDataPtr"),
+				u:        u,
+				addr:     ptr,
+				invPtr:   invPtr,
+				pathPtr:  r.fieldU64(ub, "pathPtr"),
+				dataPtr:  r.fieldU64(ub, "unitDataPtr"),
+				levelPtr: levelPtr,
 			})
 			ptr = nextPtr
 		}
@@ -128,8 +136,9 @@ func unitIsCorpse(unitType uint32, flag, inventoryPtr uint64, x, y int) bool {
 	return flag != 0
 }
 
-func (r *Reader) parseUnit(ub []byte) (Unit, []string) {
+func (r *Reader) parseUnit(ub []byte) (Unit, uint64, []string) {
 	var warns []string
+	var levelPtr uint64
 	corpseFlag := r.fieldU64(ub, "isCorpse")
 	u := Unit{
 		UnitType:   uint32(r.fieldU64(ub, "unitType")),
@@ -190,7 +199,7 @@ func (r *Reader) parseUnit(ub []byte) (Unit, []string) {
 		}
 		// Player area pointer chain: path -> room -> roomExt -> level -> area u32.
 		if u.UnitType == 0 {
-			u.Area = r.readPlayerArea(pathPtr)
+			u.Area, levelPtr = r.readPlayerAreaLevel(pathPtr)
 		}
 	}
 	u.AreaName = areaDisplayName(r.p.Display.Areas, u.Area)
@@ -204,7 +213,7 @@ func (r *Reader) parseUnit(ub []byte) (Unit, []string) {
 		stats, sWarns := r.readStats(stEx)
 		warns = append(warns, sWarns...)
 		u.Stats = stats
-		u.StatValues = buildStatValues(stats, r.p.Stats.IDs)
+		u.StatValues = buildStatValuesMap(stats, r.statNamesMap())
 		applyStatSummaries(&u, stats, r.p.Stats.IDs)
 
 		words := r.p.States.Words
@@ -225,10 +234,15 @@ func (r *Reader) parseUnit(ub []byte) (Unit, []string) {
 		u.LeftSkill, u.RightSkill = left, right
 		warns = append(warns, lrWarns...)
 	}
-	return u, warns
+	return u, levelPtr, warns
 }
 
 func (r *Reader) readPlayerArea(pathPtr uint64) uint32 {
+	area, _ := r.readPlayerAreaLevel(pathPtr)
+	return area
+}
+
+func (r *Reader) readPlayerAreaLevel(pathPtr uint64) (uint32, uint64) {
 	ps := r.p.Paths
 	readPtrStep := func(addr uint64, off profile.Hex) (uint64, bool) {
 		v, err := r.readU64(addr + uint64(off))
@@ -239,21 +253,21 @@ func (r *Reader) readPlayerArea(pathPtr uint64) uint32 {
 	}
 	room, ok := readPtrStep(pathPtr, ps.RoomOffset)
 	if !ok {
-		return 0
+		return 0, 0
 	}
 	roomExt, ok := readPtrStep(room, ps.RoomExtOffset)
 	if !ok {
-		return 0
+		return 0, 0
 	}
 	level, ok := readPtrStep(roomExt, ps.LevelOffset)
 	if !ok {
-		return 0
+		return 0, 0
 	}
 	area, err := r.readU32(level + uint64(ps.AreaOffset))
 	if err != nil {
-		return 0
+		return 0, level
 	}
-	return area
+	return area, level
 }
 
 func (r *Reader) readStats(stEx uint64) ([]Stat, []string) {
@@ -261,8 +275,7 @@ func (r *Reader) readStats(stEx uint64) ([]Stat, []string) {
 	var warns []string
 	rs := s.RecordSize
 
-	fPtr, _ := r.readU64(stEx + uint64(s.FullPtr))
-	fCnt, _ := r.readU64(stEx + uint64(s.FullCount))
+	fPtr, _, fCnt, _ := r.readPairU64(stEx, s.FullPtr, s.FullCount)
 	var chosenPtr, chosenCnt uint64
 	if validStatList(fPtr, fCnt, s.MaxCount, rs) {
 		chosenPtr, chosenCnt = fPtr, fCnt
@@ -270,8 +283,7 @@ func (r *Reader) readStats(stEx uint64) ([]Stat, []string) {
 		if fPtr != 0 && fCnt > uint64(s.MaxCount) {
 			warns = append(warns, "full stat list count exceeds maxCount; fell back to base list")
 		}
-		bPtr, _ := r.readU64(stEx + uint64(s.BasePtr))
-		bCnt, _ := r.readU64(stEx + uint64(s.BaseCount))
+		bPtr, _, bCnt, _ := r.readPairU64(stEx, s.BasePtr, s.BaseCount)
 		if !validStatList(bPtr, bCnt, s.MaxCount, rs) {
 			return []Stat{}, warns
 		}
@@ -283,15 +295,52 @@ func (r *Reader) readStats(stEx uint64) ([]Stat, []string) {
 		return []Stat{}, append(warns, "stat list records read failed")
 	}
 	stats := parseStatRecords(buf, rs, r.shiftByID)
-	applyStatNames(stats, r.p.Stats.IDs)
+	applyStatNamesMap(stats, r.statNamesMap())
 	return stats, warns
+}
+
+// readPairU64 reads two nearby u64 fields with one native read when their byte
+// span is bounded and small, falling back to independent reads to preserve
+// partial-failure behavior.
+func (r *Reader) readPairU64(base uint64, offA, offB profile.Hex) (uint64, error, uint64, error) {
+	a, b := uint64(offA), uint64(offB)
+	if a <= b && b-a <= 56 {
+		if buf, err := r.read(base+a, int(b-a)+8); err == nil && len(buf) >= int(b-a)+8 {
+			return binary.LittleEndian.Uint64(buf[0:]), nil, binary.LittleEndian.Uint64(buf[b-a:]), nil
+		}
+	} else if b < a && a-b <= 56 {
+		if buf, err := r.read(base+b, int(a-b)+8); err == nil && len(buf) >= int(a-b)+8 {
+			return binary.LittleEndian.Uint64(buf[a-b:]), nil, binary.LittleEndian.Uint64(buf[0:]), nil
+		}
+	}
+	va, errA := r.readU64(base + a)
+	vb, errB := r.readU64(base + b)
+	return va, errA, vb, errB
+}
+
+// readPairU32 reads two nearby u32 fields in one bounded read (span <= 64 bytes),
+// falling back to independent reads on failure or wide separation.
+func (r *Reader) readPairU32(base uint64, offA, offB profile.Hex) (uint32, error, uint32, error) {
+	a, b := uint64(offA), uint64(offB)
+	if a <= b && b-a <= 60 {
+		if buf, err := r.read(base+a, int(b-a)+4); err == nil && len(buf) >= int(b-a)+4 {
+			return binary.LittleEndian.Uint32(buf[0:]), nil, binary.LittleEndian.Uint32(buf[b-a:]), nil
+		}
+	} else if b < a && a-b <= 60 {
+		if buf, err := r.read(base+b, int(a-b)+4); err == nil && len(buf) >= int(a-b)+4 {
+			return binary.LittleEndian.Uint32(buf[a-b:]), nil, binary.LittleEndian.Uint32(buf[0:]), nil
+		}
+	}
+	va, errA := r.readU32(base + a)
+	vb, errB := r.readU32(base + b)
+	return va, errA, vb, errB
 }
 
 func skillDisplayName(id uint16, names map[uint16]string) string {
 	if name := names[id]; name != "" {
 		return name
 	}
-	return "skill_" + fmt.Sprint(id)
+	return "skill_" + strconv.Itoa(int(id))
 }
 
 func buildSkillList(skills map[uint16]Skill) []Skill {

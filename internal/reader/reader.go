@@ -31,7 +31,17 @@ type Reader struct {
 	base      uint64
 	nextID    uint64
 	shiftByID map[uint16]uint
+	// statNames is immutable display metadata derived from the cloned profile.
+	statNames map[uint16]string
 	readMem   func(addr uint64, size int) ([]byte, error) // test seam; nil uses winmem.Process
+}
+
+// snapshotSession holds only per-snapshot resolution/reuse scratch. It is never
+// stored on Reader, so dynamic pointers/values cannot leak across snapshots.
+type snapshotSession struct {
+	slots            map[uint64]uint64 // pointer global slot address -> resolved pointer
+	utPreflightAddr  uint64
+	utPreflightHeads []byte
 }
 
 // New creates a lazy reader. Attachment happens on first Snapshot (and retried
@@ -49,6 +59,7 @@ func New(p *profile.Profile, characterName string, pid uint32) (*Reader, error) 
 		characterName: characterName,
 		pid:           pid,
 		shiftByID:     shiftMap(pc),
+		statNames:     statDisplayNames(pc.Stats.IDs),
 	}, nil
 }
 
@@ -177,13 +188,25 @@ func (r *Reader) readU8(addr uint64) (uint8, error) {
 }
 
 // globalAddr resolves a configured global per its access rule (direct/pointer/doublePointer).
-func (r *Reader) globalAddr(g profile.Global) (uint64, error) {
+func (r *Reader) globalAddr(g profile.Global, sess *snapshotSession) (uint64, error) {
 	if !g.Available() {
 		return 0, errors.New("global is unavailable")
 	}
 	addr := r.base + uint64(g.RVA)
 	if addr < r.base {
 		return 0, errors.New("global address overflow")
+	}
+	if sess != nil && g.Access != "direct" {
+		if v, ok := sess.slots[addr]; ok && v != 0 {
+			return v, nil
+		}
+	}
+	cacheSlot := sess != nil && g.Access != "direct"
+	store := func(v uint64, err error) (uint64, error) {
+		if err == nil && v != 0 && cacheSlot {
+			sess.slots[addr] = v
+		}
+		return v, err
 	}
 	switch g.Access {
 	case "direct":
@@ -196,7 +219,7 @@ func (r *Reader) globalAddr(g profile.Global) (uint64, error) {
 		if v == 0 {
 			return 0, errors.New("global pointer is null")
 		}
-		return v, nil
+		return store(v, nil)
 	case "doublePointer":
 		v1, err := r.readU64(addr)
 		if err != nil || v1 == 0 {
@@ -206,21 +229,35 @@ func (r *Reader) globalAddr(g profile.Global) (uint64, error) {
 		if err != nil || v2 == 0 {
 			return 0, errors.New("global double pointer level 2 null/read failed")
 		}
-		return v2, nil
+		return store(v2, nil)
 	default:
 		return 0, fmt.Errorf("unsupported global access %q", g.Access)
 	}
 }
 
+func (r *Reader) statNamesMap() map[uint16]string {
+	if r.statNames == nil {
+		r.statNames = statDisplayNames(r.p.Stats.IDs)
+	}
+	return r.statNames
+}
+
 // validateUnitTableRead proves that the current handle can read the core table.
 // Without this guard a stale handle could produce an empty snapshot with stale=false.
-func (r *Reader) validateUnitTableRead() error {
-	addr, err := r.namedGlobalAddr("UnitTable")
+func (r *Reader) validateUnitTableRead(sess *snapshotSession) error {
+	addr, err := r.namedGlobalAddr("UnitTable", sess)
 	if err != nil {
 		return err
 	}
-	_, err = r.read(addr, int(r.p.UnitTable.Buckets)*8)
-	return err
+	buf, err := r.read(addr, int(r.p.UnitTable.Buckets)*8)
+	if err != nil {
+		return err
+	}
+	if sess != nil {
+		sess.utPreflightAddr = addr
+		sess.utPreflightHeads = buf
+	}
+	return nil
 }
 
 // Snapshot captures a fresh read-only snapshot bounded by types and limit.
@@ -236,7 +273,8 @@ func (r *Reader) Snapshot(ctx context.Context, types []uint32, limit int) (Snaps
 	if _, err := r.ensureBaseLocked(); err != nil {
 		return Snapshot{}, fmt.Errorf("attach failed: %w", err)
 	}
-	if err := r.validateUnitTableRead(); err != nil {
+	sess := &snapshotSession{slots: make(map[uint64]uint64)}
+	if err := r.validateUnitTableRead(sess); err != nil {
 		return Snapshot{}, fmt.Errorf("core UnitTable read failed: %w", err)
 	}
 
@@ -251,13 +289,13 @@ func (r *Reader) Snapshot(ctx context.Context, types []uint32, limit int) (Snaps
 	snap.SnapshotID = r.nextID
 
 	// Main player scan always includes type-0 players.
-	players, pWarns, _ := r.walkUnitType(ctx, 0, maxMainScanPlayers)
+	players, pWarns, mainTrunc := r.walkUnitType(ctx, 0, maxMainScanPlayers, sess)
 	if ctx.Err() != nil {
 		return Snapshot{}, ctx.Err()
 	}
 	snap.Warnings = append(snap.Warnings, pWarns...)
 
-	var mainPathPtr uint64
+	var mainPathPtr, mainLevelPtr uint64
 	mainIdx := -1
 	if r.characterName != "" {
 		for i, w := range players {
@@ -289,15 +327,16 @@ func (r *Reader) Snapshot(ctx context.Context, types []uint32, limit int) (Snaps
 		mu.IsMain = true
 		snap.MainPlayer = &mu
 		mainPathPtr = players[mainIdx].pathPtr
+		mainLevelPtr = players[mainIdx].levelPtr
 	}
 
-	client, cWarns := r.readClient(isReadyMain(snap.MainPlayer))
+	client, cWarns := r.readClient(isReadyMain(snap.MainPlayer), sess)
 	snap.Warnings = append(snap.Warnings, cWarns...)
 
 	kb, kbWarns := r.readKeyBindings()
 	snap.Warnings = append(snap.Warnings, kbWarns...)
 	client.KeyBindings = kb
-	hot, hotWarns := r.readHotbar(kb)
+	hot, hotWarns := r.readHotbar(kb, client.Expansion, sess)
 	snap.Warnings = append(snap.Warnings, hotWarns...)
 	client.Hotbar = hot
 	snap.Client = client
@@ -312,6 +351,8 @@ func (r *Reader) Snapshot(ctx context.Context, types []uint32, limit int) (Snaps
 	limitHit := false
 	var type1Walked []walkedUnit
 	type1Complete := false
+	var type4Walked []walkedUnit
+	type4Complete := false
 	for _, t := range types {
 		if seenTypes[t] {
 			continue
@@ -322,13 +363,28 @@ func (r *Reader) Snapshot(ctx context.Context, types []uint32, limit int) (Snaps
 			limitHit = true
 			break
 		}
-		walked, wWarns, truncated := r.walkUnitType(ctx, t, remaining)
+		var (
+			walked    []walkedUnit
+			wWarns    []string
+			truncated bool
+		)
+		if t == 0 && !mainTrunc && remaining > len(players) {
+			// Full player list is already known and fits strictly below the
+			// remaining cap, so a second walk cannot truncate or warn differently.
+			walked = players
+		} else {
+			walked, wWarns, truncated = r.walkUnitType(ctx, t, remaining, sess)
+		}
 		if ctx.Err() != nil {
 			return Snapshot{}, ctx.Err()
 		}
 		if t == 1 && !truncated {
 			type1Walked = walked
 			type1Complete = true
+		}
+		if t == 4 && !truncated {
+			type4Walked = walked
+			type4Complete = true
 		}
 		snap.Warnings = append(snap.Warnings, wWarns...)
 		for _, w := range walked {
@@ -350,12 +406,12 @@ func (r *Reader) Snapshot(ctx context.Context, types []uint32, limit int) (Snaps
 		if client.LegacyGraphics != nil {
 			legacyGraphics = *client.LegacyGraphics
 		}
-		inv, eq, mercEq, iWarns := r.readInventoryItems(ctx, legacyGraphics, mp, players)
+		inv, eq, mercEq, iWarns := r.readInventoryItems(ctx, legacyGraphics, mp, players, type4Walked, type4Complete, sess)
 		snap.Warnings = append(snap.Warnings, iWarns...)
 		mp.Inventory, mp.EquippedItems = inv, eq
 		mp.Corpse = buildCorpseInfo(players, client.Hover, r.p.Display)
 
-		merc, mWarns := r.readMercenary(ctx, mp, mercEq, type1Walked, type1Complete)
+		merc, mWarns := r.readMercenary(ctx, mp, mercEq, type1Walked, type1Complete, sess)
 		snap.Warnings = append(snap.Warnings, mWarns...)
 		mp.Mercenary = merc
 
@@ -371,7 +427,7 @@ func (r *Reader) Snapshot(ctx context.Context, types []uint32, limit int) (Snaps
 		snap.Warnings = append(snap.Warnings, rWarns...)
 		mp.Roster = ros
 
-		seed, seedWarns := r.readMapSeed(mainPathPtr)
+		seed, seedWarns := r.readMapSeed(mainPathPtr, mainLevelPtr)
 		snap.Warnings = append(snap.Warnings, seedWarns...)
 		mp.MapSeed = seed
 	}
@@ -395,14 +451,14 @@ func dedupWarnings(in []string, capN int) []string {
 	return out
 }
 
-func (r *Reader) readClient(mainReady bool) (Client, []string) {
+func (r *Reader) readClient(mainReady bool, sess *snapshotSession) (Client, []string) {
 	c := Client{InGame: mainReady, Menus: make(map[string]bool, len(r.p.Client.Menus))}
 	var warns []string
 	for name := range r.p.Client.Menus {
 		c.Menus[name] = false
 	}
 
-	if addr, err := r.namedGlobalAddr("FPS"); err != nil {
+	if addr, err := r.namedGlobalAddr("FPS", sess); err != nil {
 		warns = append(warns, "client FPS global unavailable")
 	} else if v, err := r.readU32(addr); err == nil {
 		iv := int(v)
@@ -411,7 +467,7 @@ func (r *Reader) readClient(mainReady bool) (Client, []string) {
 		warns = append(warns, "client FPS read failed")
 	}
 
-	if addr, err := r.namedGlobalAddr("Ping"); err != nil {
+	if addr, err := r.namedGlobalAddr("Ping", sess); err != nil {
 		warns = append(warns, "client Ping global unavailable")
 	} else if v, err := r.readU32(addr + uint64(r.p.Client.PingOffset)); err == nil {
 		iv := int(v)
@@ -420,7 +476,7 @@ func (r *Reader) readClient(mainReady bool) (Client, []string) {
 		warns = append(warns, "client ping read failed")
 	}
 
-	if addr, err := r.namedGlobalAddr("Expansion"); err != nil {
+	if addr, err := r.namedGlobalAddr("Expansion", sess); err != nil {
 		warns = append(warns, "client Expansion global unavailable")
 	} else if v, err := r.readU8(addr + uint64(r.p.Client.ExpansionOffset)); err == nil {
 		c.Expansion = &v
@@ -428,7 +484,7 @@ func (r *Reader) readClient(mainReady bool) (Client, []string) {
 		warns = append(warns, "client expansion read failed")
 	}
 
-	if addr, err := r.namedGlobalAddr("LegacyGraphics"); err != nil {
+	if addr, err := r.namedGlobalAddr("LegacyGraphics", sess); err != nil {
 		warns = append(warns, "client LegacyGraphics global unavailable")
 	} else if v, err := r.readU8(addr); err == nil {
 		b := v != 0
@@ -438,7 +494,7 @@ func (r *Reader) readClient(mainReady bool) (Client, []string) {
 	}
 
 	// Menu flag bytes: relative to UIArrayBase when configured; otherwise UI minus MapShown offset.
-	menuBase, menuErr := r.menuBaseAddr()
+	menuBase, menuErr := r.menuBaseAddr(sess)
 	if menuErr != nil {
 		warns = append(warns, "client menu base unavailable")
 	} else if buf, err := r.read(menuBase, int(r.p.Client.MenuBufferSize)); err == nil {
@@ -452,7 +508,7 @@ func (r *Reader) readClient(mainReady bool) (Client, []string) {
 	}
 
 	// Hover struct: flag u16, unitType u32, unitID u32 at configured offsets.
-	if addr, err := r.namedGlobalAddr("Hover"); err != nil {
+	if addr, err := r.namedGlobalAddr("Hover", sess); err != nil {
 		warns = append(warns, "client Hover global unavailable")
 	} else if buf, err := r.read(addr, r.p.Client.HoverReadSize); err == nil {
 		cl := r.p.Client
@@ -469,23 +525,23 @@ func (r *Reader) readClient(mainReady bool) (Client, []string) {
 	return c, warns
 }
 
-func (r *Reader) namedGlobalAddr(name string) (uint64, error) {
+func (r *Reader) namedGlobalAddr(name string, sess *snapshotSession) (uint64, error) {
 	g, err := r.p.Global(name)
 	if err != nil {
 		return 0, err
 	}
-	return r.globalAddr(g)
+	return r.globalAddr(g, sess)
 }
 
-func (r *Reader) menuBaseAddr() (uint64, error) {
+func (r *Reader) menuBaseAddr(sess *snapshotSession) (uint64, error) {
 	if g, ok := r.p.Globals["UIArrayBase"]; ok && g.Available() {
-		return r.globalAddr(g)
+		return r.globalAddr(g, sess)
 	}
 	g, err := r.p.Global("UI")
 	if err != nil || !g.Available() {
 		return 0, errors.New("menu base global missing")
 	}
-	uiAddr, err := r.globalAddr(g)
+	uiAddr, err := r.globalAddr(g, sess)
 	if err != nil {
 		return 0, err
 	}

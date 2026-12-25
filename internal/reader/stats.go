@@ -81,7 +81,10 @@ func statDisplayName(id uint16, names map[uint16]string) string {
 }
 
 func applyStatNames(stats []Stat, ids map[string]uint16) {
-	names := statDisplayNames(ids)
+	applyStatNamesMap(stats, statDisplayNames(ids))
+}
+
+func applyStatNamesMap(stats []Stat, names map[uint16]string) {
 	for i := range stats {
 		stats[i].Name = statDisplayName(stats[i].ID, names)
 	}
@@ -90,7 +93,10 @@ func applyStatNames(stats []Stat, ids map[string]uint16) {
 // buildStatValues exposes the first normalized value for each native stat ID
 // under a readable name. Stats remains authoritative for raw/layer data.
 func buildStatValues(stats []Stat, ids map[string]uint16) map[string]int32 {
-	names := statDisplayNames(ids)
+	return buildStatValuesMap(stats, statDisplayNames(ids))
+}
+
+func buildStatValuesMap(stats []Stat, names map[uint16]string) map[string]int32 {
 	out := make(map[string]int32, len(stats))
 	seen := make(map[uint16]bool, len(stats))
 	for _, stat := range stats {

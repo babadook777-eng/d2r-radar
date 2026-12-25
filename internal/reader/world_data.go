@@ -222,7 +222,7 @@ type socketEntry struct {
 	posX int
 }
 
-func (r *Reader) readInventoryItems(ctx context.Context, legacyGraphics bool, main *Unit, players []walkedUnit) (inv, equipped, mercEquipped []Item, warns []string) {
+func (r *Reader) readInventoryItems(ctx context.Context, legacyGraphics bool, main *Unit, players []walkedUnit, preItems []walkedUnit, preItemsComplete bool, sess *snapshotSession) (inv, equipped, mercEquipped []Item, warns []string) {
 	ic := r.p.Items
 	var mainID uint32
 	var mainName string
@@ -266,8 +266,16 @@ func (r *Reader) readInventoryItems(ctx context.Context, legacyGraphics bool, ma
 		sharedPages[ps.unitID] = i + 1
 	}
 
-	walked, wWarns, _ := r.walkUnitType(ctx, 4, ic.MaxItems)
-	warns = append(warns, wWarns...)
+	var walked []walkedUnit
+	if preItemsComplete && ic.MaxItems > len(preItems) {
+		// The requested-types walk already traversed the full item category
+		// without reaching its limit (or inventory's larger MaxItems bound).
+		walked = preItems
+	} else {
+		var wWarns []string
+		walked, wWarns, _ = r.walkUnitType(ctx, 4, ic.MaxItems, sess)
+		warns = append(warns, wWarns...)
+	}
 
 	var entries []Item
 	parentIdx := map[uint32]int{}
@@ -406,7 +414,7 @@ func hasStateID(ids []uint16, want uint16) bool {
 
 func (r *Reader) readQuests() (map[string]QuestState, []string) {
 	q := r.p.Quests
-	addr, err := r.namedGlobalAddr(q.Global)
+	addr, err := r.namedGlobalAddr(q.Global, nil)
 	if err != nil || addr < minPointer {
 		return nil, []string{"quest flags global unavailable or unresolved"}
 	}
@@ -428,7 +436,7 @@ func (r *Reader) readQuests() (map[string]QuestState, []string) {
 
 func (r *Reader) readWaypoints() (*WaypointData, []string) {
 	w := r.p.Waypoints
-	structAddr, err := r.namedGlobalAddr(w.Global)
+	structAddr, err := r.namedGlobalAddr(w.Global, nil)
 	if err != nil || structAddr < minPointer {
 		return nil, []string{"waypoint table pointer unavailable"}
 	}
@@ -463,7 +471,7 @@ func (r *Reader) readWaypoints() (*WaypointData, []string) {
 func (r *Reader) readRoster(main *Unit, players []walkedUnit) ([]RosterMember, []string) {
 	rc := r.p.Roster
 	var warns []string
-	listHead, err := r.namedGlobalAddr(rc.Global)
+	listHead, err := r.namedGlobalAddr(rc.Global, nil)
 	if err != nil || listHead < minPointer {
 		return nil, []string{"roster list global unavailable or invalid"}
 	}
@@ -546,7 +554,7 @@ func (r *Reader) readRoster(main *Unit, players []walkedUnit) ([]RosterMember, [
 	return members, warns
 }
 
-func (r *Reader) readMapSeed(pathPtr uint64) (*uint32, []string) {
+func (r *Reader) readMapSeed(pathPtr, knownLevel uint64) (*uint32, []string) {
 	ms := r.p.MapSeed
 	ps := r.p.Paths
 	step := func(base uint64, off profile.Hex) (uint64, bool) {
@@ -559,24 +567,29 @@ func (r *Reader) readMapSeed(pathPtr uint64) (*uint32, []string) {
 		}
 		return v, true
 	}
-	room, ok := step(pathPtr, ps.RoomOffset)
-	if !ok {
-		return nil, []string{"map seed chain read failed at room"}
-	}
-	roomExt, ok := step(room, ps.RoomExtOffset)
-	if !ok {
-		return nil, []string{"map seed chain read failed at roomExt"}
-	}
-	level, ok := step(roomExt, ps.LevelOffset)
-	if !ok {
-		return nil, []string{"map seed chain read failed at level"}
+	var level uint64
+	if knownLevel >= minPointer {
+		// Reuse the already-walked level pointer from this snapshot's player pass.
+		level = knownLevel
+	} else {
+		room, ok := step(pathPtr, ps.RoomOffset)
+		if !ok {
+			return nil, []string{"map seed chain read failed at room"}
+		}
+		roomExt, ok := step(room, ps.RoomExtOffset)
+		if !ok {
+			return nil, []string{"map seed chain read failed at roomExt"}
+		}
+		level, ok = step(roomExt, ps.LevelOffset)
+		if !ok {
+			return nil, []string{"map seed chain read failed at level"}
+		}
 	}
 	actMisc, ok := step(level, ms.ActMiscOffset)
 	if !ok {
 		return nil, []string{"map seed chain read failed at actMisc"}
 	}
-	initHash, err1 := r.readU32(actMisc + uint64(ms.InitHashOffset))
-	endHash, err2 := r.readU32(actMisc + uint64(ms.EndHashOffset))
+	initHash, err1, endHash, err2 := r.readPairU32(actMisc, ms.InitHashOffset, ms.EndHashOffset)
 	if err1 != nil || err2 != nil {
 		return nil, []string{"map seed hash read failed"}
 	}
@@ -599,13 +612,13 @@ func (r *Reader) readKeyBindings() (map[string]KeyBinding, []string) {
 	return decodeActionKeyBindings(blob, kb), nil
 }
 
-func (r *Reader) readHotbar(kb map[string]KeyBinding) ([]HotbarSlot, []string) {
+func (r *Reader) readHotbar(kb map[string]KeyBinding, knownExpansion *uint8, sess *snapshotSession) ([]HotbarSlot, []string) {
 	hb := r.p.Hotbar
-	persistedBase, err := r.namedGlobalAddr(hb.PersistedBaseGlobal)
+	persistedBase, err := r.namedGlobalAddr(hb.PersistedBaseGlobal, sess)
 	if err != nil || persistedBase < minPointer {
 		return nil, []string{"hotbar persisted base unavailable"}
 	}
-	selAddr, err := r.namedGlobalAddr(hb.SelectorGlobal)
+	selAddr, err := r.namedGlobalAddr(hb.SelectorGlobal, sess)
 	if err != nil {
 		return nil, []string{"hotbar bank selector global unavailable"}
 	}
@@ -614,7 +627,9 @@ func (r *Reader) readHotbar(kb map[string]KeyBinding) ([]HotbarSlot, []string) {
 		return nil, []string{"hotbar bank selector read failed"}
 	}
 	expansion := false
-	if expAddr, err := r.namedGlobalAddr("Expansion"); err == nil {
+	if knownExpansion != nil {
+		expansion = *knownExpansion == 1
+	} else if expAddr, err := r.namedGlobalAddr("Expansion", sess); err == nil {
 		if v, err := r.readU8(expAddr + uint64(r.p.Client.ExpansionOffset)); err == nil {
 			expansion = v == 1
 		}
@@ -659,14 +674,14 @@ func (r *Reader) readHotbar(kb map[string]KeyBinding) ([]HotbarSlot, []string) {
 	return slots, nil
 }
 
-func (r *Reader) readMercenary(ctx context.Context, main *Unit, mercEquipped []Item, type1 []walkedUnit, type1Walked bool) (*MercenaryInfo, []string) {
+func (r *Reader) readMercenary(ctx context.Context, main *Unit, mercEquipped []Item, type1 []walkedUnit, type1Walked bool, sess *snapshotSession) (*MercenaryInfo, []string) {
 	mc := r.p.Mercenary
 	mi := &MercenaryInfo{}
 	if len(mercEquipped) > 0 {
 		mi.Equipped = append([]Item(nil), mercEquipped...)
 	}
 	var warns []string
-	if mb, err := r.menuBaseAddr(); err == nil {
+	if mb, err := r.menuBaseAddr(sess); err == nil {
 		if v, err := r.readU8(mb + uint64(mc.HasMercMenuOffset)); err == nil {
 			b := v != 0
 			mi.HasMerc = &b
@@ -680,7 +695,7 @@ func (r *Reader) readMercenary(ctx context.Context, main *Unit, mercEquipped []I
 	if (mi.HasMerc == nil || *mi.HasMerc) && main != nil && main.Area != 0 {
 		units := type1
 		if !type1Walked {
-			w, wWarns, _ := r.walkUnitType(ctx, 1, mc.MaxMonsterScan)
+			w, wWarns, _ := r.walkUnitType(ctx, 1, mc.MaxMonsterScan, sess)
 			units = w
 			warns = append(warns, wWarns...)
 		}

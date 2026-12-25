@@ -187,35 +187,33 @@ func (r *Reader) readLeftRightSkills(skillList uint64) (left, right *SkillRef, w
 	if skillList == 0 {
 		return nil, nil, nil
 	}
-	left, leftWarn := r.readButtonSkill(skillList, r.p.Skills.LeftOffset)
-	if leftWarn != "" {
-		warns = append(warns, leftWarn)
-	}
-	right, rightWarn := r.readButtonSkill(skillList, r.p.Skills.RightOffset)
-	if rightWarn != "" {
-		warns = append(warns, rightWarn)
-	}
+	sk := r.p.Skills
+	lp, lErr, rp, rErr := r.readPairU64(skillList, sk.LeftOffset, sk.RightOffset)
+	left = r.boundSkillFromPtr(lp, lErr, &warns)
+	right = r.boundSkillFromPtr(rp, rErr, &warns)
 	return left, right, warns
 }
 
-func (r *Reader) readButtonSkill(skillList uint64, buttonOffset profile.Hex) (*SkillRef, string) {
-	p1, err := r.readU64(skillList + uint64(buttonOffset))
-	if err != nil {
-		return nil, "bound skill pointer read failed"
+func (r *Reader) boundSkillFromPtr(p1 uint64, ptrErr error, warns *[]string) *SkillRef {
+	if ptrErr != nil {
+		*warns = append(*warns, "bound skill pointer read failed")
+		return nil
 	}
 	if p1 < minPointer {
-		return nil, ""
+		return nil
 	}
 	p2, err := r.readU64(p1)
 	if err != nil {
-		return nil, "bound skill text pointer read failed"
+		*warns = append(*warns, "bound skill text pointer read failed")
+		return nil
 	}
 	if p2 < minPointer {
-		return nil, ""
+		return nil
 	}
 	id, err := r.readU16(p2)
 	if err != nil {
-		return nil, "bound skill ID read failed"
+		*warns = append(*warns, "bound skill ID read failed")
+		return nil
 	}
-	return &SkillRef{ID: id, Name: skillDisplayName(id, r.p.Skills.Names)}, ""
+	return &SkillRef{ID: id, Name: skillDisplayName(id, r.p.Skills.Names)}
 }
