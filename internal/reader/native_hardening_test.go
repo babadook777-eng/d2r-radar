@@ -97,7 +97,7 @@ func TestFieldAndKeyBindingOffsetsDoNotWrap(t *testing.T) {
 			}
 		}()
 		cfg := profile.KeyBindingsConfig{
-			RawRecordCount: 3, RawRecordStride: profile.Hex(^uint64(0) >> 1), ActionIDCount: 2,
+			RawRecordCount: 3, RawRecordStride: profile.Hex(^uint64(0)), ActionIDCount: 2,
 			ActionIDs: map[string]uint32{"a": 0}, SkillSlotActionIDs: map[string]uint32{"s": 1},
 		}
 		_ = decodeActionKeyBindings(make([]byte, 16), cfg)
