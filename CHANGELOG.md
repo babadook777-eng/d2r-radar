@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-25
+
+### Added — robust process identity and simultaneous multi-process readers
+
+- Auto-discovery now reads exact `SizeOfImage` and `StringFileInfo FileVersion` through read-only Win32 APIs, with bounded UTF-16 decoding and live regression coverage for both supported clients.
+- One identity pass discovers all D2R processes. `MultiReader` polls every matching PID once per cycle, creates/closes readers on process and identity changes, and publishes all sessions simultaneously.
+- Primary selection prefers the exact `-character` name, then a present main player, then in-game state, with lobby snapshots retained only as fallback. `/health.processId` reports the actual primary PID.
+- Added safe health error codes: `process_not_found`, `unsupported_version`, `module_identity_mismatch`, `core_read_failed`, and `no_main_player`.
+- Confirmed quest/waypoint globals are nullable, dynamically reallocated engine structures; transient warnings are preserved as diagnostics rather than treated as offset failures.
+- Expanded opt-in live acceptance with multi-PID, version-switch, lobby/game, error-code, and sessions scenarios plus manual edge-case checklists.
+
 - Made Windows race-detector CI blocking with an explicit MinGW gcc toolchain instead of silently skipping when gcc is unavailable.
 
 ### Added — multi-session HTTP and dashboard surface

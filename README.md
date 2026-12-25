@@ -32,7 +32,7 @@ Versioned JSON profiles keep addresses, structure layouts, stat/skill names, and
 
 Download and extract the ready-to-run package:
 
-[**d2r-radar v1.1.1 Windows x64 ZIP**](https://github.com/babadook777-eng/d2r-radar/releases/download/v1.1.1/d2r-radar_1.1.1_windows_amd64.zip)
+[**d2r-radar v1.2.0 Windows x64 ZIP**](https://github.com/babadook777-eng/d2r-radar/releases/download/v1.2.0/d2r-radar_1.2.0_windows_amd64.zip)
 
 The executable inside the package is named `d2rradar.exe`.
 
@@ -44,7 +44,9 @@ From the extracted directory:
 d2rradar.exe -character YourCharacter
 ```
 
-`-character` is optional. If omitted, the reader selects the main player automatically. **The client version is also detected automatically**: both bundled profiles are loaded, and the reader selects the one matching the running process. You do not need `-profile` or `-catalog` for either Steam or Battle.net. D2R can be started before or after the service; attachment and version selection are retried automatically.
+`-character` is optional. If omitted, the reader selects the main player automatically. **The client version is also detected automatically**: both bundled profiles are loaded, and the reader selects the one matching the running process by `SizeOfImage` and exact `FileVersion`. You do not need `-profile` or `-catalog` for either Steam or Battle.net. D2R can be started before or after the service; attachment and version selection are retried automatically.
+
+When several D2R processes are running, all supported clients are read once per polling cycle. The primary snapshot prefers the exact `-character` match, then an active main player, then an in-game session. Open `/api/v1/sessions` or the dashboard **Sessions** panel to see every process simultaneously; `/api/v1/snapshot` and `/health` continue to describe the primary session.
 
 ### 3. Open
 
@@ -193,10 +195,10 @@ Address conventions: [Steam 3.4.95041](docs/OFFSETS_3.4.95041.md) · [Battle.net
 Versioned JSON profiles
         |
         v
-Automatic validated profile selection
+Process identity + profile selection
         |
         v
-Read-only reader --> Single polling worker --> Immutable snapshot store
+Per-process read-only readers --> Single polling worker --> Immutable primary + session views
                                                     |
                                                     +--> JSON API / SSE
                                                     +--> Dashboard / OpenAPI UI

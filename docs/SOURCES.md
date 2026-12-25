@@ -61,6 +61,11 @@ To keep public claims precise, the verification status of the current integrated
 - A separate 3.4.95032 runtime candidate produced a fresh expanded snapshot with no warnings: main player and units, 47 stat records, 16 skills, 34 inventory records, 27 quests, roster, mercenary, map seed, 16 hotbar slots, and 59 keybindings were observed. This proves those fields in that session, not every lifecycle edge case.
 - The integrated automatic-profile daemon was then exercised without `-profile`, `-catalog`, or `-pid`. After Battle.net was started, it selected `3.4.95032`, exposed `SizeOfImage` `0x279c000`, returned the matching catalog, and published a fresh main-player snapshot on the primary dashboard port. Optional quest/waypoint pointers were unavailable in one later session and were reported through `warnings`; they were not fabricated as empty successful values. Subsequent static analysis found engine teardown paths that explicitly null both globals, and repeated live probes showed these structures being freed and reallocated during normal sessions. Their configured `doublePointer`/`pointer` access modes are correct; a transient warning does not imply an offset mismatch.
 
+### Live-observed multi-process acceptance
+
+- Four concurrent Steam 3.4.95041 processes were discovered in one identity pass and returned exact `FileVersion` values. `/api/v1/sessions` contained four independent sessions with one primary. Supplying `-character boba` selected that character's PID as primary while the other three readers continued publishing. A nonexistent explicit PID returned `lastErrorCode=process_not_found` with `attached:false` and `stale:true`.
+- The embedded dashboard Sessions panel rendered all four rows with character/lobby state, area, vitals, and warning counts, with no horizontal overflow. Simultaneous mixed-version ranking and lifecycle cases are also covered by deterministic multi-reader tests; a mixed Steam/Battle.net simultaneous live session is not claimed here.
+
 ### Static + synthetic proof only for unobserved live edge cases
 
 The following cases were not present in the live acceptance session and therefore retain static/synthetic evidence only:

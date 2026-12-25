@@ -34,7 +34,7 @@ With no `-profile`, the daemon discovers every `profiles/*.runtime.json` and its
 | `-character` | `""` | Preferred character name for main-player selection (case-insensitive `EqualFold` match on player records with nonzero `unitId`). |
 | `-interval` | `500ms` | Polling interval of the background worker (Go duration syntax such as `500ms` or `1s`). Non-positive durations fall back to the built-in `500ms` default. |
 
-The daemon starts before D2R if needed. Attachment is lazy and retried on every polling cycle while unattached. Automatic selection tries the active profile first, then other validated candidates after an attach/read failure. Live attach validates module `SizeOfImage` from Toolhelp against each candidate fail-closed (`0x279b000` for Steam `3.4.95041`, `0x279c000` for Battle.net `3.4.95032`). No offsets are changed to force a match. Positional arguments, unknown flags, and an unpaired `-profile`/`-catalog` fail startup.
+The daemon starts before D2R if needed. Attachment is lazy and retried on every polling cycle while unattached. Each discovery pass reads every D2R process identity once and accepts a profile only when both module `SizeOfImage` and exact PE `StringFileInfo FileVersion` match (`0x279b000`/`3.4.95041` for Steam, `0x279c000`/`3.4.95032` for Battle.net). Every matching process is polled once per cycle; the primary snapshot prefers an exact `-character` match, then a present main player, then an in-game session. `/api/v1/sessions` exposes all sessions while `/snapshot` and `/health` describe the primary. No offsets are changed to force a match. Positional arguments, unknown flags, and an unpaired `-profile`/`-catalog` fail startup.
 
 ### Web mounts outside the native route table
 
