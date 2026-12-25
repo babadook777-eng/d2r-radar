@@ -169,7 +169,7 @@ Complete DTO tables: [docs/API.md](docs/API.md). Native layouts and pointer chai
 | `profiles/95041.catalog.json` | Full self-contained reference and evidence catalog |
 | `profiles/schema.json` | Strict JSON Schema for runtime profiles |
 
-The reader has no built-in 95041 RVA table. For a new build with compatible structure semantics, add a new runtime profile and catalog without recompiling. Changes to native encoding or pointer semantics may also require reader changes.
+The reader has no built-in 3.4.95041 RVA table. For a new build with compatible structure semantics, add a new runtime profile and catalog without recompiling. Changes to native encoding or pointer semantics may also require reader changes.
 
 See [docs/OFFSETS_95041.md](docs/OFFSETS_95041.md) for address conventions and catalog organization.
 
@@ -235,7 +235,7 @@ Windows CI runs formatting, vet, tests, build, staticcheck, client/UI tests, pac
 
 ## Verification and limitations
 
-Build 95041 has offline layout evidence, synthetic memory-arena tests, HTTP contract tests, and live read-only acceptance. Live acceptance covered normal player, inventory, equipment, mercenary, quest, waypoint, single-player roster, hotbar, keybinding, API, SSE, and dashboard paths.
+Version 3.4.95041 has offline layout evidence, synthetic memory-arena tests, HTTP contract tests, and live read-only acceptance. Live acceptance covered normal player, inventory, equipment, mercenary, quest, waypoint, single-player roster, hotbar, keybinding, API, SSE, and dashboard paths.
 
 Death/corpse scenarios, live socket linking, shared-stash page edge cases, and multiplayer roster traversal remain covered by static and synthetic evidence only. The observed map seed passed internal hash checks but was not compared with an independently displayed seed. Exact evidence boundaries are maintained in [docs/SOURCES.md](docs/SOURCES.md).
 

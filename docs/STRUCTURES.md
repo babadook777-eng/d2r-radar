@@ -1,4 +1,4 @@
-# Build 95041 structures, layouts, and pointer chains
+# Version 3.4.95041 structures, layouts, and pointer chains
 
 All offsets below are relative to their stated base pointer, and global addresses in JSON are **RVAs** from the `D2R.exe` module base (`VA = moduleBase + rva`). The companion machine-readable sources are [`profiles/95041.runtime.json`](../profiles/95041.runtime.json) (the configuration the live reader actually consumes and cross-checks against the catalog) and [`profiles/95041.catalog.json`](../profiles/95041.catalog.json) (`structs`, `dereferenceChains`, `tables`).
 
@@ -64,7 +64,7 @@ Configured character name has priority (case-insensitive `EqualFold` on `Unit.Na
 - Both flag words are read relative to **`inventoryPtr` (`u64[unit + 0x90]`)**, NOT `unitDataPtr`: `flag30 = u16[inventoryPtr + 0x30]` and `flag70 = u16[inventoryPtr + 0x70]`. Both are read whenever `inventoryPtr != 0` (the reader does not gate `flag70` on expansion).
 - Fallback eligibility requires `UnitID != 0` and `inventoryPtr != 0`. `isNativeMain(f30, f70)` is true iff `int(f30) == legacyValue || int(f70) == legacyValue` (`== 3`, not `> 0`) **OR** `(f30 & mask) != 0 || (f70 & mask) != 0` (bit `0x2`).
 
-Caveat from prior live observations on 95041: a live main unit can have inventory flag `0x30` equal to `7` (which has bit `0x2` set and satisfies the mask rule) and corpse byte `3` (which fails strict player `isCorpse` byte `== 1`), while other type-0 records have corpse byte `1`. Passing `-character` (exact character name) is the most deterministic selector. `mainPlayer` selection requires `UnitID != 0` (plus name/inventory rules), not nonzero `x`/`y`/`area`; readiness for `client.inGame` is checked separately (`x > 0 && y > 0 && area != 0`).
+Caveat from prior live observations on 3.4.95041: a live main unit can have inventory flag `0x30` equal to `7` (which has bit `0x2` set and satisfies the mask rule) and corpse byte `3` (which fails strict player `isCorpse` byte `== 1`), while other type-0 records have corpse byte `1`. Passing `-character` (exact character name) is the most deterministic selector. `mainPlayer` selection requires `UnitID != 0` (plus name/inventory rules), not nonzero `x`/`y`/`area`; readiness for `client.inGame` is checked separately (`x > 0 && y > 0 && area != 0`).
 
 ## UnitData and type-specific layouts
 
@@ -106,7 +106,7 @@ Catalog native reference only (not read by `internal/reader`, not in DTOs):
 
 ### Item (`unitType == 4`)
 
-The `ItemData` read size on 95041 is `0xB8` (`184`) bytes, versus legacy `144` (`0x90`) — legacy `144` (`0x90`) bytes is too short for `stackQuantity` at `+0x9C`. Use signed interpretation for signed fields (`i32`/`i16` read from LE integers).
+The `ItemData` read size on 3.4.95041 is `0xB8` (`184`) bytes, versus legacy `144` (`0x90`) — legacy `144` (`0x90`) bytes is too short for `stackQuantity` at `+0x9C`. Use signed interpretation for signed fields (`i32`/`i16` read from LE integers).
 
 
 | Field | Offset | Type | Rule / note |
@@ -212,8 +212,8 @@ Ordered rules inside `classifyItemLocation` (returning `Location`, `Owner`, `Pag
 
 ### Item IDs: native row ID vs canonical item ID
 
-- `unit + 0x04` (`txtFileNo`) on an item is the **native item row ID** from build 95041's tables, not a stable legacy numeric item ID. Use `display.items[txtFileNo]` (`itemCode`/`itemName` on `Unit`, `code`/`name` on `Item` DTO) or a versioned canonical mapping.
-- The build-95041 expansion pack inserted 15 rows before misc potions and shifted 151 IDs (for example canonical `hpo` is canonical ID `524`); **never hardcode legacy numeric item row IDs in consumer logic**. `display.items` maps 692 native row IDs to `{code, name}`.
+- `unit + 0x04` (`txtFileNo`) on an item is the **native item row ID** from version 3.4.95041's tables, not a stable legacy numeric item ID. Use `display.items[txtFileNo]` (`itemCode`/`itemName` on `Unit`, `code`/`name` on `Item` DTO) or a versioned canonical mapping.
+- The version 3.4.95041 expansion pack inserted 15 rows before misc potions and shifted 151 IDs (for example canonical `hpo` is canonical ID `524`); **never hardcode legacy numeric item row IDs in consumer logic**. `display.items` maps 692 native row IDs to `{code, name}`.
 - Catalog table constants (`tables.itemConstants`): canonical item range `[0, 691]`; indices `692..738` outside the standard canonical retail range (not emitted as separate retail items); max stat count `2048`; max item native skill ID for icon references `1024`.
 
 | Item constant | Value |
@@ -241,7 +241,7 @@ Ordered rules inside `classifyItemLocation` (returning `Location`, `Owner`, `Pag
 Area chain (`playerAreaChain`): `room = u64[path+0x20]; roomExt = u64[room+0x18]; levelPtr = u64[roomExt+0x90]; levelNo (area ID) = u32[levelPtr+0x1F8]`
 
 
-Map seed on 95041 (`mapSeed` runtime config, read by `readMapSeed(mainPathPtr)` only on `mainPlayer`):
+Map seed on 3.4.95041 (`mapSeed` runtime config, read by `readMapSeed(mainPathPtr)` only on `mainPlayer`):
 - Chain (each hop `u64` read must succeed and result must be `>= 0x10000`):
   `room = u64[pathPtr + paths.roomOffset]` (`path+0x20`) → `roomExt = u64[room + paths.roomExtOffset]` (`room+0x18`) → `levelPtr = u64[roomExt + paths.levelOffset]` (`roomExt+0x90`) → `actMisc = u64[levelPtr + mapSeed.actMiscOffset]` (`levelPtr+0x1C8`). Do not substitute legacy `unit+0x20 -> act -> +0x78` chains.
 - `initHash = u32[actMisc + mapSeed.initHashOffset]` (`actMisc+0x840`); `endHash = u32[actMisc + mapSeed.endHashOffset]` (`actMisc+0x860`). Both read as `u32` (`readU32`).
@@ -261,13 +261,13 @@ Stat list root is `st = u64[unit + 0x88]` (`structs.StatListEx.fromUnit`; requir
 | --- | --- |
 | baseHeader | {"ptrOff":"0x30","countOff":"0x38"} |
 | fullHeader | {"ptrOff":"0xE8","countOff":"0xF0"} |
-| deadHeaderLegacy (NEVER READ) | {"ptrOff":"0xA8","countOff":"0xB0","evidence":"DEAD on live 95041 (ptr=1, count=0); never read"} |
+| deadHeaderLegacy (NEVER READ) | {"ptrOff":"0xA8","countOff":"0xB0","evidence":"DEAD on live 3.4.95041 (ptr=1, count=0); never read"} |
 | selection rule (runtime `readStats`) | Reads `fPtr = u64[stEx + stats.fullPtr]` (`+0xE8`) and `fCnt = u64[stEx + stats.fullCount]` (`+0xF0`). If `validStatList(fPtr, fCnt, maxCount=2048, recordSize=8)` (`ptr != 0`, `count != 0`, `count <= maxCount`, and `count*recordSize <= 64<<20` overflow guard) uses the full list; otherwise falls back to base `bPtr = u64[stEx + stats.basePtr]` (`+0x30`), `bCnt = u64[stEx + stats.baseCount]` (`+0x38`) if base passes `validStatList`. If neither list is valid, returns `[]Stat{}` (plus any warning below). The DTO has one `stats` array (full-preferred, base-fallback) — it does not emit a separate base-stats array. |
 | headerGuards / warnings | Exact read of `count*recordSize` (`count*8`) bytes from chosen `ptr`; failed read returns `[]` + warning `"stat list records read failed"`. When full list is not used and `fPtr != 0 && fCnt > 2048`, appends `"full stat list count exceeds maxCount; fell back to base list"`. Pointer `ptr` readability is enforced by exact `ReadProcessMemory` (not a pre-check inside `validStatList`). |
 | record (8 bytes) | {"size":8,"layer":"u16 @+0 (base layer 0)","statId":"u16 @+2","rawValue":"i32 @+4"} |
 
 
-Commonly used stat IDs (the versioned runtime profile and `structs.StatListEx.statIds` catalog contain the full **368-ID** build-95041 map):
+Commonly used stat IDs (the versioned runtime profile and `structs.StatListEx.statIds` catalog contain the full **368-ID** version 3.4.95041 map):
 
 | Stat | ID |
 | --- | --- |
@@ -297,7 +297,7 @@ Commonly used stat IDs (the versioned runtime profile and `structs.StatListEx.st
 | NumSockets | 194 |
 
 
-Stat ID caveat: `Life=6` and `MaxLife=7` are verified against native 95041 stat IDs (an inherited comment claiming `7=Life` is off by one). Resistance IDs are 39/41/43/45.
+Stat ID caveat: `Life=6` and `MaxLife=7` are verified against native 3.4.95041 stat IDs (an inherited comment claiming `7=Life` is off by one). Resistance IDs are 39/41/43/45.
 
 API representation: every record in `stats` has a readable `name` alongside its numeric ID. `statValues` is a convenience map of the first normalized value per ID (`strength`, `dexterity`, `gold`, `fireResist`, etc.); unknown IDs are named `stat_<id>`. Use the original layered `stats` array when layer-specific semantics matter.
 
@@ -343,7 +343,7 @@ Preserve `rawValue` as signed `i32` before scaling (resistances and other stats 
 | charges | u16 @ node+0x48 |
 | next | u64 @ +0x08 |
 
-Build 95041 names **429 contiguous native skill IDs 0..428**. The versioned runtime map is `skills.names`; the full catalog copy is `tables.skillNames`. In HTTP responses, `skills` remains keyed by decimal native ID for programmatic lookup, while `skillList` contains the same records sorted by ID with `id`, `name`, `level`, `quantity`, and `charges`. Unknown IDs use `skill_<id>`.
+Version 3.4.95041 names **429 contiguous native skill IDs 0..428**. The versioned runtime map is `skills.names`; the full catalog copy is `tables.skillNames`. In HTTP responses, `skills` remains keyed by decimal native ID for programmatic lookup, while `skillList` contains the same records sorted by ID with `id`, `name`, `level`, `quantity`, and `charges`. Unknown IDs use `skill_<id>`.
 
 Not every entry is a learned class skill: IDs 217..220 are identify/town-portal scroll/book pseudo-skills, and charged/item entries can share an ID with an ordinary skill. Deduplication keeps the ordinary base-level entry instead of allowing a charged copy to hide it. Use `level` for class skill rank, `charges` for charged uses, and `quantity` only when that native skill type gives it meaning.
 
@@ -511,7 +511,7 @@ Quest caveats:
 
 - Exact implemented scan rule (`decodeActionKeyBindings` in `world_data.go`): iterates `record = 0 .. 137` in order over the `0x560`-byte blob. For each record `keyOff = record * 0x0A`: stops early (`break`) only if `keyOff + 4 > len(blob)` (never hit for full `0x560` read); `actionID = u32 LE @ blob[keyOff-4]` when `record > 0` and implicit `0` when `record == 0`; skips records with `actionID >= actionIdCount` (`69`). Reads `bindingType = u16 LE @ blob[keyOff+2]` and `key = [2]byte{blob[keyOff], blob[keyOff+1]}`. For `bindingType == primaryBindingType` (`1`): if `primSeen[actionID]` already true, skip; else set `primSeen[actionID] = true` **first**, then write `Key1 = key` **only if** `key` is valid. Same for `bindingType == secondaryBindingType` (`0`) into `Key2` with `secSeen`.
   - Key validity test: `key != [2]byte{0, 0}` and `key != [2]byte{0xFF, 0xFF}` (`255, 255`). Because `primSeen`/`secSeen` is marked **before** the validity check, the **first** record of that type for an action always consumes that slot — if its key bytes are `[0,0]` or `[255,255]`, the slot stays `[0,0]` (unbound) and later valid records of the same type/action are ignored. This matches the reference implementation's observed ordering quirk exactly; do not move the `Seen` flag after validation.
-- Legacy pitfall: Stale `69 records x 0x14` comments describe a legacy layout. The active 95041 layout is `138 x 0x0A`; legacy `69 x 0x14` loops and fixed blob offsets are fallback paths unreachable when `len(blob) >= 0x560` (always true for 95041).
+- Legacy pitfall: Stale `69 records x 0x14` comments describe a legacy layout. The active 3.4.95041 layout is `138 x 0x0A`; legacy `69 x 0x14` loops and fixed blob offsets are fallback paths unreachable when `len(blob) >= 0x560` (always true for 3.4.95041).
 - Named action IDs in the profile are a **partial** subset (`43` of action range `0..68` in `keyBindings.actionIds`, mirrored in catalog `tables.keyBindings.actionIds`); action IDs without a symbolic name are decoded internally but have no top-level key in the output map.
 - **JSON `client.keyBindings` map keys:** `decodeActionKeyBindings` builds output only for names in `keyBindings.actionIds` (43 names) plus `keyBindings.skillSlotActionIds` (16 names `skillSlot0`..`skillSlot15`) whose IDs are `< actionIdCount` — **59 keys total** on the bundled profile (the two name sets do not overlap). Actions with IDs `>= 69` are rejected by profile validation. Every value is `KeyBinding` `{ "key1": [b0, b1], "key2": [b0, b1] }` where `[2]byte` serializes as a 2-element JSON array of integers `0..255` (not a string or number).
 - `client.keyBindings` has `json:"keyBindings,omitempty"` → omitted on failure (never `{}` on read failure because `readKeyBindings` returns `nil` map on error). Failure warnings: `"keybinding blob RVA is zero"` (when `blobRva == 0`) or `"keybinding action blob read failed"` (when the `0x560`-byte exact read at `r.base + blobRva` fails). On success all 59 keys are present (individual bindings may still have `[0,0]` for `key1`/`key2`).

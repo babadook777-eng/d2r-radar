@@ -8,7 +8,7 @@ d2rradar serves a read-only, loopback-only HTTP API over immutable snapshots pro
 - Machine-readable specification: [`GET /api/v1/openapi.json`](#get-apiv1openapijson) (OpenAPI 3.0.3, with `components.schemas` `$ref` schemas for DTOs)
 - Related documentation:
   - [STRUCTURES.md](STRUCTURES.md) — native layouts, pointer chains, item/ownership rules, stat fixed-point rules, state IDs, skill records, quests, waypoints, roster, map seed, keybindings and hotbar banks
-  - [OFFSETS_95041.md](OFFSETS_95041.md) — build 95041 global/offset catalog and UI menu byte indices
+  - [OFFSETS_95041.md](OFFSETS_95041.md) — version 3.4.95041 global/offset catalog and UI menu byte indices
   - [SOURCES.md](SOURCES.md) — provenance hashes and explicit separation of static, synthetic-test, and live-observed evidence
   - [CLIENTS.md](CLIENTS.md) — dashboard behavior, SSE/browser integration and bundled client examples
   - [`profiles/schema.json`](../profiles/schema.json) — JSON Schema (Draft 2020-12) for runtime profile files
@@ -140,7 +140,7 @@ Only `/api/v1/catalog` is compressed; all other JSON endpoints serve identity JS
 ### Snapshot production
 
 - One worker goroutine owns the reader and polls on a ticker (`-interval`, default `500ms`), polling immediately once at startup. Published snapshots are immutable once stored; HTTP requests only read and filter the latest published snapshot.
-- Each worker poll asks the reader for native unit types **`0, 1, 2, 4, 5`** with a worker capture cap of **1024 units total**. Native type `3` (missile) is marked unused in the build 95041 profile and is not captured by default. Independently, main-player selection always scans up to **1024** type-0 player records first.
+- Each worker poll asks the reader for native unit types **`0, 1, 2, 4, 5`** with a worker capture cap of **1024 units total**. Native type `3` (missile) is marked unused in the version 3.4.95041 profile and is not captured by default. Independently, main-player selection always scans up to **1024** type-0 player records first.
 - Capture is a bounded, non-transactional observation: memory can change during reading. `capturedAt` records capture start time (UTC), and partial read failures or limits are reported in `warnings` (deduplicated, up to 64 unique non-empty strings). A unit missing from a partial or stale snapshot does not prove it left the game.
 - Before storing a successful snapshot, the worker normalizes nil `units` and `warnings` to empty arrays. Reader-produced `stats`, `stateMasks`, `stateIds`, `stateList`, `skillList` arrays and `statValues`, `skills`, `stateNames`, `menus` maps are initialized non-nil so they serialize as `[]` and `{}` rather than `null`.
 - `activeOnly` and `corpses` filtering and HTTP `limit` run only on newly allocated response slices; they never mutate the stored snapshot or trigger memory reads.
@@ -254,7 +254,7 @@ Example:
 
 Returns the configured catalog JSON file, compacted once at startup (`json.Compact` — insignificant whitespace removed, string contents preserved), and served on every call from precomputed bytes with `200 OK` (identity or negotiated gzip). It is static profile documentation, not a live memory read, and supports weak `ETag` + `If-None-Match` (`304`) and `Vary: Accept-Encoding` gzip as documented above.
 
-Top-level keys and sizes in the bundled build-95041 catalog:
+Top-level keys and sizes in the bundled version 3.4.95041 catalog:
 
 | Key | Contents |
 | --- | --- |
@@ -509,7 +509,7 @@ Monsters are **not** removed by the reader when `isCorpse` is `true`; they remai
 
 ### Fixed-point vitals and summary fields
 
-Each native stat record stores a signed 32-bit `raw` integer. Stats in profile `stats.fixedPointShift` normalize `value` via arithmetic right shift on signed `int32` (`value = raw >> shift`). For build 95041 only the six vitals have shift `8` (256 raw units = 1 point):
+Each native stat record stores a signed 32-bit `raw` integer. Stats in profile `stats.fixedPointShift` normalize `value` via arithmetic right shift on signed `int32` (`value = raw >> shift`). For version 3.4.95041 only the six vitals have shift `8` (256 raw units = 1 point):
 
 | Stat profile name | Stat ID | `statValues` key | Summary field on `Unit` | Shift |
 | --- | --- | --- | --- | --- |
@@ -619,7 +619,7 @@ Each is a `SkillRef` (`id` `uint16`, `name` from `skills.names` or `skill_<id>`)
 | `stamina` / `maxStamina` | integer (int32) | Always (both keys) | Normalized current/max stamina (`raw >> 8`) or `0`. |
 | `stats` | array of `Stat` | Always (`[]` when empty) | Ordered native stat records preserving layers and duplicates. |
 | `statValues` | object `string: integer` | Always (`{}` when empty) | First normalized value per stat ID by lower-camel name. |
-| `stateMasks` | array of integer | Always (`[]` on failure/missing) | Native `u32` state words (6 on 95041 when read). |
+| `stateMasks` | array of integer | Always (`[]` on failure/missing) | Native `u32` state words (6 on 3.4.95041 when read). |
 | `stateIds` | array of integer | Always (`[]` when none) | Set state IDs ascending. |
 | `skills` | object `string: Skill` | Always (`{}` when empty) | Deduplicated skill map by decimal ID string. |
 | `skillList` | array of `Skill` | Always (`[]` when empty) | Same skills sorted by numeric ID. |
@@ -700,7 +700,7 @@ Values are illustrative examples, not live captures. This example uses `stateIds
 
 ## Expanded player and item DTOs
 
-**Evidence reminder:** the nested schemas and pointer chains below are exact for the implemented Go types and pass synthetic-arena unit tests. Integrated live in-game acceptance on build 95041 observed inventory/equipment, mercenary (normal path), 27 quest entries, waypoint mask, single-player roster, left/right skills, and a `mapSeed` that passed the reader's internal forward-hash checks (plus hotbar and keybindings). Corpse/death scenarios, live socket linking, shared-stash page edge cases, multiplayer roster entries, and an independent external seed-display comparison were **not** observed live and remain static + synthetic evidence. Check `warnings` and `stale` when consuming these fields, and read [SOURCES.md](SOURCES.md) for the exact boundary.
+**Evidence reminder:** the nested schemas and pointer chains below are exact for the implemented Go types and pass synthetic-arena unit tests. Integrated live in-game acceptance on version 3.4.95041 observed inventory/equipment, mercenary (normal path), 27 quest entries, waypoint mask, single-player roster, left/right skills, and a `mapSeed` that passed the reader's internal forward-hash checks (plus hotbar and keybindings). Corpse/death scenarios, live socket linking, shared-stash page edge cases, multiplayer roster entries, and an independent external seed-display comparison were **not** observed live and remain static + synthetic evidence. Check `warnings` and `stale` when consuming these fields, and read [SOURCES.md](SOURCES.md) for the exact boundary.
 
 ### Player-scoped enrichment placement
 
@@ -999,7 +999,7 @@ Verification: `(seed * multiplier + addend) mod 2^32 == endHash` **and** `(initH
 
 #### Menu names and `menus: false` semantics
 
-`client.menus` contains **all 20** keys configured in `client.menus` for build 95041 (Go's JSON encoder serializes string-keyed map keys in alphabetical order; do not rely on object key order):
+`client.menus` contains **all 20** keys configured in `client.menus` for version 3.4.95041 (Go's JSON encoder serializes string-keyed map keys in alphabetical order; do not rely on object key order):
 
 | Menu key | Offset in menu buffer (`0x16D` = 365 bytes) | Meaning when `true` |
 | --- | --- | --- |
@@ -1085,7 +1085,7 @@ Native action-table layout (`keyBindings` config):
   - Key bytes `key = [2]byte{blob[keyOff], blob[keyOff+1]}` (two raw bytes, typically `[keyCode, modifierOr0]` in observed data; expose as raw bytes, not decoded key names).
   - `bindingType = u16` at `keyOff + 2`: `1` (`primaryBindingType`) targets `Key1`, `0` (`secondaryBindingType`) targets `Key2`; other types ignored.
 - **First-of-type wins even when key bytes are invalid/empty:** `primSeen[actionID]` / `secSeen[actionID]` is set to `true` **before** checking key validity. The first record of that type for an action consumes the slot; if its key is `[0, 0]` or `[255, 255]` (`0xFFFF`), `Key1`/`Key2` is left as `[0, 0]` and later valid bindings of the same type for that action are ignored.
-- Legacy `69 × 0x14` assumptions are wrong for build 95041 — active layout is `138 × 0x0A`.
+- Legacy `69 × 0x14` assumptions are wrong for version 3.4.95041 — active layout is `138 × 0x0A`.
 
 `KeyBinding` fields:
 
@@ -1153,7 +1153,7 @@ Notes on status behavior:
 ## Evidence boundary summary for API consumers
 
 - All field names, `omitempty` behaviors, nullability, filter formulas, ETag/gzip/SSE mechanics, and warning triggers documented above were verified directly against the Go handlers, `service.Worker`, `reader` decoders, and their automated unit/integration tests.
-- Live observation on build 95041 confirmed core unit/stat/menu/health API behavior earlier. Integrated live in-game acceptance of the current reader confirmed `/api/v1/player`, `/player/stats`, `/player/skills`, filters, ETag/`304`, gzip, native SSE, main stats/skills, area/class/mode names, `inventory`/`equippedItems` (base items and classification), `mercenary` normal path (`hasMerc`, equipment, unique `unit`), 27 `quests`, `waypoints` mask, single-player `roster` (prepended main entry), `mapSeed` (internally forward-hash verified, not compared to an external seed display), `leftSkill`/`rightSkill`, `hotbar`, `keyBindings`, dashboard, and `/docs`.
+- Live observation on version 3.4.95041 confirmed core unit/stat/menu/health API behavior earlier. Integrated live in-game acceptance of the current reader confirmed `/api/v1/player`, `/player/stats`, `/player/skills`, filters, ETag/`304`, gzip, native SSE, main stats/skills, area/class/mode names, `inventory`/`equippedItems` (base items and classification), `mercenary` normal path (`hasMerc`, equipment, unique `unit`), 27 `quests`, `waypoints` mask, single-player `roster` (prepended main entry), `mapSeed` (internally forward-hash verified, not compared to an external seed display), `leftSkill`/`rightSkill`, `hotbar`, `keyBindings`, dashboard, and `/docs`.
 - Unobserved cases that remain **static + synthetic-test proven only**: `corpse` in a real death scenario / corpse hover, live socket parent/child linking on socketed items, shared-stash pseudo-page edge cases and foreign-owner exclusions, multiplayer roster nodes and exact-name coordinate merging, and external `mapSeed` oracle comparison. Full evidence matrix and hashes: [SOURCES.md](SOURCES.md).
 
 ## Read-only safety boundary and legal notice

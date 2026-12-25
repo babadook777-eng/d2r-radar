@@ -959,9 +959,8 @@
       setText(ui['captured-at'], state.snapshot ? formatTime(state.snapshot.capturedAt) : '—');
       setText(ui['last-success'], state.health && state.health.lastSuccess ? formatTime(state.health.lastSuccess) : '—');
 
-      var build = (state.health && state.health.build) || (state.snapshot && state.snapshot.build) || '—';
       var fileVer = (state.health && state.health.fileVersion) || '—';
-      setText(ui['build-line'], 'Build: ' + build + ' · File version: ' + fileVer + (state.health && state.health.serviceVersion ? ' · API ' + state.health.serviceVersion : ''));
+      setText(ui['build-line'], 'Version: ' + fileVer + (state.health && state.health.serviceVersion ? ' · API ' + state.health.serviceVersion : ''));
 
       var client = state.snapshot && isObj(state.snapshot.client) ? state.snapshot.client : null;
       setText(ui['client-ingame'], client ? (client.inGame ? 'yes' : 'no') : '—');

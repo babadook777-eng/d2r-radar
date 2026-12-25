@@ -297,7 +297,7 @@ func openAPISchemas() map[string]any {
 	// The four worker counters are always emitted; processId is omitted when zero.
 	healthProps, _ := reflector.structFields(reflect.TypeOf(service.Status{}), "Health")
 	healthProps["status"] = text("ok when a fresh snapshot is attached; degraded when no fresh game data is available.")
-	healthProps["build"] = integer("Numeric build from the selected runtime profile, currently 95041.")
+	healthProps["build"] = integer("Numeric build identifier from the selected runtime profile. The full game version is exposed separately as fileVersion.")
 	healthProps["fileVersion"] = text("Expected PE StringFileInfo version, currently 3.4.95041.")
 	healthProps["serviceVersion"] = text("Optional service build/version label supplied by the embedding application; omitted when empty.")
 	healthProps["lastSuccess"] = schemaNullable(text("RFC3339 timestamp of the last successful snapshot; null before first success."))
@@ -355,7 +355,7 @@ var dtoFieldDescriptions = map[string]string{
 	"Unit.maxStamina": "Normalized MaxStamina stat; zero if unavailable.",
 	"Unit.stats":      "All decoded native stat records in source order, preserving duplicate IDs and layers.",
 	"Unit.statValues": "Convenience map of the first normalized value per readable stat name. Not a sum of layers; stats is authoritative for layer-aware logic.",
-	"Unit.stateMasks": "Native state bitset words. For 95041, six u32 words represent state IDs 0..191; stateID=32*wordIndex+bit.",
+	"Unit.stateMasks": "Native state bitset words. For version 3.4.95041, six u32 words represent state IDs 0..191; stateID=32*wordIndex+bit.",
 	"Unit.stateIds":   "Decoded set bits from stateMasks. Empty when no native state bits are set.",
 	"Unit.skills":     "Skill map keyed by decimal native ID for programmatic lookup. Values also contain id and name.",
 	"Unit.skillList":  "The same deduplicated skills sorted numerically by ID for human inspection and UI rendering.",
@@ -391,7 +391,7 @@ var dtoFieldDescriptions = map[string]string{
 	"Hover.isHovered": "True when the native hover flag is nonzero.",
 	"Hover.unitType":  "Hovered native unit type; zero when no hover is active.",
 	"Hover.unitId":    "Hovered native UnitID; zero when no hover is active.",
-	"Stat.id":         "Native uint16 stat ID. The build profile names 368 IDs for 95041.",
+	"Stat.id":         "Native uint16 stat ID. The selected profile names 368 IDs for version 3.4.95041.",
 	"Stat.name":       "Readable lower-camel stat name from the selected profile; unknown IDs use stat_<id>.",
 	"Stat.layer":      "Native uint16 layer. Its meaning depends on the stat; layer zero is commonly the base layer.",
 	"Stat.raw":        "Signed raw int32 value exactly as stored by the game.",

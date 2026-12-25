@@ -1,4 +1,4 @@
-# Build 95041 offset catalog
+# Version 3.4.95041 offset catalog
 
 > **Companion machine file:** [`profiles/95041.catalog.json`](../profiles/95041.catalog.json) is the complete, authoritative catalog (all 22 `offsetFields`, 16 `hardcodedGlobals`, 15 AOB signatures, 14 struct groups, 4 table groups, 10 dereference chains, and read-only code anchors). This document is a human-readable index and interpretation guide; if prose and JSON ever differ, verify against the static and live evidence recorded here and update both.
 
@@ -35,15 +35,15 @@ Verification date: **2026-12-25**. All 15 AOB patterns/hits/RIP targets and hard
 
 ## Evidence classes
 
-The catalog separates **static binary proof** from **live use evidence**. Most catalog `liveEvidence` strings describe inherited acceptance from earlier read-only workflows on build 95041, **not** an independent live acceptance test of the current integrated `d2rradar` reader and HTTP API. For the current reader's live-versus-synthetic boundary, see the [Current runtime consumption and proof boundary](#current-runtime-consumption-and-proof-boundary) section below and [SOURCES.md](SOURCES.md).
+The catalog separates **static binary proof** from **live use evidence**. Most catalog `liveEvidence` strings describe inherited acceptance from earlier read-only workflows on version 3.4.95041, **not** an independent live acceptance test of the current integrated `d2rradar` reader and HTTP API. For the current reader's live-versus-synthetic boundary, see the [Current runtime consumption and proof boundary](#current-runtime-consumption-and-proof-boundary) section below and [SOURCES.md](SOURCES.md).
 
 
 | Evidence label / family | Meaning | How d2rradar should treat it |
 | --- | --- | --- |
-| `static_aob_verified` | Unique/expected AOB hits and RIP-relative displacement target re-verified against the unpacked 95041 `.text` bytes. | Strong static identity evidence; still verify module build/size at runtime. |
+| `static_aob_verified` | Unique/expected AOB hits and RIP-relative displacement target re-verified against the unpacked 3.4.95041 `.text` bytes. | Strong static identity evidence; still verify module build/size at runtime. |
 | `static_semantic_verified` | Instruction semantics (getter, screen ID arithmetic, field widths, cmove pair) confirm meaning and address; AOB alone may have decoy hits. | Use documented formula/anchor, not raw first pattern hit (e.g. UI anchor vs `0x9ACE0`). |
 | `static_site_verified` | Packet/handler copy site and byte length confirmed statically. | Address is real, but semantic completeness still matters (e.g. `QuestCompletionInfo` omits intermediate stages). |
-| `live_accepted` | Used by a reader path that passed prior live read-only flows on 95041. | Supported by prior live use (scope varies per entry); d2rradar still bounds reads and handles partial failures. |
+| `live_accepted` | Used by a reader path that passed prior live read-only flows on 3.4.95041. | Supported by prior live use (scope varies per entry); d2rradar still bounds reads and handles partial failures. |
 | `inherited_live_used (checklist item N)` | Referenced by features exercised in prior live workflows; some sub-fields were not independently proven. | Treat checklist caveats as open verification items. |
 | `static_and_offline_proven` (+ live transition pending) | Opcode handler/copy proven statically/offline; recorded revision noted live transition acceptance still pending at that time. | Primary quest flags layout source with strong static evidence; current reader's 27-entry `quests` output is now also live-observed in integrated in-game acceptance (state transitions still bounded by snapshot `stale`/`warnings`). |
 | `struct_displacement_not_rva` | Number recovered from an instruction operand is a displacement, not an RVA. | Never dereference (`Quests`). |
@@ -72,10 +72,10 @@ In the table below, the last column reflects historical catalog usage flags ("us
 | `KeyBindingsSkillsOffset` | 0x1E114F0 | skill_bank_persisted_base | RVA is stored pure and converted to VA (`moduleBase+RVA`) only after selecting the active 16-record bank via 0x1EBD4B7 + Expansion | True | True |
 | `QuestInfo` | 0x1ED9F78 | pointer_global_double_deref | wrapper = u64[base+RVA]; flagsPtr = u64[wrapper+0]; read exact 96 bytes at flagsPtr | True | True |
 | `QuestCompletionInfo` | 0x1ED9F80 | pointer_global_alternate_disabled | same [[g]] chain as QuestInfo (96B) but NOT read for the primary game-data snapshot | True | False |
-| `TZ` | 0x0 | unavailable | fallback {ptr,count@+8} struct absent in 95041; never read when 0 | False | False |
-| `TZConfig` | 0x0 | unavailable | not wired for 95041 (0) | False | False |
-| `TZNextStartTime` | 0x0 | unavailable | not wired for 95041 (0) | False | False |
-| `TZEnabled` | 0x0 | unavailable | not wired for 95041 (0) | False | False |
+| `TZ` | 0x0 | unavailable | fallback {ptr,count@+8} struct absent in 3.4.95041; never read when 0 | False | False |
+| `TZConfig` | 0x0 | unavailable | not wired for 3.4.95041 (0) | False | False |
+| `TZNextStartTime` | 0x0 | unavailable | not wired for 3.4.95041 (0) | False | False |
+| `TZEnabled` | 0x0 | unavailable | not wired for 3.4.95041 (0) | False | False |
 | `Quests` | 0x1EDA029 | not_an_rva | NEVER dereference: value is disp32(0x1EDA028)+1 from loop mov byte [rax+r13+0x1EDA028],0 | False | False |
 | `Ping` | 0x1E10688 | pointer_global | structPtr = u64[base+RVA]; pingMs = u32[structPtr+0x24] | True | True |
 | `LegacyGraphics` | 0x1EDA11E | byte_global_direct | u8 flag directly at [base+RVA] (nonzero = classic/legacy graphics) | True | True |
@@ -101,7 +101,7 @@ In the table below, the last column reflects historical catalog usage flags ("us
 | `KeyBindingsSkillsOffset` | static_aob_verified (refs=9, init loop 0x2FC2A stride 0x1C count 0x20) | live_accepted (active-bank fix for F2/-1) | For d2rradar store pure RVA and compute bank RVA (0x1E11330 / 0x1E114F0 / 0x1E116B0) WITHOUT pre-adding moduleBase |
 | `QuestInfo` | static_aob_verified (unique AOB at 0x178F1F; opcode 0x28/subcmd 6 handler 0xFC480 jmp 0x178F00; copies 96B from packet+7) | static_and_offline_proven; live transition acceptance was still pending at the verification revision; runtime primary source | 48 u16 LE words; use slot indices in tables.questSlots |
 | `QuestCompletionInfo` | static_site_verified (opcode 0x29 handler 0xFC580 copies packet+1 96B) | explicitly_not_primary (completion-only, omits intermediate stages) | Preserved for reference only; do not use for quest routing |
-| `TZ` | unavailable (hardcode 0x29B2DF0 >= SizeOfImage 0x279B000) | not_applicable | 95041 TZ timers exist as candidates only (see hardcodedGlobals.tzCandidates95041) |
+| `TZ` | unavailable (hardcode 0x29B2DF0 >= SizeOfImage 0x279B000) | not_applicable | 3.4.95041 TZ timers exist as candidates only (see hardcodedGlobals.tzCandidates95041) |
 | `TZConfig` | not_derived_for_95041 | not_applicable | In clampStaticOffsets list but absent from Offsets95041Table -> zero default |
 | `TZNextStartTime` | not_derived_for_95041 | not_applicable | Zero default |
 | `TZEnabled` | not_derived_for_95041 | not_applicable | Zero default |
@@ -131,12 +131,12 @@ In the table below, the last column reflects historical catalog usage flags ("us
 | `LastGamePassRVA` | 0x25D2F78 | string_object | same string_object layout as LastGameNameRVA (0x25D2F20 + 0x58) | same caveat: 0 direct RIP disp refs (computed addressing); not yet proven at doc revision |
 | `JoinCharacterNameObjectRVA` | 0x25D2FD0 | string_object_reference_only | same string_object layout; copied into join-request field at code 0x4CD674..0x4CD718. NOT live selected character. Not read by the runtime reader (profile has no field for it). |  |
 | `KeyStateBitset` | 0x1F2D698 | bitset_32bytes_256keys | 256-bit array: byte[key>>3], bit (1<<(key&7)); populated from WM_KEYDOWN/WM_KEYUP via WndProc (NOT GetAsyncKeyState). Useful read-only for d2rradar. | verified: lea r9,[0x1F2D698] at 0xBB60BB (disp ref at 0xBB60BE); 5 total disp refs; statically verified from instruction references |
-| `tzCandidates95041` | multiple (see JSON) | candidate group | inferred / NOT WIRED: canonical 95041 TZConfig/TZNextStartTime/TZEnabled are 0 and the terror-zone reader returns no entries for 95041. Candidates come from an alternate profile and a displacement scan found RIP refs to 0x1E10678 (4), 0x1E10680 (1), and 0x1E10430 (4), but Desecrate config/vector semantics for 95041 are unverified. | inferred / NOT WIRED: canonical 95041 TZConfig/TZNextStartTime/TZEnabled are 0 and the terror-zone reader returns no entries for 95041. Candidates come from an alternate profile and a displacement scan found RIP refs to 0x1E10678 (4), 0x1E10680 (1), and 0x1E10430 (4), but Desecrate config/vector semantics for 95041 are unverified. |
+| `tzCandidates95041` | multiple (see JSON) | candidate group | inferred / NOT WIRED: canonical 3.4.95041 TZConfig/TZNextStartTime/TZEnabled are 0 and the terror-zone reader returns no entries for 3.4.95041. Candidates come from an alternate profile and a displacement scan found RIP refs to 0x1E10678 (4), 0x1E10680 (1), and 0x1E10430 (4), but Desecrate config/vector semantics for 3.4.95041 are unverified. | inferred / NOT WIRED: canonical 3.4.95041 TZConfig/TZNextStartTime/TZEnabled are 0 and the terror-zone reader returns no entries for 3.4.95041. Candidates come from an alternate profile and a displacement scan found RIP refs to 0x1E10678 (4), 0x1E10680 (1), and 0x1E10430 (4), but Desecrate config/vector semantics for 3.4.95041 are unverified. |
 
 
 ## AOB signatures (15)
 
-Patterns are reference signatures for build `95041`, not permission to write memory. Re-verify hit count and expected site on the exact unpacked image; a matching pattern with wrong screen/field target (such as the `UI` decoy) must be rejected.
+Patterns are reference signatures for version `3.4.95041`, not permission to write memory. Re-verify hit count and expected site on the exact unpacked image; a matching pattern with wrong screen/field target (such as the `UI` decoy) must be rejected.
 
 
 | Name | Pattern (hex) | Hits | First hit RVA | Expected site RVA | First==expected | Formula | Target RVA | Evidence |
@@ -244,14 +244,14 @@ Which globals are actually resolved by `internal/reader` at runtime versus prese
 Proof summary for current reader outputs (details in [SOURCES.md](SOURCES.md)):
 
 - **Offline/static verified (2026-12-25):** all 15 AOB patterns and targets, instruction-site byte sequences, structure offsets, 368 stat IDs, 429 skill names, item/area/waypoint/keybinding display tables.
-- **Live-observed on 95041:** earlier core v1 HTTP checks (health, profile, catalog, OpenAPI, main-player stats/identity, monsters, Host/method rejection); plus integrated live in-game acceptance of the current reader confirming `/api/v1/player`, `/player/stats`, `/player/skills`, ETag/`304`, gzip, native SSE, main stats/skills, area/class/mode names, `inventory`/`equippedItems` (item base names, classification, locations), `mercenary` normal path (`hasMerc`, `equipped`, uniquely matched `unit`), all 27 `quests` entries, `waypoints` unlock mask, single-player `roster` (prepended main entry), `mapSeed` (internally verified against `initHash`/`endHash`), `leftSkill`/`rightSkill`, `hotbar`/`keyBindings` (also observed in lobby/client context), dashboard and `/docs`.
+- **Live-observed on 3.4.95041:** earlier core v1 HTTP checks (health, profile, catalog, OpenAPI, main-player stats/identity, monsters, Host/method rejection); plus integrated live in-game acceptance of the current reader confirming `/api/v1/player`, `/player/stats`, `/player/skills`, ETag/`304`, gzip, native SSE, main stats/skills, area/class/mode names, `inventory`/`equippedItems` (item base names, classification, locations), `mercenary` normal path (`hasMerc`, `equipped`, uniquely matched `unit`), all 27 `quests` entries, `waypoints` unlock mask, single-player `roster` (prepended main entry), `mapSeed` (internally verified against `initHash`/`endHash`), `leftSkill`/`rightSkill`, `hotbar`/`keyBindings` (also observed in lobby/client context), dashboard and `/docs`.
 - **Static + synthetic-test proven only (unobserved in the live acceptance session):** `corpse` DTO in a real death scenario / hover-on-corpse, live socket parent/child linking (`Item.sockets` nesting) on real socketed items, shared-stash pseudo-player page mapping edge cases and foreign-owner item exclusions, ambiguous mercenary-unit omission, multiplayer roster linked-list entries and exact-name coordinate merging, and `mapSeed` comparison against an independently displayed external seed (live value passed internal forward-hash checks only). Inherited `live_accepted` strings on individual catalog entries are distinct from, and do not substitute for, this reader's integrated HTTP acceptance.
 
-## Known build-95041 traps and limitations (summary)
+## Known version 3.4.95041 traps and limitations (summary)
 
 - **GameData (`0x25D3040`):** 0x20-byte initialization block that coincides with `LastGameValidRVA` byte 0; it is not used as a generic game-data root by `d2rradar`, and the legacy formula (`0x25D2F18`, 0 refs) is wrong. Gate `LastGameName`/`LastGamePass` string objects on `u8[base+0x25D3040] != 0`; those lobby strings were not yet live-proven at the doc revision and have 0 direct RIP-relative references (computed addressing).
 - **Quests vs `QuestInfo`:** `offsetFields.Quests` (`0x1EDA029`, `usableAsRva:false`) must never be dereferenced; the 41-byte arrays at `0x1EDA028` and `0x1EDA060` are UI/cache bytes, not the wire record. Read full quest flags via `QuestInfo` double-dereference (`wrapper = u64[base+0x1ED9F78]`, `flagsPtr = u64[wrapper+0]`, exact 96 bytes). `QuestCompletionInfo` (`0x1ED9F80`, opcode `0x29`) is completion-only and omits intermediate stages. Details: [STRUCTURES.md](STRUCTURES.md#quests-and-questinfo).
-- **Terror Zones (`TZ*`):** `TZ`, `TZConfig`, `TZNextStartTime`, and `TZEnabled` are all `0x0` / unavailable in canonical 95041. The legacy hardcode `0x29B2DF0` exceeds `SizeOfImage` (`0x279B000`). `tzCandidates95041` entries are inferred, unwired, and have unverified Desecrate/config semantics. Canonical 95041 terror-zone fields are zero/unavailable; `d2rradar` reports no Terror Zone data rather than guessing.
-- **KeyBindings / skill banks:** `KeyBindingsOffset` is `0x0` (pattern absent). `KeyBindingsSkillsOffset` (`0x1E114F0`) is only the persisted base T1, not always the active bank; select T0 / T1 / expansion T1+half via `0x1EBD4B7` and `Expansion`. Key hotkeys come from the 138 x `0x0A` action table, not skill-bank records `+4/+6`. Stale `69 x 0x14` comments are wrong for 95041.
+- **Terror Zones (`TZ*`):** `TZ`, `TZConfig`, `TZNextStartTime`, and `TZEnabled` are all `0x0` / unavailable in canonical 3.4.95041. The legacy hardcode `0x29B2DF0` exceeds `SizeOfImage` (`0x279B000`). `tzCandidates95041` entries are inferred, unwired, and have unverified Desecrate/config semantics. Canonical 3.4.95041 terror-zone fields are zero/unavailable; `d2rradar` reports no Terror Zone data rather than guessing.
+- **KeyBindings / skill banks:** `KeyBindingsOffset` is `0x0` (pattern absent). `KeyBindingsSkillsOffset` (`0x1E114F0`) is only the persisted base T1, not always the active bank; select T0 / T1 / expansion T1+half via `0x1EBD4B7` and `Expansion`. Key hotkeys come from the 138 x `0x0A` action table, not skill-bank records `+4/+6`. Stale `69 x 0x14` comments are wrong for 3.4.95041.
 - **Item IDs and native row IDs:** `unit+0x04` (`txtFileNo`) is a native item row ID on items and must be mapped to canonical item IDs/names. RoTW inserted 15 rows before misc potions, shifting 151 item IDs (e.g. canonical `hpo` = 524); never use legacy numeric item row IDs in logic. Retail canonical IDs span `0..691`; IDs `692..738` in table constants lie outside the standard retail canonical item range and are not standard retail items.
 - **Stats fixed point and IDs:** HP/MP/Stamina values are 256-scaled fixed point (`raw >> 8`, with signed values handled carefully); `Life=6`, `MaxLife=7` (an inherited comment saying `7=Life` is off by one). Base list `+0x30/+0x38` vs full list `+0xE8/+0xF0`, exact `count*8` reads, and cap `count <= 0x800` are required.
