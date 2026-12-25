@@ -24,7 +24,8 @@ type walkedUnit struct {
 func fieldValue(buf []byte, f profile.Field) uint64 {
 	off := uint64(f.Offset)
 	w := f.Width()
-	if w == 0 || off+uint64(w) > uint64(len(buf)) {
+	bufLen := uint64(len(buf))
+	if w == 0 || off > bufLen || uint64(w) > bufLen-off {
 		return 0
 	}
 	switch w {

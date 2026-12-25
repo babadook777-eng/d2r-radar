@@ -38,8 +38,13 @@ type Reader struct {
 
 // snapshotSession holds only per-snapshot resolution/reuse scratch. It is never
 // stored on Reader, so dynamic pointers/values cannot leak across snapshots.
+type slotCacheKey struct {
+	addr   uint64
+	access string
+}
+
 type snapshotSession struct {
-	slots            map[uint64]uint64 // pointer global slot address -> resolved pointer
+	slots            map[slotCacheKey]uint64 // (slot address, access mode) -> resolved pointer
 	utPreflightAddr  uint64
 	utPreflightHeads []byte
 }
@@ -196,15 +201,16 @@ func (r *Reader) globalAddr(g profile.Global, sess *snapshotSession) (uint64, er
 	if addr < r.base {
 		return 0, errors.New("global address overflow")
 	}
+	key := slotCacheKey{addr: addr, access: g.Access}
 	if sess != nil && g.Access != "direct" {
-		if v, ok := sess.slots[addr]; ok && v != 0 {
+		if v, ok := sess.slots[key]; ok && v != 0 {
 			return v, nil
 		}
 	}
 	cacheSlot := sess != nil && g.Access != "direct"
 	store := func(v uint64, err error) (uint64, error) {
 		if err == nil && v != 0 && cacheSlot {
-			sess.slots[addr] = v
+			sess.slots[key] = v
 		}
 		return v, err
 	}
@@ -273,8 +279,15 @@ func (r *Reader) Snapshot(ctx context.Context, types []uint32, limit int) (Snaps
 	if _, err := r.ensureBaseLocked(); err != nil {
 		return Snapshot{}, fmt.Errorf("attach failed: %w", err)
 	}
-	sess := &snapshotSession{slots: make(map[uint64]uint64)}
+	sess := &snapshotSession{slots: make(map[slotCacheKey]uint64)}
 	if err := r.validateUnitTableRead(sess); err != nil {
+		if r.readMem == nil {
+			if r.proc != nil {
+				_ = r.proc.Close()
+			}
+			r.proc = nil
+			r.base = 0
+		}
 		return Snapshot{}, fmt.Errorf("core UnitTable read failed: %w", err)
 	}
 

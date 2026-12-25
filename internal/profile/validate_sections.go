@@ -55,17 +55,21 @@ func (p *Profile) validateSections() error {
 	if it.ItemDataReadSize == 0 || it.ItemDataReadSize > 0x1000 || it.MaxItems < 1 || it.MaxItems > 16384 {
 		return fmt.Errorf("invalid items bounds: readSize=%#x maxItems=%d", it.ItemDataReadSize, it.MaxItems)
 	}
-	for label, span := range map[string]uint64{
-		"qualityOffset": uint64(it.QualityOffset) + 4, "ownerNpcOffset": uint64(it.OwnerNpcOffset) + 4,
-		"flagsOffset": uint64(it.FlagsOffset) + 4, "equipSlotOffset": uint64(it.EquipSlotOffset) + 2,
-		"invPageOffset": uint64(it.InvPageOffset) + 1, "stackQuantityOffset": uint64(it.StackQuantityOffset) + 1,
-		"extraDataOffset": uint64(it.ExtraDataOffset) + 8,
+	for _, field := range []struct {
+		label string
+		off   Hex
+		width uint64
+	}{
+		{"qualityOffset", it.QualityOffset, 4}, {"ownerNpcOffset", it.OwnerNpcOffset, 4},
+		{"flagsOffset", it.FlagsOffset, 4}, {"equipSlotOffset", it.EquipSlotOffset, 2},
+		{"invPageOffset", it.InvPageOffset, 1}, {"stackQuantityOffset", it.StackQuantityOffset, 1},
+		{"extraDataOffset", it.ExtraDataOffset, 8},
 	} {
-		if span > uint64(it.ItemDataReadSize) {
-			return fmt.Errorf("items.%s field end %d exceeds itemDataReadSize %#x", label, span, it.ItemDataReadSize)
+		if !fitsSpan(uint64(field.off), field.width, uint64(it.ItemDataReadSize)) {
+			return fmt.Errorf("items.%s exceeds itemDataReadSize %#x", field.label, it.ItemDataReadSize)
 		}
 	}
-	if uint64(it.ExtraParentUnitOffset)+8 > 0x1000 || uint64(it.StashOrderOffset)+8 > uint64(p.Unit.ReadSize) {
+	if !fitsSpan(uint64(it.ExtraParentUnitOffset), 8, 0x1000) || !fitsSpan(uint64(it.StashOrderOffset), 8, uint64(p.Unit.ReadSize)) {
 		return fmt.Errorf("items extraParentUnitOffset or stashOrderOffset out of range")
 	}
 	if it.MaxSharedPagesHD < 1 || it.MaxSharedPagesHD > 64 || it.MaxSharedPagesLegacy < 1 || it.MaxSharedPagesLegacy > 64 {
@@ -103,8 +107,9 @@ func (p *Profile) validateSections() error {
 	}
 	seenQOff := map[Hex]bool{}
 	for name, slot := range q.Slots {
-		if name == "" || slot.WordIndex < 0 || uint64(slot.ByteOffset) != uint64(slot.WordIndex)*2 ||
-			uint64(slot.ByteOffset)+2 > uint64(q.RecordBytes) {
+		if name == "" || slot.WordIndex < 0 || uint64(slot.WordIndex) > uint64(q.RecordBytes) ||
+			uint64(slot.ByteOffset) != uint64(slot.WordIndex)*2 ||
+			!fitsSpan(uint64(slot.ByteOffset), 2, uint64(q.RecordBytes)) {
 			return fmt.Errorf("quests.slots[%q] inconsistent wordIndex/byteOffset", name)
 		}
 		if seenQOff[slot.ByteOffset] {
@@ -116,8 +121,8 @@ func (p *Profile) validateSections() error {
 	if err := p.requireAvailableGlobal(w.Global, "waypoints.global"); err != nil {
 		return err
 	}
-	if w.ReadSize == 0 || w.ReadSize > 0x10000 || w.MaskBytes < 1 || w.MaskBytes > 8 ||
-		uint64(w.MaskOffset)+uint64(w.MaskBytes) > uint64(w.ReadSize) {
+	if w.ReadSize < 2 || w.ReadSize > 0x10000 || w.MaskBytes < 1 || w.MaskBytes > 8 ||
+		!fitsSpan(uint64(w.MaskOffset), uint64(w.MaskBytes), uint64(w.ReadSize)) {
 		return fmt.Errorf("waypoints mask/readSize configuration invalid")
 	}
 
@@ -129,18 +134,22 @@ func (p *Profile) validateSections() error {
 		r.MaxNodes < 1 || r.MaxNodes > 4096 || r.MinArea > r.MaxArea {
 		return fmt.Errorf("roster bounds invalid")
 	}
-	for label, span := range map[string]uint64{
-		"nextOffset": uint64(r.NextOffset) + 8, "nameOffset": uint64(r.NameOffset) + uint64(r.NameMax),
-		"playerIdOffset": uint64(r.PlayerIDOffset) + 4, "areaOffset": uint64(r.AreaOffset) + 4,
-		"xOffset": uint64(r.XOffset) + 4, "yOffset": uint64(r.YOffset) + 4,
+	for _, field := range []struct {
+		label string
+		off   Hex
+		width uint64
+	}{
+		{"nextOffset", r.NextOffset, 8}, {"nameOffset", r.NameOffset, uint64(r.NameMax)},
+		{"playerIdOffset", r.PlayerIDOffset, 4}, {"areaOffset", r.AreaOffset, 4},
+		{"xOffset", r.XOffset, 4}, {"yOffset", r.YOffset, 4},
 	} {
-		if span > uint64(r.NodeReadSize) {
-			return fmt.Errorf("roster.%s field end exceeds nodeReadSize", label)
+		if !fitsSpan(uint64(field.off), field.width, uint64(r.NodeReadSize)) {
+			return fmt.Errorf("roster.%s exceeds nodeReadSize", field.label)
 		}
 	}
 
 	ms := p.MapSeed
-	if uint64(ms.ActMiscOffset)+8 > 0x100000 || uint64(ms.InitHashOffset)+4 > 0x100000 || uint64(ms.EndHashOffset)+4 > 0x100000 ||
+	if !fitsSpan(uint64(ms.ActMiscOffset), 8, 0x100000) || !fitsSpan(uint64(ms.InitHashOffset), 4, 0x100000) || !fitsSpan(uint64(ms.EndHashOffset), 4, 0x100000) ||
 		ms.InitHashOffset == ms.EndHashOffset {
 		return fmt.Errorf("mapSeed offsets invalid")
 	}
@@ -154,9 +163,9 @@ func (p *Profile) validateSections() error {
 		kb.RawRecordCount < 1 || kb.RawRecordCount > 4096 || kb.RawRecordStride < 6 || kb.RawRecordStride > 64 {
 		return fmt.Errorf("keyBindings bounds invalid")
 	}
-	lastEnd := uint64(kb.RawRecordCount-1)*uint64(kb.RawRecordStride) + 4
-	if lastEnd > uint64(kb.BlobReadBytes) {
-		return fmt.Errorf("keyBindings last record end %d exceeds blobReadBytes %#x", lastEnd, kb.BlobReadBytes)
+	lastRecordOff := uint64(kb.RawRecordCount-1) * uint64(kb.RawRecordStride)
+	if !fitsSpan(lastRecordOff, 4, uint64(kb.BlobReadBytes)) {
+		return fmt.Errorf("keyBindings last record exceeds blobReadBytes %#x", kb.BlobReadBytes)
 	}
 	if kb.ActionIDCount < 1 || kb.ActionIDCount > 4096 || kb.PrimaryBindingType == kb.SecondaryBindingType ||
 		len(kb.ActionIDs) == 0 || len(kb.SkillSlotActionIDs) == 0 {
@@ -182,13 +191,13 @@ func (p *Profile) validateSections() error {
 	if err := p.requireAvailableGlobal(hb.SelectorGlobal, "hotbar.selectorGlobal"); err != nil {
 		return err
 	}
-	if hb.BankRecordCount < 1 || hb.BankRecordCount > 256 || uint64(hb.SkillIDOffset)+4 > uint64(hb.BankRecordStride) || hb.BankRecordStride > 0x1000 {
+	if hb.BankRecordCount < 1 || hb.BankRecordCount > 256 || !fitsSpan(uint64(hb.SkillIDOffset), 4, uint64(hb.BankRecordStride)) || hb.BankRecordStride > 0x1000 {
 		return fmt.Errorf("hotbar bank layout invalid")
 	}
 
 	mc := p.Mercenary
 	if len(mc.MonsterIDs) == 0 || mc.MaxMonsterScan < 1 || mc.MaxMonsterScan > 65536 ||
-		uint64(mc.HasMercMenuOffset)+1 > uint64(p.Client.MenuBufferSize) {
+		!fitsSpan(uint64(mc.HasMercMenuOffset), 1, uint64(p.Client.MenuBufferSize)) {
 		return fmt.Errorf("mercenary configuration invalid")
 	}
 	seenMerc := map[uint32]bool{}

@@ -150,11 +150,15 @@ func (img *Image) sectionBytes(s Section) ([]byte, error) {
 func (img *Image) ScannableSections(names []string) ([]Section, error) {
 	var out []Section
 	if len(names) > 0 {
+		seenRVA := make(map[uint32]bool, len(names))
 		for _, want := range names {
 			found := false
 			for _, s := range img.Sections {
 				if strings.EqualFold(s.Name, want) {
-					out = append(out, s)
+					if !seenRVA[s.RVA] {
+						out = append(out, s)
+						seenRVA[s.RVA] = true
+					}
 					found = true
 					break
 				}

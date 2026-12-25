@@ -2,6 +2,12 @@ package profile
 
 import "fmt"
 
+// fitsSpan reports whether [offset, offset+width) lies within limit without
+// performing the potentially overflowing addition.
+func fitsSpan(offset, width, limit uint64) bool {
+	return offset <= limit && width <= limit-offset
+}
+
 var requiredUnitFields = []string{
 	"unitType", "txtFileNo", "unitID", "mode", "unitDataPtr", "pathPtr",
 	"statsListExPtr", "inventoryPtr", "skillListPtr", "nextUnit", "class", "isCorpse",
@@ -67,7 +73,7 @@ func (p *Profile) Validate() error {
 		if w == 0 {
 			return fmt.Errorf("unit field %q has unsupported type %q", name, f.Type)
 		}
-		if uint64(f.Offset)+uint64(w) > uint64(u.ReadSize) {
+		if !fitsSpan(uint64(f.Offset), uint64(w), uint64(u.ReadSize)) {
 			return fmt.Errorf("unit field %q exceeds unit.readSize", name)
 		}
 	}
@@ -85,7 +91,7 @@ func (p *Profile) Validate() error {
 		return fmt.Errorf("paths.readSize must be nonzero")
 	}
 	for label, off := range map[string]Hex{"dynamicX": ps.DynamicX, "dynamicY": ps.DynamicY, "staticX": ps.StaticX, "staticY": ps.StaticY} {
-		if uint64(off)+2 > uint64(ps.ReadSize) {
+		if !fitsSpan(uint64(off), 2, uint64(ps.ReadSize)) {
 			return fmt.Errorf("paths.%s exceeds paths.readSize", label)
 		}
 	}
@@ -128,9 +134,9 @@ func (p *Profile) Validate() error {
 	if cl.HoverReadSize < 12 || cl.HoverReadSize > 4096 {
 		return fmt.Errorf("client.hoverReadSize out of range: %d", cl.HoverReadSize)
 	}
-	if uint64(cl.HoverFlagOffset)+2 > uint64(cl.HoverReadSize) ||
-		uint64(cl.HoverTypeOffset)+4 > uint64(cl.HoverReadSize) ||
-		uint64(cl.HoverIDOffset)+4 > uint64(cl.HoverReadSize) {
+	if !fitsSpan(uint64(cl.HoverFlagOffset), 2, uint64(cl.HoverReadSize)) ||
+		!fitsSpan(uint64(cl.HoverTypeOffset), 4, uint64(cl.HoverReadSize)) ||
+		!fitsSpan(uint64(cl.HoverIDOffset), 4, uint64(cl.HoverReadSize)) {
 		return fmt.Errorf("client hover field offsets exceed hoverReadSize")
 	}
 	if cl.MenuBufferSize == 0 || cl.MenuBufferSize > 0x100000 || len(cl.Menus) == 0 {

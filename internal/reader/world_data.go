@@ -151,8 +151,12 @@ func decodeActionKeyBindings(blob []byte, cfg profile.KeyBindingsConfig) map[str
 	stride := uint64(cfg.RawRecordStride)
 
 	for record := 0; record < cfg.RawRecordCount; record++ {
+		if stride != 0 && uint64(record) > ^uint64(0)/stride {
+			break
+		}
 		keyOff := uint64(record) * stride
-		if keyOff+4 > uint64(len(blob)) {
+		blobLen := uint64(len(blob))
+		if keyOff > blobLen || 4 > blobLen-keyOff {
 			break
 		}
 		var actionID uint32
@@ -443,6 +447,9 @@ func (r *Reader) readWaypoints() (*WaypointData, []string) {
 	buf, err := r.read(structAddr, int(w.ReadSize))
 	if err != nil {
 		return nil, []string{"waypoint table read failed"}
+	}
+	if len(buf) < 2 {
+		return nil, []string{"waypoint table short read: header requires 2 bytes"}
 	}
 	if buf[0] != w.HeaderByte0 || buf[1] != w.HeaderByte1 {
 		return nil, []string{"waypoint table header mismatch"}

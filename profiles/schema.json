@@ -657,7 +657,9 @@
           "minLength": 1
         },
         "readSize": {
-          "$ref": "#/$defs/hex"
+          "$ref": "#/$defs/hex",
+          "description": "Byte count for waypoint read; must be at least 2 for the header bytes",
+          "pattern": "^0x(?:0*[2-9a-fA-F][0-9a-fA-F]*|0*1[0-9a-fA-F]+)$"
         },
         "headerByte0": {
           "type": "integer",
