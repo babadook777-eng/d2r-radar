@@ -53,6 +53,49 @@ func FindPID(processName string) (uint32, error) {
 	return 0, fmt.Errorf("process %q not found", processName)
 }
 
+// FindPIDs returns the PIDs of all running processes whose executable name
+// matches processName case-insensitively, in snapshot enumeration order.
+func FindPIDs(processName string) ([]uint32, error) {
+	if strings.TrimSpace(processName) == "" {
+		return nil, errors.New("process name is empty")
+	}
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return nil, fmt.Errorf("process snapshot: %w", err)
+	}
+	defer windows.CloseHandle(snap)
+
+	entries := []windows.ProcessEntry32{}
+	var pe windows.ProcessEntry32
+	pe.Size = uint32(unsafe.Sizeof(pe))
+	if err := windows.Process32First(snap, &pe); err != nil {
+		return nil, fmt.Errorf("no running processes: %w", err)
+	}
+	for {
+		entries = append(entries, pe)
+		if err := windows.Process32Next(snap, &pe); err != nil {
+			break
+		}
+	}
+	pids := matchProcessPIDs(entries, processName)
+	if len(pids) == 0 {
+		return nil, fmt.Errorf("process %q not found", processName)
+	}
+	return pids, nil
+}
+
+// matchProcessPIDs filters process entries case-insensitively by executable name,
+// preserving enumeration order. Pure helper for enumeration matching logic.
+func matchProcessPIDs(entries []windows.ProcessEntry32, processName string) []uint32 {
+	pids := []uint32{}
+	for _, e := range entries {
+		if strings.EqualFold(windows.UTF16ToString(e.ExeFile[:]), processName) {
+			pids = append(pids, e.ProcessID)
+		}
+	}
+	return pids
+}
+
 // OpenPID opens pid with read-only/query access and locates its module base and SizeOfImage.
 // Empty moduleName selects the process executable module (first module).
 func OpenPID(pid uint32, moduleName string) (*Process, error) {

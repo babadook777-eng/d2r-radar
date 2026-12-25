@@ -34,10 +34,15 @@ type Store interface {
 
 // Status is the observable health/attach state of the worker.
 type Status struct {
-	Attached    bool       `json:"attached"`
-	LastSuccess *time.Time `json:"lastSuccess"`
-	LastError   string     `json:"lastError"`
-	Stale       bool       `json:"stale"`
+	Attached           bool       `json:"attached"`
+	LastSuccess        *time.Time `json:"lastSuccess"`
+	LastError          string     `json:"lastError"`
+	Stale              bool       `json:"stale"`
+	ProcessID          uint32     `json:"processId,omitempty"`
+	PollsTotal         uint64     `json:"pollsTotal"`
+	PollFailuresTotal  uint64     `json:"pollFailuresTotal"`
+	ReattachesTotal    uint64     `json:"reattachesTotal"`
+	LastPollDurationMs int64      `json:"lastPollDurationMs"`
 }
 
 // Worker is a single-owner polling worker: only its loop goroutine touches s
@@ -46,12 +51,14 @@ type Worker struct {
 	s        Snapshotter
 	interval time.Duration
 
-	mu      sync.Mutex
-	started bool
-	closed  bool
-	status  Status
-	cancel  context.CancelFunc
-	done    chan struct{}
+	mu           sync.Mutex
+	started      bool
+	closed       bool
+	status       Status
+	cancel       context.CancelFunc
+	done         chan struct{}
+	everAttached bool
+	lastPID      uint32
 
 	last   atomic.Pointer[reader.Snapshot]
 	closeC sync.Once
@@ -154,23 +161,41 @@ func (w *Worker) loop(ctx context.Context) {
 }
 
 func (w *Worker) poll(ctx context.Context) {
+	start := time.Now()
 	snap, err := w.s.Snapshot(ctx, nil, PollUnitLimit)
 	if ctx.Err() != nil {
 		return
 	}
+	durationMs := time.Since(start).Milliseconds()
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.closed {
 		return
 	}
+	w.status.PollsTotal++
+	w.status.LastPollDurationMs = durationMs
 	if err != nil {
 		// Release handle so the next poll reattaches from scratch.
 		_ = w.s.Close()
+		w.status.PollFailuresTotal++
 		w.status.Attached = false
 		w.status.Stale = true
 		w.status.LastError = genericLastError
+		w.status.ProcessID = 0
 		return
 	}
+	pid := uint32(0)
+	if ps, ok := w.s.(interface{ ProcessID() uint32 }); ok {
+		pid = ps.ProcessID()
+	}
+	if w.everAttached && (!w.status.Attached || (pid != 0 && w.lastPID != 0 && pid != w.lastPID)) {
+		w.status.ReattachesTotal++
+	}
+	w.everAttached = true
+	if pid != 0 {
+		w.lastPID = pid
+	}
+	w.status.ProcessID = pid
 	if snap.Units == nil {
 		snap.Units = []reader.Unit{}
 	}

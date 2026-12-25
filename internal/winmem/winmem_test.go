@@ -148,3 +148,77 @@ func TestBoundedCStringAndClosedProcess(t *testing.T) {
 		t.Fatal("OpenPID(0) must error")
 	}
 }
+
+func TestMatchProcessPIDsHelper(t *testing.T) {
+	mk := func(name string, pid uint32) windows.ProcessEntry32 {
+		var e windows.ProcessEntry32
+		e.ProcessID = pid
+		copy(e.ExeFile[:], windows.StringToUTF16(name))
+		return e
+	}
+	entries := []windows.ProcessEntry32{
+		mk("D2R.exe", 101),
+		mk("other.exe", 102),
+		mk("d2r.EXE", 103),
+		mk("D2R.exe", 104),
+	}
+	got := matchProcessPIDs(entries, "d2r.exe")
+	want := []uint32{101, 103, 104}
+	if len(got) != len(want) {
+		t.Fatalf("matchProcessPIDs = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("matchProcessPIDs = %v, want %v", got, want)
+		}
+	}
+	if got := matchProcessPIDs(entries, "missing.exe"); len(got) != 0 {
+		t.Fatalf("expected empty matches, got %v", got)
+	}
+	if got := matchProcessPIDs(nil, "D2R.exe"); len(got) != 0 {
+		t.Fatalf("expected nil entries to yield no matches, got %v", got)
+	}
+}
+
+func TestFindPIDsEnumeration(t *testing.T) {
+	if _, err := FindPIDs("   "); err == nil {
+		t.Fatal("FindPIDs empty name must error")
+	}
+	if _, err := FindPIDs("definitely-not-a-real-d2rradar-proc.exe"); err == nil {
+		t.Fatal("FindPIDs missing name must error")
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exeName := filepath.Base(exe)
+	pids, err := FindPIDs(strings.ToUpper(exeName))
+	if err != nil {
+		t.Fatalf("FindPIDs(%s): %v", exeName, err)
+	}
+	self := uint32(os.Getpid())
+	seenSelf := false
+	seen := map[uint32]bool{}
+	for _, pid := range pids {
+		if pid == 0 {
+			t.Fatalf("FindPIDs returned zero pid in %v", pids)
+		}
+		if seen[pid] {
+			t.Fatalf("FindPIDs returned duplicate pid %d in %v", pid, pids)
+		}
+		seen[pid] = true
+		if pid == self {
+			seenSelf = true
+		}
+	}
+	if !seenSelf {
+		t.Fatalf("FindPIDs(%s) = %v, missing current pid %d", exeName, pids, self)
+	}
+	first, err := FindPID(exeName)
+	if err != nil {
+		t.Fatalf("FindPID: %v", err)
+	}
+	if !seen[first] {
+		t.Fatalf("FindPID returned %d not present in FindPIDs %v", first, pids)
+	}
+}
