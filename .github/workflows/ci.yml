@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+
+      - name: Vet
+        run: go vet -mod=readonly ./...
+
+      - name: Test
+        run: go test -mod=readonly ./...
+
+      - name: Build
+        run: go build -mod=readonly -o d2rradar.exe ./cmd/d2rradar
+
+      - name: Validate profile JSON files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = Get-ChildItem -Path 'profiles' -Filter '*.json' -File
+          if ($files.Count -eq 0) { throw 'No profile JSON files found' }
+          foreach ($f in $files) {
+            $parsed = Get-Content -LiteralPath $f.FullName -Raw | ConvertFrom-Json
+            if ($null -eq $parsed) { throw "Failed to parse $($f.Name)" }
+            Write-Host "Parsed profile JSON: $($f.Name)"
+          }

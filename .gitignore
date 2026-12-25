@@ -1,0 +1,29 @@
+# Build outputs
+*.exe
+*.dll
+*.pdb
+/dist/
+/bin/
+
+# Runtime and local-only data
+*.log
+/logs/
+/snapshots/
+/config.local.json
+
+# Editor/OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Secrets and personal game data
+*.pfx
+*.pem
+*.key
+*.d2s
+*.d2i
+/saves/
+
+# Go Windows build leftovers
+*.exe~
