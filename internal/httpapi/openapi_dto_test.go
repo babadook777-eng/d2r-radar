@@ -119,14 +119,34 @@ func TestOpenAPIDTOReflectionCoversEmbeddedAndNestedTypes(t *testing.T) {
 	// Validate live JSON payloads recursively against schemas (types, required, refs, items, maps, nullability).
 	for _, tc := range []struct{ path, schema string }{
 		{"/api/v1/snapshot", "SnapshotResponse"},
+		{"/api/v1/player", "PlayerResponse"},
+		{"/api/v1/player/stats", "PlayerStatsResponse"},
+		{"/api/v1/player/skills", "PlayerSkillsResponse"},
 		{"/health", "Health"},
 	} {
 		rec := doReq(srv, "GET", tc.path, "127.0.0.1:8765")
+		if rec.Code != 200 {
+			t.Fatalf("%s status = %d, body=%s", tc.path, rec.Code, rec.Body.String())
+		}
 		var body any
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 			t.Fatalf("%s JSON: %v", tc.path, err)
 		}
 		assertValueMatchesSchema(t, schemas, schemas[tc.schema].(map[string]any), body, tc.schema)
+	}
+
+	// Error envelopes emitted by player endpoints and SSE limit must match ErrorResponse.
+	noPlayerSrv := newTestServer(t, &fakeStore{st: service.Status{Attached: true}, snap: &reader.Snapshot{SnapshotID: 78}})
+	for _, ep := range []string{"/api/v1/player", "/api/v1/player/stats", "/api/v1/player/skills"} {
+		rec := doReq(noPlayerSrv, "GET", ep, "127.0.0.1:8765")
+		if rec.Code != 404 {
+			t.Fatalf("%s (no main player) status = %d, want 404", ep, rec.Code)
+		}
+		var body any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("%s error JSON: %v", ep, err)
+		}
+		assertValueMatchesSchema(t, schemas, schemas["ErrorResponse"].(map[string]any), body, "ErrorResponse")
 	}
 
 	healthProps := schemas["Health"].(map[string]any)["properties"].(map[string]any)

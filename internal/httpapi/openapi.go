@@ -65,6 +65,10 @@ func openAPIDoc() map[string]any {
 				m[itoa(c)] = resp(http.StatusText(c))
 			case 304:
 				m[itoa(c)] = map[string]any{"description": "Not Modified; If-None-Match matched the current ETag. Body is empty.", "headers": etagHeader()}
+			case 429:
+				m[itoa(c)] = respSchema("Too Many Requests; concurrent SSE client limit exceeded (error code sse_client_limit). Retry after another stream closes.", refSchema("ErrorResponse"))
+			case 500:
+				m[itoa(c)] = respSchema("Internal Server Error; structured API error (error code encode_error on JSON encoding failure, or stream_unsupported when the writer cannot stream SSE).", refSchema("ErrorResponse"))
 			default:
 				m[itoa(c)] = respSchema(http.StatusText(c)+"; structured API error", refSchema("ErrorResponse"))
 			}
@@ -117,7 +121,7 @@ func openAPIDoc() map[string]any {
 	catalogGet["responses"].(map[string]any)["200"] = catalog200
 
 	events200 := map[string]any{
-		"description": "Server-Sent Events stream. Immediately emits `event: snapshot` with `id: <snapshotId>` and compact JSON snapshot payload (`data: {...}` including stale) if a snapshot is available; then emits a snapshot event only when snapshotId changes, and periodic `: heartbeat` comment lines when idle. Closes cleanly on client disconnect or server shutdown.",
+		"description": "Server-Sent Events stream. Immediately emits `event: snapshot` with `id: <snapshotId>` and compact JSON snapshot payload (`data: {...}` including stale) if a snapshot is available; then emits a snapshot event only when snapshotId changes, and periodic `: heartbeat` comment lines when idle. Closes cleanly on client disconnect or server shutdown. Returns 429 sse_client_limit when the concurrent SSE client cap (default 8) is full; HEAD is never counted against the cap.",
 		"content": map[string]any{
 			"text/event-stream": map[string]any{
 				"schema":  map[string]any{"type": "string", "description": "SSE frames: `event: snapshot\\nid: <snapshotId>\\ndata: <JSON SnapshotResponse>\\n\\n` and `: heartbeat` comment lines."},
@@ -125,7 +129,7 @@ func openAPIDoc() map[string]any {
 			},
 		},
 	}
-	eventsGet := op("getEvents", "Server-Sent Events stream of changed snapshot IDs with heartbeats", nil, 200, 403, 405)
+	eventsGet := op("getEvents", "Server-Sent Events stream of changed snapshot IDs with heartbeats", nil, 200, 403, 405, 429, 500)
 	eventsGet["responses"].(map[string]any)["200"] = events200
 
 	return map[string]any{
@@ -140,11 +144,11 @@ func openAPIDoc() map[string]any {
 			"/health":               withGetHead(opSchema("getHealth", "Service health and game attach state", nil, refSchema("Health"), 200, 403, 405)),
 			"/api/v1/profile":       withETagGetHead(opSchema("getProfile", "Sanitized active build identity with precomputed ETag", nil, refSchema("ProfileInfo"), 200, 304, 403, 405)),
 			"/api/v1/catalog":       withGetHead(catalogGet),
-			"/api/v1/snapshot":      withETagGetHead(opSchema("getSnapshot", "Latest stored snapshot with optional response filtering", []map[string]any{typesParam, intParam("limit", false, 256, 1, 1024), activeOnlyParam, corpsesParam}, refSchema("SnapshotResponse"), 200, 304, 400, 403, 405, 503)),
-			"/api/v1/units":         withETagGetHead(opSchema("getUnits", "Latest stored units filtered by required type, activeOnly and corpses", []map[string]any{intParam("type", true, nil, 0, 5), intParam("limit", false, 256, 1, 1024), activeOnlyParam, corpsesParam}, refSchema("UnitsResponse"), 200, 304, 400, 403, 405, 503)),
-			"/api/v1/player":        withETagGetHead(opSchema("getPlayer", "Main player plus stale status (503 no snapshot, 404 no main player)", nil, refSchema("PlayerResponse"), 200, 304, 403, 404, 405, 503)),
-			"/api/v1/player/stats":  withETagGetHead(opSchema("getPlayerStats", "Main player full stats and statValues (503 no snapshot, 404 no main player)", nil, refSchema("PlayerStatsResponse"), 200, 304, 403, 404, 405, 503)),
-			"/api/v1/player/skills": withETagGetHead(opSchema("getPlayerSkills", "Main player skills map and named skillList (503 no snapshot, 404 no main player)", nil, refSchema("PlayerSkillsResponse"), 200, 304, 403, 404, 405, 503)),
+			"/api/v1/snapshot":      withETagGetHead(opSchema("getSnapshot", "Latest stored snapshot with optional response filtering", []map[string]any{typesParam, intParam("limit", false, 256, 1, 1024), activeOnlyParam, corpsesParam}, refSchema("SnapshotResponse"), 200, 304, 400, 403, 405, 500, 503)),
+			"/api/v1/units":         withETagGetHead(opSchema("getUnits", "Latest stored units filtered by required type, activeOnly and corpses", []map[string]any{intParam("type", true, nil, 0, 5), intParam("limit", false, 256, 1, 1024), activeOnlyParam, corpsesParam}, refSchema("UnitsResponse"), 200, 304, 400, 403, 405, 500, 503)),
+			"/api/v1/player":        withETagGetHead(opSchema("getPlayer", "Main player plus stale status (503 no snapshot, 404 no main player)", nil, refSchema("PlayerResponse"), 200, 304, 403, 404, 405, 500, 503)),
+			"/api/v1/player/stats":  withETagGetHead(opSchema("getPlayerStats", "Main player full stats and statValues (503 no snapshot, 404 no main player)", nil, refSchema("PlayerStatsResponse"), 200, 304, 403, 404, 405, 500, 503)),
+			"/api/v1/player/skills": withETagGetHead(opSchema("getPlayerSkills", "Main player skills map and named skillList (503 no snapshot, 404 no main player)", nil, refSchema("PlayerSkillsResponse"), 200, 304, 403, 404, 405, 500, 503)),
 			"/api/v1/events":        withGetHead(eventsGet),
 			"/api/v1/openapi.json":  withGetHead(opSchema("getOpenAPI", "This OpenAPI 3 specification", nil, map[string]any{"type": "object", "description": "OpenAPI 3.0.3 document with all DTO schemas."}, 200, 403, 405)),
 		},

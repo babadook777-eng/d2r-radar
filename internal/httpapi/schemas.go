@@ -223,7 +223,7 @@ func openAPISchemas() map[string]any {
 
 	schemas := map[string]any{
 		"Error": schemaObject("Safe public error without local paths, handles or memory addresses.", map[string]any{
-			"code":    text("Stable emitted code: forbidden_host, method_not_allowed, not_found, invalid_limit, invalid_types, invalid_type, invalid_active_only, invalid_corpses, snapshot_unavailable, or player_not_found."),
+			"code":    text("Stable emitted code: forbidden_host, method_not_allowed, not_found, invalid_limit, invalid_types, invalid_type, invalid_active_only, invalid_corpses, snapshot_unavailable, player_not_found, sse_client_limit (429 concurrent SSE cap), stream_unsupported (500 writer cannot stream), or encode_error (500 JSON encoding failure)."),
 			"message": text("Short human-readable explanation safe for API consumers."),
 		}),
 		"ErrorResponse": schemaObject("Uniform error envelope used by non-2xx responses.", map[string]any{
@@ -268,17 +268,21 @@ func openAPISchemas() map[string]any {
 			"capturedAt": text("RFC3339 capture timestamp of the stored snapshot."),
 			"stale":      boolean("True when the retained snapshot is stale after a polling failure."),
 			"stats":      schemaArray("All decoded native stat records in source order, preserving duplicate IDs and layers.", refSchema("Stat")),
-			"statValues": schemaObject("Convenience map of normalized stat name to first value; stats is authoritative for layers.", map[string]any{
+			"statValues": map[string]any{
+				"type":                 "object",
+				"description":          "Convenience map of normalized stat name to first value; stats is authoritative for layers.",
 				"additionalProperties": integer("Normalized value for the named stat."),
-			}),
+			},
 		}),
 		"PlayerSkillsResponse": schemaObject("Skill map keyed by decimal native ID plus the same skills sorted numerically by ID in skillList. 503 when no snapshot; 404 when no main player.", map[string]any{
 			"snapshotId": integer("Snapshot identifier from which skills were read."),
 			"capturedAt": text("RFC3339 capture timestamp of the stored snapshot."),
 			"stale":      boolean("True when the retained snapshot is stale after a polling failure."),
-			"skills": schemaObject("Skill map keyed by decimal native skill ID.", map[string]any{
+			"skills": map[string]any{
+				"type":                 "object",
+				"description":          "Skill map keyed by decimal native skill ID.",
 				"additionalProperties": refSchema("Skill"),
-			}),
+			},
 			"skillList": schemaArray("Skills sorted numerically by native ID for UI rendering.", refSchema("Skill")),
 		}),
 	}

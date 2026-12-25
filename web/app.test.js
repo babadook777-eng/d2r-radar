@@ -166,3 +166,216 @@ test('createSingleFlight prevents overlapping work for the same endpoint key', a
   await sf.run('snapshot', async () => { calls++; });
   assert.equal(calls, 2);
 });
+
+test('resolveCharacter never merges extras into absent mainPlayer and ignores cross-snapshot/character extras', () => {
+  const absent = dashboard.resolveCharacter({ snapshotId: 5, mainPlayer: null }, {
+    player: { snapshotId: 5, mainPlayer: { unitId: 1, name: 'Ghost', life: 100 } },
+    stats: { snapshotId: 5, statValues: { strength: 99 } },
+    skills: { snapshotId: 5, skillList: [{ id: 35, name: 'Lightning Fury', level: 20 }] }
+  });
+  assert.equal(absent.unit, null);
+
+  const snap = {
+    snapshotId: 10,
+    mainPlayer: {
+      unitId: 7, name: 'Hero', life: 500, maxLife: 500,
+      statValues: { strength: 30 },
+      skillList: [{ id: 0, name: 'Attack', level: 1, quantity: 0, charges: 0 }]
+    }
+  };
+  const staleExtras = {
+    player: { snapshotId: 9, mainPlayer: { unitId: 7, name: 'Hero', life: 1, stateList: [{ id: 2, name: 'Frozen Armor' }] } },
+    stats: { snapshotId: 11, statValues: { strength: 999 } },
+    skills: { snapshotId: 8, skillList: [{ id: 35, name: 'Lightning Fury', level: 20 }] }
+  };
+  const ignored = dashboard.resolveCharacter(snap, staleExtras).unit;
+  assert.equal(ignored.life, 500);
+  assert.equal(ignored.statValues.strength, 30);
+  assert.equal(ignored.skillList[0].id, 0);
+  assert.ok(!Array.isArray(ignored.stateList) || ignored.stateList.length === 0);
+
+  // Matching snapshot merges; mismatched character unitId never overwrites base.
+  const merged = dashboard.resolveCharacter(snap, {
+    stats: { snapshotId: 10, statValues: { strength: 55 } }
+  }).unit;
+  assert.equal(merged.statValues.strength, 55);
+
+  const wrongChar = dashboard.resolveCharacter(snap, {
+    player: { snapshotId: 10, mainPlayer: { unitId: 99, name: 'Other', life: 12 } }
+  }).unit;
+  assert.equal(wrongChar.life, 500);
+  assert.equal(wrongChar.name, 'Hero');
+});
+
+test('extras state handles new snapshot, lobby transition, late responses, 404 and errors', () => {
+  const snapA = { snapshotId: 100, mainPlayer: { unitId: 7, name: 'Alpha', life: 400, statValues: { strength: 20 } } };
+  const ex = dashboard.createExtrasState();
+  const ctxA = dashboard.syncExtrasSnapshot(ex, snapA, 1000);
+
+  assert.equal(dashboard.applyExtraSuccess(ex, 'player', { snapshotId: 100, mainPlayer: { unitId: 7, life: 450, stateList: [{ id: 2, name: 'Armor' }] } }, ctxA, 1010), true);
+  assert.equal(dashboard.applyExtraSuccess(ex, 'stats', { snapshotId: 100, statValues: { strength: 88 } }, ctxA, 1010), true);
+  assert.equal(dashboard.resolveCharacter(snapA, ex).unit.statValues.strength, 88);
+  assert.equal(dashboard.resolveCharacter(snapA, ex).unit.life, 450);
+
+  // New snapshot for same character: old-snapshot extras no longer merged and stale cache dropped.
+  const snapA2 = { snapshotId: 101, mainPlayer: { unitId: 7, name: 'Alpha', life: 410, statValues: { strength: 21 } } };
+  const ctxA2 = dashboard.syncExtrasSnapshot(ex, snapA2, 2000);
+  assert.equal(ex.player, null);
+  assert.equal(ex.stats, null);
+  assert.equal(dashboard.resolveCharacter(snapA2, ex).unit.statValues.strength, 21);
+
+  // Late success from previous snapshot generation cannot repopulate cache.
+  assert.equal(dashboard.applyExtraSuccess(ex, 'stats', { snapshotId: 100, statValues: { strength: 999 } }, ctxA, 2010), false);
+  assert.equal(ex.stats, null);
+  // Response whose own snapshotId mismatches current snapshot is refused even in same generation.
+  assert.equal(dashboard.applyExtraSuccess(ex, 'stats', { snapshotId: 100, statValues: { strength: 999 } }, ctxA2, 2010), false);
+  assert.equal(ex.stats, null);
+
+  assert.equal(dashboard.applyExtraSuccess(ex, 'stats', { snapshotId: 101, statValues: { strength: 33 } }, ctxA2, 2020), true);
+  // Late error from an old request generation cannot wipe fresh extras.
+  assert.equal(dashboard.applyExtraError(ex, 'stats', { status: 404, code: 'player_not_found' }, ctxA, 2030), false);
+  assert.ok(ex.stats !== null);
+
+  // 404 clears retained extras and schedules retry without marking endpoint permanently unsupported.
+  assert.equal(dashboard.applyExtraError(ex, 'stats', { status: 404, code: 'player_not_found' }, ctxA2, 2040), true);
+  assert.equal(ex.stats, null);
+  assert.equal(ex.supported.stats, true);
+  assert.ok(ex.nextTry.stats > 2040 && ex.nextTry.stats <= 2040 + 10000);
+
+  // 405 marks unsupported separately.
+  assert.equal(dashboard.applyExtraError(ex, 'skills', { status: 405 }, ctxA2, 2050), true);
+  assert.equal(ex.supported.skills, false);
+
+  // Generic error never overwrites stored extras with an error payload.
+  dashboard.applyExtraSuccess(ex, 'player', { snapshotId: 101, mainPlayer: { unitId: 7, life: 444 } }, ctxA2, 2060);
+  dashboard.applyExtraError(ex, 'player', { status: 500, code: 'encode_error' }, ctxA2, 2070);
+  assert.equal(ex.player.mainPlayer.life, 444);
+
+  // Lobby transition: mainPlayer null clears extras and resolveCharacter stays null.
+  const lobby = { snapshotId: 102, mainPlayer: null };
+  const ctxLobby = dashboard.syncExtrasSnapshot(ex, lobby, 3000);
+  assert.equal(ex.player, null);
+  assert.equal(dashboard.resolveCharacter(lobby, ex).unit, null);
+
+  // New character with fresh extras: late old-character player payload rejected by identity even without generation mismatch.
+  const charB = { snapshotId: 103, mainPlayer: { unitId: 8, name: 'Bravo', life: 700 } };
+  dashboard.syncExtrasSnapshot(ex, charB, 4000);
+  dashboard.applyExtraSuccess(ex, 'player', { snapshotId: 103, mainPlayer: { unitId: 8, name: 'Bravo', life: 750 } }, { generation: ex.generation }, 4010);
+  assert.equal(dashboard.applyExtraSuccess(ex, 'player', { snapshotId: 103, mainPlayer: { unitId: 7, name: 'Alpha', life: 1 } }, { generation: ex.generation }, 4020), false);
+  assert.equal(dashboard.resolveCharacter(charB, ex).unit.life, 750);
+
+  // 503 snapshot_unavailable from extras endpoint clears cached data.
+  assert.equal(dashboard.applyExtraError(ex, 'player', { status: 503, code: 'snapshot_unavailable' }, { generation: ex.generation }, 4030), true);
+  assert.equal(ex.player, null);
+  assert.equal(typeof ctxLobby, 'object');
+});
+
+test('startApp integration: extras track snapshot, clear on 404 and never render in lobby', async () => {
+  function makeNode(tag) {
+    return {
+      tag: tag || 'div', className: '', textContent: '', value: '', checked: false,
+      children: [], attrs: {}, handlers: {},
+      appendChild(c) { this.children.push(c); return c; },
+      replaceChildren(...cs) { this.children = cs; },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      addEventListener(type, fn) { (this.handlers[type] = this.handlers[type] || []).push(fn); }
+    };
+  }
+  function textOf(n) {
+    if (!n) return '';
+    return String(n.textContent || '') + (n.children || []).map(textOf).join(' ');
+  }
+  const byId = new Map();
+  const timers = new Map();
+  let nextTimerId = 1;
+  const sources = [];
+  class FakeES {
+    constructor(url) { this.url = url; this.readyState = 0; this.listeners = {}; sources.push(this); }
+    addEventListener(type, fn) { this.listeners[type] = fn; }
+    close() { this.readyState = 2; }
+    emitSnapshot(snap) { if (this.listeners.snapshot) this.listeners.snapshot({ data: JSON.stringify(snap) }); }
+  }
+
+  const db = {
+    health: { ok: true, status: 200, body: { attached: true, stale: false } },
+    snapshot: { ok: true, status: 200, body: { snapshotId: 1, stale: false, mainPlayer: { unitId: 7, name: 'Alpha', life: 400, statValues: { strength: 20 } }, units: [], warnings: [] } },
+    player: { ok: true, status: 200, body: { snapshotId: 1, mainPlayer: { unitId: 7, name: 'Alpha', life: 420 } } },
+    stats: { ok: true, status: 200, body: { snapshotId: 1, statValues: { strength: 50 } } },
+    skills: { ok: false, status: 404, body: { error: { code: 'player_not_found', message: 'none' } } }
+  };
+  function routeOf(path) {
+    if (path.startsWith('/health')) return 'health';
+    if (path.startsWith('/api/v1/snapshot')) return 'snapshot';
+    if (path.startsWith('/api/v1/player/stats')) return 'stats';
+    if (path.startsWith('/api/v1/player/skills')) return 'skills';
+    if (path.startsWith('/api/v1/player')) return 'player';
+    throw new Error('unexpected fetch ' + path);
+  }
+  const win = {
+    document: {
+      getElementById(id) { if (!byId.has(id)) byId.set(id, makeNode()); return byId.get(id); },
+      createElement(t) { return makeNode(t); },
+      createDocumentFragment() { return makeNode('fragment'); },
+      addEventListener() {},
+      visibilityState: 'visible'
+    },
+    fetch(path) {
+      const cfg = db[routeOf(path)];
+      return Promise.resolve({ ok: cfg.ok, status: cfg.status, text: () => Promise.resolve(JSON.stringify(cfg.body)) });
+    },
+    AbortController,
+    EventSource: FakeES,
+    setTimeout(fn, ms) { const id = nextTimerId++; timers.set(id, { fn, ms }); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    setInterval() { return 0; },
+    clearInterval() {}
+  };
+  const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
+  const runPoll = async () => {
+    for (const [id, t] of Array.from(timers.entries())) {
+      if (t.ms === dashboard.TIMING.pollMs || t.ms === dashboard.TIMING.ssePollMs || t.ms === 100) {
+        timers.delete(id);
+        await t.fn();
+      }
+    }
+    await settle();
+  };
+  const clickRefresh = async () => {
+    for (const fn of (byId.get('btn-refresh').handlers.click || [])) fn();
+    await settle();
+  };
+
+  dashboard.startApp(win);
+  await settle();
+  const sourceEl = byId.get('char-source');
+  const bodyEl = byId.get('char-body');
+  assert.match(sourceEl.textContent, /\/player\/stats/);
+  assert.equal(db.skills.ok, false);
+
+  // SSE pushes a newer snapshot: extras from snapshot 1 must not merge or linger in source.
+  sources[0].emitSnapshot({ snapshotId: 2, stale: false, mainPlayer: { unitId: 7, name: 'Alpha', life: 401, statValues: { strength: 21 } }, units: [], warnings: [] });
+  assert.equal(sourceEl.textContent, 'источник: snapshot.mainPlayer');
+
+  // Next poll returns 200 extras stamped with old snapshot 1 plus 404 player/stats: still ignored.
+  await runPoll();
+  assert.equal(sourceEl.textContent, 'источник: snapshot.mainPlayer');
+
+  // Now matching-snapshot stats arrive and merge, then a 404 on refresh clears them.
+  db.stats = { ok: true, status: 200, body: { snapshotId: 2, statValues: { strength: 60 } } };
+  db.player = { ok: false, status: 404, body: { error: { code: 'player_not_found', message: 'none' } } };
+  await clickRefresh();
+  assert.equal(sourceEl.textContent, 'источник: snapshot.mainPlayer + /player/stats');
+
+  db.stats = { ok: false, status: 404, body: { error: { code: 'player_not_found', message: 'none' } } };
+  await clickRefresh();
+  assert.equal(sourceEl.textContent, 'источник: snapshot.mainPlayer');
+
+  // Lobby transition: mainPlayer null -> UI shows no character even if stale player extras respond 200.
+  db.player = { ok: true, status: 200, body: { snapshotId: 2, mainPlayer: { unitId: 99, name: 'Ghost', life: 100 } } };
+  db.stats = { ok: true, status: 200, body: { snapshotId: 2, statValues: { strength: 999 } } };
+  sources[0].emitSnapshot({ snapshotId: 3, stale: false, mainPlayer: null, units: [], warnings: [] });
+  assert.equal(sourceEl.textContent, 'источник: нет данных');
+  await clickRefresh();
+  assert.equal(sourceEl.textContent, 'источник: нет данных');
+  assert.match(textOf(bodyEl), /mainPlayer = null/);
+});

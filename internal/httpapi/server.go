@@ -23,8 +23,10 @@ import (
 )
 
 const (
-	DefaultLimit = 256
-	MaxLimit     = 1024
+	DefaultLimit           = 256
+	MaxLimit               = 1024
+	DefaultSSEWriteTimeout = 5 * time.Second
+	DefaultSSEMaxClients   = 8
 )
 
 type profileResponse struct {
@@ -60,6 +62,10 @@ type Config struct {
 	SSEPollInterval time.Duration
 	// SSEHeartbeat is the SSE comment heartbeat interval (default 15s).
 	SSEHeartbeat time.Duration
+	// SSEWriteTimeout bounds each SSE Write/Flush deadline (default 5s).
+	SSEWriteTimeout time.Duration
+	// SSEMaxClients caps concurrent SSE GET streams (default 8; HEAD is uncounted).
+	SSEMaxClients int
 }
 
 // Server is a read-only http.Handler enforcing loopback Host allowlist and security headers.
@@ -77,11 +83,13 @@ type Server struct {
 	mu       sync.RWMutex
 	hostPort string // expected Host port; "" or "0" allows any port on a loopback host
 
-	ssePoll      time.Duration
-	sseHeartbeat time.Duration
-	sseDone      chan struct{}
-	sseClose     sync.Once
-	sseActive    atomic.Int64
+	ssePoll         time.Duration
+	sseHeartbeat    time.Duration
+	sseWriteTimeout time.Duration
+	sseMaxClients   int64
+	sseDone         chan struct{}
+	sseClose        sync.Once
+	sseActive       atomic.Int64
 }
 
 // New validates inputs and returns a ready-to-use handler. It performs no network IO.
@@ -130,20 +138,30 @@ func New(cfg Config) (*Server, error) {
 	if hb <= 0 {
 		hb = 15 * time.Second
 	}
+	wt := cfg.SSEWriteTimeout
+	if wt <= 0 {
+		wt = DefaultSSEWriteTimeout
+	}
+	maxClients := cfg.SSEMaxClients
+	if maxClients <= 0 {
+		maxClients = DefaultSSEMaxClients
+	}
 	return &Server{
-		profile:      cfg.Profile,
-		catalogJSON:  compact.Bytes(),
-		catalogGzip:  gzBuf.Bytes(),
-		catalogETag:  weakETag(compact.Bytes()),
-		profileJSON:  profJSON,
-		profileETag:  weakETag(profJSON),
-		store:        cfg.Store,
-		build:        cfg.Build,
-		dashboard:    web.Handler(),
-		hostPort:     port,
-		ssePoll:      poll,
-		sseHeartbeat: hb,
-		sseDone:      make(chan struct{}),
+		profile:         cfg.Profile,
+		catalogJSON:     compact.Bytes(),
+		catalogGzip:     gzBuf.Bytes(),
+		catalogETag:     weakETag(compact.Bytes()),
+		profileJSON:     profJSON,
+		profileETag:     weakETag(profJSON),
+		store:           cfg.Store,
+		build:           cfg.Build,
+		dashboard:       web.Handler(),
+		hostPort:        port,
+		ssePoll:         poll,
+		sseHeartbeat:    hb,
+		sseWriteTimeout: wt,
+		sseMaxClients:   int64(maxClients),
+		sseDone:         make(chan struct{}),
 	}, nil
 }
 

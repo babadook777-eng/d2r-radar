@@ -7,6 +7,19 @@ import (
 	"time"
 )
 
+// acquireSSE atomically reserves one concurrent SSE GET slot or reports the cap is full.
+func (s *Server) acquireSSE() bool {
+	for {
+		cur := s.sseActive.Load()
+		if cur >= s.sseMaxClients {
+			return false
+		}
+		if s.sseActive.CompareAndSwap(cur, cur+1) {
+			return true
+		}
+	}
+}
+
 // handleEvents streams stored snapshots from service.Store only. It never touches
 // game memory and spawns no goroutines: one loop selects on request cancellation,
 // server shutdown, store poll ticks, and heartbeat ticks.
@@ -23,17 +36,28 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "stream_unsupported", "streaming is not supported")
 		return
 	}
-
-	// Long-lived SSE must outlive the server-wide WriteTimeout when set.
-	rc := http.NewResponseController(w)
-	_ = rc.SetWriteDeadline(time.Time{})
-	w.WriteHeader(http.StatusOK)
-	if err := rc.Flush(); err != nil {
+	if !s.acquireSSE() {
+		writeError(w, http.StatusTooManyRequests, "sse_client_limit", "concurrent SSE client limit reached")
 		return
 	}
-
-	s.sseActive.Add(1)
 	defer s.sseActive.Add(-1)
+
+	// Each SSE write/flush gets its own bounded deadline instead of clearing the
+	// connection write deadline forever.
+	rc := http.NewResponseController(w)
+	setDeadline := func() {
+		_ = rc.SetWriteDeadline(time.Now().Add(s.sseWriteTimeout))
+	}
+	flush := func() error {
+		setDeadline()
+		return rc.Flush()
+	}
+
+	setDeadline()
+	w.WriteHeader(http.StatusOK)
+	if err := flush(); err != nil {
+		return
+	}
 
 	poll := time.NewTicker(s.ssePoll)
 	defer poll.Stop()
@@ -71,10 +95,11 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		frame = append(frame, "\ndata: "...)
 		frame = append(frame, data...)
 		frame = append(frame, '\n', '\n')
+		setDeadline()
 		if _, err := w.Write(frame); err != nil {
 			return err
 		}
-		if err := rc.Flush(); err != nil {
+		if err := flush(); err != nil {
 			return err
 		}
 		lastID = snap.SnapshotID
@@ -98,10 +123,11 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-hb.C:
+			setDeadline()
 			if _, err := w.Write([]byte(": heartbeat\n\n")); err != nil {
 				return
 			}
-			if err := rc.Flush(); err != nil {
+			if err := flush(); err != nil {
 				return
 			}
 		}

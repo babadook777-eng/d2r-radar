@@ -38,6 +38,7 @@
     sseReconcileMs: 12000,
     sseMaxRetryMs: 30000,
     extraOkMs: 15000,
+    extraMissingMs: 3000,
     extraUnsupportedMs: 60000,
     extraErrorMs: 20000,
     fetchTimeoutMs: 6000,
@@ -316,29 +317,149 @@
     return target;
   }
 
+  function characterKey(unit) {
+    if (!isObj(unit)) return null;
+    var id = num(unit.unitId);
+    if (id !== null) return 'id:' + id;
+    if (typeof unit.name === 'string' && unit.name !== '') {
+      return 'name:' + unit.name + ':' + (num(unit.class) !== null ? num(unit.class) : '');
+    }
+    return null;
+  }
+
+  function createExtrasState() {
+    return {
+      player: null,
+      stats: null,
+      skills: null,
+      supported: { player: true, stats: true, skills: true },
+      nextTry: { player: 0, stats: 0, skills: 0 },
+      generation: 0,
+      snapshotId: null,
+      charKey: null
+    };
+  }
+
+  function resetExtrasData(ex, resetNextTry) {
+    ex.player = null;
+    ex.stats = null;
+    ex.skills = null;
+    ex.generation++;
+    if (resetNextTry) {
+      ex.nextTry.player = 0;
+      ex.nextTry.stats = 0;
+      ex.nextTry.skills = 0;
+    }
+  }
+
+  function extrasContext(ex) {
+    return { generation: ex.generation };
+  }
+
+  function syncExtrasSnapshot(ex, snapshot, now) {
+    if (!ex || typeof ex !== 'object') return { generation: 0 };
+    var snapId = isObj(snapshot) ? num(snapshot.snapshotId) : null;
+    var main = isObj(snapshot) && isObj(snapshot.mainPlayer) ? snapshot.mainPlayer : null;
+    var ck = characterKey(main);
+    if (ex.snapshotId !== snapId || ex.charKey !== ck || !main) {
+      var hadAny = ex.player !== null || ex.stats !== null || ex.skills !== null || ex.snapshotId !== snapId || ex.charKey !== ck;
+      ex.snapshotId = snapId;
+      ex.charKey = ck;
+      if (hadAny) resetExtrasData(ex, true);
+    }
+    return extrasContext(ex);
+  }
+
+  function applyExtraSuccess(ex, key, data, context, now) {
+    if (!ex || !(key in ex.supported) || !isObj(data)) return false;
+    if (!context || context.generation !== ex.generation) return false;
+    var ts = num(now);
+    if (ts === null) ts = Date.now();
+    var dataSnapId = num(data.snapshotId);
+    if (ex.snapshotId !== null && dataSnapId !== null && dataSnapId !== ex.snapshotId) {
+      ex.nextTry[key] = ts; // fetch fresh data on the next cycle
+      return false;
+    }
+    if (key === 'player' && ex.charKey !== null) {
+      var uk = characterKey(unwrapUnit(data));
+      if (uk !== null && uk !== ex.charKey) return false;
+    }
+    ex[key] = data;
+    ex.supported[key] = true;
+    ex.nextTry[key] = ts + TIMING.extraOkMs;
+    return true;
+  }
+
+  function applyExtraError(ex, key, err, context, now) {
+    if (!ex || !(key in ex.supported)) return false;
+    if (!context || context.generation !== ex.generation) return false;
+    var ts = num(now);
+    if (ts === null) ts = Date.now();
+    var status = err && err.status;
+    var code = err && err.code;
+    if (status === 404) {
+      // 404 from /player* means player_not_found (e.g. lobby), not an unsupported route.
+      ex[key] = null;
+      ex.supported[key] = true;
+      ex.nextTry[key] = ts + TIMING.extraMissingMs;
+      return true;
+    }
+    if (status === 405 || status === 501) {
+      ex[key] = null;
+      ex.supported[key] = false;
+      ex.nextTry[key] = ts + TIMING.extraUnsupportedMs;
+      return true;
+    }
+    if (status === 503 || code === 'snapshot_unavailable') {
+      ex[key] = null;
+    }
+    ex.nextTry[key] = ts + TIMING.extraErrorMs;
+    return true;
+  }
+
+  function extraMatchesBase(snapshot, base, payload, checkCharacter) {
+    if (!isObj(payload) || !isObj(base)) return false;
+    var sSnap = num(snapshot.snapshotId);
+    var pSnap = num(payload.snapshotId);
+    if (sSnap !== null && pSnap !== null && pSnap !== sSnap) return false;
+    if (checkCharacter) {
+      var u = unwrapUnit(payload);
+      if (u) {
+        var bId = num(base.unitId);
+        var uId = num(u.unitId);
+        if (bId !== null && uId !== null && bId !== uId) return false;
+        if ((bId === null || uId === null) && base.name && u.name && base.name !== u.name) return false;
+      }
+    }
+    return true;
+  }
+
   function resolveCharacter(snapshot, extras) {
     var e = extras || {};
     var base = isObj(snapshot) && isObj(snapshot.mainPlayer) ? snapshot.mainPlayer : null;
-    var playerSrc = e.player ? extractUnitExtras(e.player) : null;
-    if (!base && !playerSrc && !e.stats) {
-      return { unit: null, source: 'нет данных' };
-    }
-    var unit = Object.assign({}, base || {});
+    if (!base) return { unit: null, source: 'нет данных' };
+
+    var playerPayload = extraMatchesBase(snapshot, base, e.player, true) ? e.player : null;
+    var statsPayload = extraMatchesBase(snapshot, base, e.stats, false) ? e.stats : null;
+    var skillsPayload = (e.skills !== undefined && e.skills !== null && extraMatchesBase(snapshot, base, e.skills, false)) ? e.skills : null;
+
+    var playerSrc = playerPayload ? extractUnitExtras(playerPayload) : null;
+    var unit = Object.assign({}, base);
     var sources = [];
     if (base) sources.push('snapshot.mainPlayer');
     if (playerSrc) {
       mergeUnitInto(unit, playerSrc, true);
       sources.push('/player');
     }
-    if (e.stats) {
-      var stSrc = extractUnitExtras(e.stats);
+    if (statsPayload) {
+      var stSrc = extractUnitExtras(statsPayload);
       if (stSrc) {
         mergeUnitInto(unit, stSrc, true);
         sources.push('/player/stats');
       }
     }
-    if (e.skills !== undefined && e.skills !== null) {
-      var sk = normalizeSkills(e.skills);
+    if (skillsPayload !== null) {
+      var sk = normalizeSkills(skillsPayload);
       if (sk !== null) {
         unit.skillList = sk;
         sources.push('/player/skills');
@@ -528,9 +649,7 @@
       snapshotError: '',
       snapshotUnavailable: false,
       lastUpdateAt: null,
-      extras: { player: undefined, stats: undefined, skills: null },
-      extrasSupported: { player: true, stats: true, skills: true },
-      extrasNextTry: { player: 0, stats: 0, skills: 0 },
+      extras: createExtrasState(),
       lastPollSnapshotAt: 0,
       sseFresh: false,
       transport: {
@@ -622,6 +741,7 @@
       if (!Array.isArray(snap.units)) snap.units = [];
       if (!Array.isArray(snap.warnings)) snap.warnings = [];
       state.snapshot = snap;
+      syncExtrasSnapshot(state.extras, snap, Date.now());
       state.snapshotUnavailable = false;
       state.snapshotError = '';
       state.lastUpdateAt = Date.now();
@@ -643,29 +763,21 @@
     function pollExtras(force) {
       var now = Date.now();
       var tasks = [
-        { key: 'player', path: API.player, isSkills: false },
-        { key: 'stats', path: API.stats, isSkills: false },
-        { key: 'skills', path: API.skills, isSkills: true }
+        { key: 'player', path: API.player },
+        { key: 'stats', path: API.stats },
+        { key: 'skills', path: API.skills }
       ];
       var chain = Promise.resolve();
       tasks.forEach(function (t) {
         chain = chain.then(function () {
-          var due = force || now >= state.extrasNextTry[t.key];
+          var due = force || now >= state.extras.nextTry[t.key];
           if (!due) return;
           return flight.run('extra:' + t.key, function () {
+            var ctx = { generation: state.extras.generation };
             return fetchJSON(t.path, TIMING.fetchTimeoutMs).then(function (data) {
-              state.extrasSupported[t.key] = true;
-              if (t.key === 'skills') state.extras.skills = data;
-              else state.extras[t.key] = data;
-              state.extrasNextTry[t.key] = Date.now() + TIMING.extraOkMs;
+              applyExtraSuccess(state.extras, t.key, data, ctx, Date.now());
             }).catch(function (err) {
-              var status = err && err.status;
-              if (status === 404 || status === 405) {
-                state.extrasSupported[t.key] = false;
-                state.extrasNextTry[t.key] = Date.now() + TIMING.extraUnsupportedMs;
-              } else {
-                state.extrasNextTry[t.key] = Date.now() + TIMING.extraErrorMs;
-              }
+              applyExtraError(state.extras, t.key, err, ctx, Date.now());
             });
           });
         });
@@ -705,6 +817,7 @@
           }).catch(function (err) {
             if (err && (err.status === 503 || err.code === 'snapshot_unavailable')) {
               state.snapshotUnavailable = true;
+              syncExtrasSnapshot(state.extras, null, Date.now());
             } else {
               state.snapshotError = fmtErr(err);
             }
@@ -1253,6 +1366,10 @@
     selectSkills: selectSkills,
     unwrapUnit: unwrapUnit,
     resolveCharacter: resolveCharacter,
+    createExtrasState: createExtrasState,
+    syncExtrasSnapshot: syncExtrasSnapshot,
+    applyExtraSuccess: applyExtraSuccess,
+    applyExtraError: applyExtraError,
     normalizeStateList: normalizeStateList,
     selectUsefulStats: selectUsefulStats,
     parseSnapshotEvent: parseSnapshotEvent,
