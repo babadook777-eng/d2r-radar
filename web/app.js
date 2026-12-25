@@ -1,0 +1,1263 @@
+(function (root, factory) {
+  'use strict';
+  var api = factory();
+  if (typeof module === 'object' && module && module.exports) {
+    module.exports = api;
+  }
+  if (root && typeof document !== 'undefined' && typeof root.fetch === 'function') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () { api.startApp(root); }, { once: true });
+    } else {
+      api.startApp(root);
+    }
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var API = {
+    health: '/health',
+    snapshot: '/api/v1/snapshot?types=0,1&limit=1024',
+    player: '/api/v1/player',
+    stats: '/api/v1/player/stats',
+    skills: '/api/v1/player/skills',
+    events: '/api/v1/events'
+  };
+
+  var LIMITS = {
+    monsters: 150,
+    skills: 80,
+    warnings: 64,
+    effects: 96,
+    allStats: 250
+  };
+
+  var TIMING = {
+    pollMs: 1500,
+    ssePollMs: 5000,
+    sseFreshMs: 4500,
+    sseReconcileMs: 12000,
+    sseMaxRetryMs: 30000,
+    extraOkMs: 15000,
+    extraUnsupportedMs: 60000,
+    extraErrorMs: 20000,
+    fetchTimeoutMs: 6000,
+    healthTimeoutMs: 4500
+  };
+
+  var CLASS_NAMES = {
+    0: 'Амазонка',
+    1: 'Волшебница',
+    2: 'Некромант',
+    3: 'Паладин',
+    4: 'Варвар',
+    5: 'Друид',
+    6: 'Ассасин'
+  };
+
+  var CORE_ATTRS = [
+    { key: 'strength', label: 'Сила' },
+    { key: 'dexterity', label: 'Ловкость' },
+    { key: 'vitality', label: 'Телосложение' },
+    { key: 'energy', label: 'Энергия' }
+  ];
+
+  var RESISTS = [
+    { key: 'fireResist', label: 'Огонь' },
+    { key: 'coldResist', label: 'Холод' },
+    { key: 'lightningResist', label: 'Молния' },
+    { key: 'poisonResist', label: 'Яд' },
+    { key: 'magicResist', label: 'Магия', optional: true }
+  ];
+
+  var USEFUL_STATS = [
+    { key: 'defense', label: 'Защита' },
+    { key: 'attackRating', label: 'Точность атаки' },
+    { key: 'chanceToBlock', label: 'Шанс блока', suffix: '%' },
+    { key: 'fasterCastRate', label: 'Скорость применения', suffix: '%' },
+    { key: 'increasedAttackSpeed', label: 'Скорость атаки', suffix: '%' },
+    { key: 'fasterRunWalk', label: 'Скорость бега', suffix: '%' },
+    { key: 'fasterHitRecovery', label: 'Восстановление от удара', suffix: '%' },
+    { key: 'fasterBlockRate', label: 'Скорость блока', suffix: '%' },
+    { key: 'magicFind', label: 'Находка магических вещей', suffix: '%' },
+    { key: 'goldFind', label: 'Находка золота', suffix: '%' },
+    { key: 'lifeSteal', label: 'Похищение жизни', suffix: '%' },
+    { key: 'manaSteal', label: 'Похищение маны', suffix: '%' },
+    { key: 'statPoints', label: 'Очки атрибутов' },
+    { key: 'skillPoints', label: 'Очки навыков' },
+    { key: 'gold', label: 'Золото в инвентаре' }
+  ];
+
+  function isObj(v) {
+    return v !== null && typeof v === 'object' && !Array.isArray(v);
+  }
+
+  function num(v) {
+    return typeof v === 'number' && Number.isFinite(v) ? v : null;
+  }
+
+  function intOrNull(v) {
+    var n = num(v);
+    return n === null ? null : Math.trunc(n);
+  }
+
+  function pad2(n) {
+    return (n < 10 ? '0' : '') + String(n);
+  }
+
+  function formatNumber(v) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return '—';
+    var neg = v < 0;
+    var s = String(Math.abs(Math.trunc(v)));
+    var out = '';
+    while (s.length > 3) {
+      out = ' ' + s.slice(-3) + out;
+      s = s.slice(0, -3);
+    }
+    return (neg ? '-' : '') + s + out;
+  }
+
+  function formatTime(value) {
+    if (value === null || value === undefined || value === '') return '—';
+    var d = value instanceof Date ? value : new Date(value);
+    if (isNaN(d.getTime())) return '—';
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
+
+  function formatAge(ms) {
+    if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return '';
+    var sec = Math.floor(ms / 1000);
+    if (sec < 2) return '(только что)';
+    if (sec < 60) return '(' + sec + ' с назад)';
+    var min = Math.floor(sec / 60);
+    if (min < 60) return '(' + min + ' мин ' + (sec % 60) + ' с назад)';
+    return '(' + Math.floor(min / 60) + ' ч ' + (min % 60) + ' мин назад)';
+  }
+
+  function vitalRatio(cur, max) {
+    var c = num(cur);
+    var m = num(max);
+    if (c === null || m === null || m <= 0) return null;
+    var r = c / m;
+    if (r < 0) r = 0;
+    if (r > 1) r = 1;
+    return r;
+  }
+
+  function computeDistance(unit, main) {
+    if (!isObj(unit) || !isObj(main)) return null;
+    var mx = num(main.x);
+    var my = num(main.y);
+    var ux = num(unit.x);
+    var uy = num(unit.y);
+    if (mx === null || my === null || ux === null || uy === null) return null;
+    if (mx === 0 && my === 0) return null;
+    return Math.round(Math.sqrt((ux - mx) * (ux - mx) + (uy - my) * (uy - my)) * 10) / 10;
+  }
+
+  function monsterLabel(unit) {
+    if (isObj(unit) && typeof unit.name === 'string' && unit.name.trim() !== '') return unit.name.trim();
+    if (isObj(unit) && unit.txtFileNo !== undefined && unit.txtFileNo !== null) return 'Монстр #' + String(unit.txtFileNo);
+    if (isObj(unit) && unit.unitId !== undefined) return 'Монстр #' + String(unit.unitId);
+    return 'Монстр';
+  }
+
+  function selectMonsters(units, main, opts) {
+    var o = opts || {};
+    var list = Array.isArray(units) ? units : [];
+    var hideCorpses = o.hideCorpses !== false;
+    var maxDist = o.maxDistance === null || o.maxDistance === undefined || o.maxDistance === '' || o.maxDistance === 'all'
+      ? null : Number(o.maxDistance);
+    var q = typeof o.query === 'string' ? o.query.trim().toLowerCase() : '';
+    var sort = o.sort || 'distance';
+    var hiddenCorpses = 0;
+    var out = [];
+
+    for (var i = 0; i < list.length; i++) {
+      var u = list[i];
+      if (!isObj(u) || u.unitType !== 1) continue;
+      if (u.isCorpse && hideCorpses) {
+        hiddenCorpses++;
+        continue;
+      }
+      var dist = computeDistance(u, main);
+      if (maxDist !== null && Number.isFinite(maxDist)) {
+        if (dist === null || dist > maxDist) continue;
+      }
+      if (q) {
+        var label = monsterLabel(u).toLowerCase();
+        var hay = label + ' ' + String(u.txtFileNo === undefined ? '' : u.txtFileNo) + ' ' + String(u.unitId === undefined ? '' : u.unitId);
+        if (hay.toLowerCase().indexOf(q) === -1) continue;
+      }
+      out.push({ unit: u, distance: dist, label: monsterLabel(u) });
+    }
+
+    out.sort(function (a, b) {
+      if (sort === 'level') {
+        var la = num(a.unit.level) || 0;
+        var lb = num(b.unit.level) || 0;
+        if (lb !== la) return lb - la;
+      } else if (sort === 'id') {
+        var ia = num(a.unit.unitId) || 0;
+        var ib = num(b.unit.unitId) || 0;
+        if (ia !== ib) return ia - ib;
+      } else {
+        var da = a.distance === null ? Infinity : a.distance;
+        var db = b.distance === null ? Infinity : b.distance;
+        if (da !== db) return da - db;
+      }
+      var ua = num(a.unit.unitId) || 0;
+      var ub = num(b.unit.unitId) || 0;
+      return ua - ub;
+    });
+
+    return { items: out, hiddenCorpses: hiddenCorpses };
+  }
+
+  function normalizeSkills(source) {
+    var arr = null;
+    if (Array.isArray(source)) {
+      arr = source;
+    } else if (isObj(source)) {
+      if (Array.isArray(source.skillList)) arr = source.skillList;
+      else if (Array.isArray(source.skills)) arr = source.skills;
+      else if (isObj(source.skills)) arr = Object.keys(source.skills).map(function (k) { return source.skills[k]; });
+      else if (isObj(source.data)) return normalizeSkills(source.data);
+      else if (isObj(source.skills) || Array.isArray(source.skillList)) arr = [];
+      else return null;
+    }
+    if (!arr) return null;
+
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var s = arr[i];
+      if (!isObj(s)) continue;
+      var id = num(s.id);
+      if (id === null) continue;
+      id = Math.trunc(id);
+      if (seen[id]) continue;
+      seen[id] = true;
+      out.push({
+        id: id,
+        name: typeof s.name === 'string' && s.name.trim() !== '' ? s.name : 'skill_' + id,
+        level: num(s.level) === null ? 0 : num(s.level),
+        quantity: num(s.quantity) === null ? 0 : num(s.quantity),
+        charges: num(s.charges) === null ? 0 : num(s.charges)
+      });
+    }
+    out.sort(function (a, b) { return a.id - b.id; });
+    return out;
+  }
+
+  function selectSkills(skillList, opts) {
+    var o = opts || {};
+    var list = Array.isArray(skillList) ? skillList : [];
+    var q = typeof o.query === 'string' ? o.query.trim().toLowerCase() : '';
+    var sort = o.sort || 'level';
+    var nonzero = o.nonzeroOnly === true;
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      if (!s) continue;
+      if (nonzero && !(s.level > 0)) continue;
+      if (q && s.name.toLowerCase().indexOf(q) === -1 && String(s.id).indexOf(q) === -1) continue;
+      out.push(s);
+    }
+    out.sort(function (a, b) {
+      if (sort === 'id') return a.id - b.id;
+      if (b.level !== a.level) return b.level - a.level;
+      return a.id - b.id;
+    });
+    return out;
+  }
+
+  function unwrapUnit(payload) {
+    if (!isObj(payload)) return null;
+    if (isObj(payload.unit)) return payload.unit;
+    if (isObj(payload.player)) return payload.player;
+    if (isObj(payload.mainPlayer)) return payload.mainPlayer;
+    if (isObj(payload.data)) {
+      var nested = unwrapUnit(payload.data);
+      if (nested) return nested;
+    }
+    if ('unitType' in payload || 'statValues' in payload || 'stats' in payload || 'life' in payload || 'level' in payload) {
+      return payload;
+    }
+    return null;
+  }
+
+  function extractUnitExtras(payload) {
+    var u = unwrapUnit(payload);
+    if (u) return u;
+    if (isObj(payload)) return payload;
+    return null;
+  }
+
+  function mergeUnitInto(target, src, includeVitals) {
+    if (!isObj(src)) return target;
+    var scalarKeys = [
+      'unitType', 'txtFileNo', 'unitId', 'mode', 'name', 'class', 'x', 'y', 'area',
+      'isCorpse', 'isMain', 'level', 'experience', 'areaName', 'className', 'stateList', 'stateIds'
+    ];
+    for (var i = 0; i < scalarKeys.length; i++) {
+      var k = scalarKeys[i];
+      if (src[k] !== undefined && src[k] !== null) target[k] = src[k];
+    }
+    if (includeVitals) {
+      var vKeys = ['life', 'maxLife', 'mana', 'maxMana', 'stamina', 'maxStamina'];
+      for (var j = 0; j < vKeys.length; j++) {
+        if (num(src[vKeys[j]]) !== null) target[vKeys[j]] = src[vKeys[j]];
+      }
+    }
+    if (Array.isArray(src.stats) && src.stats.length > 0) target.stats = src.stats;
+    if (isObj(src.statValues)) {
+      target.statValues = Object.assign({}, isObj(target.statValues) ? target.statValues : {}, src.statValues);
+    }
+    return target;
+  }
+
+  function resolveCharacter(snapshot, extras) {
+    var e = extras || {};
+    var base = isObj(snapshot) && isObj(snapshot.mainPlayer) ? snapshot.mainPlayer : null;
+    var playerSrc = e.player ? extractUnitExtras(e.player) : null;
+    if (!base && !playerSrc && !e.stats) {
+      return { unit: null, source: 'нет данных' };
+    }
+    var unit = Object.assign({}, base || {});
+    var sources = [];
+    if (base) sources.push('snapshot.mainPlayer');
+    if (playerSrc) {
+      mergeUnitInto(unit, playerSrc, true);
+      sources.push('/player');
+    }
+    if (e.stats) {
+      var stSrc = extractUnitExtras(e.stats);
+      if (stSrc) {
+        mergeUnitInto(unit, stSrc, true);
+        sources.push('/player/stats');
+      }
+    }
+    if (e.skills !== undefined && e.skills !== null) {
+      var sk = normalizeSkills(e.skills);
+      if (sk !== null) {
+        unit.skillList = sk;
+        sources.push('/player/skills');
+      }
+    } else if (!Array.isArray(unit.skillList)) {
+      unit.skillList = normalizeSkills(unit) || [];
+    }
+    if (!Array.isArray(unit.skillList)) unit.skillList = normalizeSkills(unit) || [];
+    return { unit: unit, source: sources.join(' + ') || 'snapshot' };
+  }
+
+  function normalizeStateList(unit) {
+    if (!isObj(unit) || !Array.isArray(unit.stateList)) {
+      return { available: false, items: [] };
+    }
+    var out = [];
+    for (var i = 0; i < unit.stateList.length && out.length < LIMITS.effects; i++) {
+      var raw = unit.stateList[i];
+      if (raw === null || raw === undefined) continue;
+      if (typeof raw === 'string') {
+        if (raw.trim() !== '') out.push({ key: 's' + i, label: raw, detail: '' });
+      } else if (typeof raw === 'number' && Number.isFinite(raw)) {
+        out.push({ key: 'n' + i, label: 'Эффект #' + Math.trunc(raw), detail: '' });
+      } else if (isObj(raw)) {
+        var id = num(raw.id) !== null ? num(raw.id) : num(raw.stateId);
+        var name = '';
+        var names = ['name', 'label', 'stateName', 'title'];
+        for (var j = 0; j < names.length; j++) {
+          if (typeof raw[names[j]] === 'string' && raw[names[j]].trim() !== '') {
+            name = raw[names[j]].trim();
+            break;
+          }
+        }
+        var label = name || (id !== null ? 'Эффект #' + Math.trunc(id) : 'Эффект');
+        var parts = [];
+        if (name && id !== null) parts.push('id ' + Math.trunc(id));
+        if (num(raw.level) !== null) parts.push('ур. ' + Math.trunc(raw.level));
+        else if (num(raw.duration) !== null) parts.push('duration ' + raw.duration);
+        out.push({ key: 'o' + i, label: label, detail: parts.join(' · ') });
+      }
+    }
+    return { available: true, items: out };
+  }
+
+  function statValue(unit, key) {
+    if (isObj(unit) && isObj(unit.statValues) && num(unit.statValues[key]) !== null) {
+      return unit.statValues[key];
+    }
+    return null;
+  }
+
+  function selectUsefulStats(unit) {
+    var out = [];
+    for (var i = 0; i < USEFUL_STATS.length; i++) {
+      var def = USEFUL_STATS[i];
+      var v = statValue(unit, def.key);
+      if (v !== null) out.push({ key: def.key, label: def.label, text: formatNumber(v) + (def.suffix || ''), raw: v });
+    }
+    return out;
+  }
+
+  function parseSnapshotEvent(raw) {
+    var data = raw;
+    if (typeof raw === 'string') {
+      try { data = JSON.parse(raw); } catch (err) { return null; }
+    }
+    if (!isObj(data)) return null;
+    if (isObj(data.snapshot)) return data.snapshot;
+    if (isObj(data.data) && (Array.isArray(data.data.units) || 'mainPlayer' in data.data)) return data.data;
+    if (Array.isArray(data.units) || 'mainPlayer' in data || isObj(data.client)) return data;
+    return null;
+  }
+
+  function computeStatusModel(input) {
+    var s = input || {};
+    var health = s.health || null;
+    var snapshot = s.snapshot || null;
+    var apiDown = !!s.healthError && !health && !snapshot;
+    var stale = !!( (health && health.stale) || (snapshot && snapshot.stale) );
+    var attached = health ? health.attached === true : null;
+
+    if (!snapshot && s.snapshotUnavailable) {
+      return {
+        apiTone: s.healthError ? 'bad' : 'warn',
+        apiText: s.healthError ? 'Связь: нет ответа API' : 'Связь: API доступен',
+        attachText: attached ? 'Привязка: подключён' : 'Привязка: ожидание',
+        attachTone: attached ? 'warn' : 'bad',
+        staleText: 'Данные: нет снимка',
+        staleTone: 'warn',
+        note: 'Снимок ещё не создан (HTTP 503 snapshot_unavailable): дождитесь первого успешного чтения игры.'
+      };
+    }
+
+    if (s.healthError || s.snapshotError) {
+      return {
+        apiTone: 'bad',
+        apiText: 'Связь: сбой запросов',
+        attachText: attached === null ? 'Привязка: неизвестно' : (attached ? 'Привязка: подключён' : 'Привязка: нет'),
+        attachTone: attached ? 'warn' : 'bad',
+        staleText: snapshot ? 'Данные: архив / устарели' : 'Данные: недоступны',
+        staleTone: 'warn',
+        note: s.healthError || s.snapshotError
+      };
+    }
+
+    if (apiDown) {
+      return {
+        apiTone: 'bad', apiText: 'Связь: нет ответа API',
+        attachText: 'Привязка: —', attachTone: 'muted',
+        staleText: 'Данные: —', staleTone: 'muted', note: 'HTTP API не отвечает.'
+      };
+    }
+
+    if (snapshot) {
+      if (stale || attached === false) {
+        return {
+          apiTone: 'ok', apiText: 'Связь: API доступен',
+          attachText: attached === false ? 'Привязка: потеряна' : 'Привязка: подключён',
+          attachTone: attached === false ? 'bad' : 'ok',
+          staleText: 'Данные: устарели', staleTone: 'warn',
+          note: 'Отображается устаревший снимок из последнего успешного чтения. Воркер пытается переподключиться.'
+        };
+      }
+      if (attached === null) {
+        return {
+          apiTone: 'warn', apiText: 'Связь: снимок получен',
+          attachText: 'Привязка: статус /health не получен', attachTone: 'warn',
+          staleText: 'Данные: по снимку', staleTone: 'muted',
+          note: 'Снимок получен, но статус /health временно недоступен.'
+        };
+      }
+      return {
+        apiTone: 'ok', apiText: 'Связь: API доступен',
+        attachText: 'Привязка: подключён', attachTone: 'ok',
+        staleText: 'Данные: свежие', staleTone: 'ok',
+        note: s.sseFresh ? 'Прямой канал SSE /api/v1/events активен.' : 'HTTP-опрос активен; SSE переподключается или не подключён.'
+      };
+    }
+
+    return {
+      apiTone: health ? 'ok' : 'muted',
+      apiText: health ? 'Связь: API доступен' : 'Связь: проверка…',
+      attachText: attached ? 'Привязка: подключён' : (attached === false ? 'Привязка: нет' : 'Привязка: —'),
+      attachTone: attached ? 'warn' : (attached === false ? 'bad' : 'muted'),
+      staleText: 'Данные: ожидание', staleTone: 'muted',
+      note: health && health.status === 'degraded' ? 'Демон запущен (degraded), успешного чтения игры ещё не было.' : 'Ожидание первого снимка…'
+    };
+  }
+
+  function createSingleFlight() {
+    var pending = {};
+    return {
+      run: function (key, fn) {
+        if (pending[key]) return pending[key];
+        var p = Promise.resolve().then(fn).finally(function () { delete pending[key]; });
+        pending[key] = p;
+        return p;
+      },
+      isPending: function (key) { return !!pending[key]; }
+    };
+  }
+
+  // Browser application wiring ------------------------------------------------
+
+  function startApp(win) {
+    var doc = win.document;
+    if (win.__d2rDashboardStarted) return;
+    win.__d2rDashboardStarted = true;
+
+    var ids = [
+      'build-line', 'badge-api', 'badge-attach', 'badge-stale', 'badge-transport',
+      'last-update', 'last-update-age', 'captured-at', 'last-success', 'btn-refresh',
+      'client-ingame', 'client-ping', 'client-fps', 'snapshot-id', 'client-gfx', 'status-note',
+      'client-menus-details', 'client-details-body', 'char-source', 'char-body',
+      'warn-count', 'warn-body', 'core-attrs', 'resists', 'useful-stats',
+      'all-stats-summary', 'all-stats-body', 'effects-count', 'effects-body',
+      'skill-query', 'skill-sort', 'skill-nonzero', 'skills-count', 'skills-body', 'skills-foot',
+      'mon-hide-corpses', 'mon-radius', 'mon-sort', 'mon-query', 'mon-count', 'mon-body', 'mon-foot'
+    ];
+    var ui = {};
+    for (var i = 0; i < ids.length; i++) ui[ids[i]] = doc.getElementById(ids[i]);
+
+    var state = {
+      health: null,
+      healthError: '',
+      snapshot: null,
+      snapshotError: '',
+      snapshotUnavailable: false,
+      lastUpdateAt: null,
+      extras: { player: undefined, stats: undefined, skills: null },
+      extrasSupported: { player: true, stats: true, skills: true },
+      extrasNextTry: { player: 0, stats: 0, skills: 0 },
+      lastPollSnapshotAt: 0,
+      sseFresh: false,
+      transport: {
+        sseConnected: false,
+        sseState: 'connecting',
+        lastSseAt: 0,
+        sseHadError: false,
+        retryInSec: 0
+      },
+      filters: {
+        skillQuery: '', skillSort: 'level', skillNonzero: false,
+        hideCorpses: true, monRadius: 'all', monSort: 'distance', monQuery: ''
+      }
+    };
+
+    var flight = createSingleFlight();
+    var es = null;
+    var sseRetryMs = 3000;
+    var sseReconnectTimer = null;
+    var pollTimer = null;
+    var cycleRunning = false;
+    var cycleQueued = false;
+
+    function setText(node, text) {
+      if (node && node.textContent !== String(text)) node.textContent = String(text);
+    }
+
+    function make(tag, className, text) {
+      var n = doc.createElement(tag);
+      if (className) n.className = className;
+      if (text !== undefined && text !== null) n.textContent = String(text);
+      return n;
+    }
+
+    function setBadge(node, text, tone) {
+      setText(node, text);
+      node.className = 'badge badge-' + (tone || 'muted');
+    }
+
+    function emptyMsg(text) {
+      return make('p', 'empty-state', text);
+    }
+
+    function fetchJSON(path, timeoutMs) {
+      var ctrl = new win.AbortController();
+      var timer = win.setTimeout(function () { ctrl.abort(); }, timeoutMs || TIMING.fetchTimeoutMs);
+      return win.fetch(path, {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+        signal: ctrl.signal
+      }).then(function (res) {
+        return res.text().then(function (bodyText) {
+          var parsed = null;
+          if (bodyText) {
+            try { parsed = JSON.parse(bodyText); } catch (err) { parsed = null; }
+          }
+          if (!res.ok) {
+            var code = parsed && parsed.error && parsed.error.code ? String(parsed.error.code) : '';
+            var err = new Error('HTTP ' + res.status + (code ? ' ' + code : ''));
+            err.status = res.status;
+            err.code = code;
+            throw err;
+          }
+          if (parsed === null || typeof parsed !== 'object') {
+            var bad = new Error('Некорректный JSON от API');
+            bad.status = res.status;
+            throw bad;
+          }
+          return parsed;
+        });
+      }).catch(function (err) {
+        if (err && err.name === 'AbortError') throw new Error('Таймаут запроса');
+        if (err instanceof TypeError) throw new Error('Сеть недоступна или сервер не отвечает');
+        throw err;
+      }).finally(function () {
+        win.clearTimeout(timer);
+      });
+    }
+
+    function applySnapshot(snap, origin) {
+      if (!isObj(snap)) return;
+      var prevId = state.snapshot && num(state.snapshot.snapshotId);
+      var nextId = num(snap.snapshotId);
+      if (prevId !== null && nextId !== null && nextId < prevId && origin === 'poll') {
+        return; // Do not overwrite a newer SSE snapshot with an older poll response.
+      }
+      if (!Array.isArray(snap.units)) snap.units = [];
+      if (!Array.isArray(snap.warnings)) snap.warnings = [];
+      state.snapshot = snap;
+      state.snapshotUnavailable = false;
+      state.snapshotError = '';
+      state.lastUpdateAt = Date.now();
+      if (origin === 'sse') {
+        state.transport.lastSseAt = Date.now();
+        state.transport.sseConnected = true;
+        state.transport.sseState = 'open';
+        state.transport.sseHadError = false;
+        sseRetryMs = 3000;
+      } else {
+        state.lastPollSnapshotAt = Date.now();
+      }
+    }
+
+    function fmtErr(err) {
+      return err && err.message ? String(err.message) : 'неизвестная ошибка';
+    }
+
+    function pollExtras(force) {
+      var now = Date.now();
+      var tasks = [
+        { key: 'player', path: API.player, isSkills: false },
+        { key: 'stats', path: API.stats, isSkills: false },
+        { key: 'skills', path: API.skills, isSkills: true }
+      ];
+      var chain = Promise.resolve();
+      tasks.forEach(function (t) {
+        chain = chain.then(function () {
+          var due = force || now >= state.extrasNextTry[t.key];
+          if (!due) return;
+          return flight.run('extra:' + t.key, function () {
+            return fetchJSON(t.path, TIMING.fetchTimeoutMs).then(function (data) {
+              state.extrasSupported[t.key] = true;
+              if (t.key === 'skills') state.extras.skills = data;
+              else state.extras[t.key] = data;
+              state.extrasNextTry[t.key] = Date.now() + TIMING.extraOkMs;
+            }).catch(function (err) {
+              var status = err && err.status;
+              if (status === 404 || status === 405) {
+                state.extrasSupported[t.key] = false;
+                state.extrasNextTry[t.key] = Date.now() + TIMING.extraUnsupportedMs;
+              } else {
+                state.extrasNextTry[t.key] = Date.now() + TIMING.extraErrorMs;
+              }
+            });
+          });
+        });
+      });
+      return chain;
+    }
+
+    function schedulePoll(delay) {
+      if (pollTimer) win.clearTimeout(pollTimer);
+      pollTimer = win.setTimeout(runCycle, delay);
+    }
+
+    function runCycle(forceExtras) {
+      if (cycleRunning) {
+        cycleQueued = true;
+        return Promise.resolve();
+      }
+      cycleRunning = true;
+      var now = Date.now();
+      state.sseFresh = state.transport.sseConnected && (now - state.transport.lastSseAt < TIMING.sseFreshMs);
+      var wantSnapshot = !state.sseFresh || (now - state.lastPollSnapshotAt > TIMING.sseReconcileMs);
+
+      var healthP = flight.run('health', function () {
+        return fetchJSON(API.health, TIMING.healthTimeoutMs).then(function (h) {
+          state.health = h;
+          state.healthError = '';
+        }).catch(function (err) {
+          state.healthError = fmtErr(err);
+        });
+      });
+
+      var snapP = Promise.resolve();
+      if (wantSnapshot) {
+        snapP = flight.run('snapshot', function () {
+          return fetchJSON(API.snapshot, TIMING.fetchTimeoutMs).then(function (snap) {
+            applySnapshot(snap, 'poll');
+          }).catch(function (err) {
+            if (err && (err.status === 503 || err.code === 'snapshot_unavailable')) {
+              state.snapshotUnavailable = true;
+            } else {
+              state.snapshotError = fmtErr(err);
+            }
+          });
+        });
+      }
+
+      return Promise.all([healthP, snapP]).then(function () {
+        return pollExtras(forceExtras === true);
+      }).catch(function () {
+        // Handlers above already capture expected errors; never let the loop die.
+      }).then(function () {
+        cycleRunning = false;
+        render();
+        var nextDelay = state.sseFresh ? TIMING.ssePollMs : TIMING.pollMs;
+        schedulePoll(nextDelay);
+        if (cycleQueued) {
+          cycleQueued = false;
+          schedulePoll(100);
+        }
+      });
+    }
+
+    function scheduleSSEReconnect(reason) {
+      if (sseReconnectTimer) win.clearTimeout(sseReconnectTimer);
+      state.transport.sseConnected = false;
+      state.transport.sseState = 'reconnecting';
+      state.transport.sseHadError = true;
+      var delaySec = Math.round(sseRetryMs / 1000);
+      state.transport.retryInSec = delaySec;
+      setText(ui['status-note'], reason + ' Переподключение SSE через ' + delaySec + ' с.');
+      sseReconnectTimer = win.setTimeout(function () {
+        sseReconnectTimer = null;
+        connectSSE();
+      }, sseRetryMs);
+      sseRetryMs = Math.min(sseRetryMs * 2, TIMING.sseMaxRetryMs);
+    }
+
+    function connectSSE() {
+      if (typeof win.EventSource !== 'function') {
+        state.transport.sseState = 'unsupported';
+        state.transport.sseConnected = false;
+        state.transport.sseHadError = true;
+        return;
+      }
+      if (sseReconnectTimer) {
+        win.clearTimeout(sseReconnectTimer);
+        sseReconnectTimer = null;
+      }
+      if (es) {
+        try { es.close(); } catch (err) { /* ignore */ }
+      }
+      var source = new win.EventSource(API.events);
+      es = source;
+
+      source.onopen = function () {
+        if (es !== source) return;
+        state.transport.sseConnected = true;
+        state.transport.sseState = 'open';
+        state.transport.retryInSec = 0;
+        render();
+      };
+
+      var onData = function (ev) {
+        if (es !== source) return;
+        var snap = parseSnapshotEvent(ev && ev.data);
+        if (snap) {
+          applySnapshot(snap, 'sse');
+          render();
+          return;
+        }
+        if (typeof ev.data === 'string') {
+          try {
+            var obj = JSON.parse(ev.data);
+            if (isObj(obj) && typeof obj.attached === 'boolean' && typeof obj.status === 'string') {
+              state.health = obj;
+              state.healthError = '';
+              renderStatus();
+            }
+          } catch (ignore) { /* heartbeat or non-JSON frame */ }
+        }
+      };
+      source.addEventListener('snapshot', onData);
+      source.onmessage = onData;
+
+      source.onerror = function () {
+        if (es !== source) return;
+        state.transport.sseConnected = false;
+        state.transport.sseHadError = true;
+        state.transport.sseState = 'reconnecting';
+        // readyState 2 (CLOSED) means native EventSource gave up (e.g. 404/501); 0 keeps retrying itself.
+        if (source.readyState === 2) {
+          scheduleSSEReconnect('SSE закрыт сервером.');
+          render();
+        } else {
+          renderStatus();
+          renderWarnings();
+        }
+      };
+    }
+
+    win.setInterval(function () {
+      var now = Date.now();
+      state.sseFresh = state.transport.sseConnected && (now - state.transport.lastSseAt < TIMING.sseFreshMs);
+      setText(ui['last-update-age'], state.lastUpdateAt ? formatAge(now - state.lastUpdateAt) : '');
+      if (!state.transport.sseConnected && es && es.readyState === 2 && !sseReconnectTimer) {
+        scheduleSSEReconnect('SSE не активен.');
+      }
+      renderStatus();
+    }, 1000);
+
+    // DOM render helpers ------------------------------------------------------
+
+    function renderStatus() {
+      var m = computeStatusModel({
+        health: state.health,
+        healthError: state.healthError,
+        snapshot: state.snapshot,
+        snapshotError: state.snapshotError,
+        snapshotUnavailable: state.snapshotUnavailable,
+        sseFresh: state.sseFresh
+      });
+      setBadge(ui['badge-api'], m.apiText, m.apiTone);
+      setBadge(ui['badge-attach'], m.attachText, m.attachTone);
+      setBadge(ui['badge-stale'], m.staleText, m.staleTone);
+
+      var sseLive = state.sseFresh;
+      if (sseLive) {
+        setBadge(ui['badge-transport'], 'Канал: SSE', 'ok');
+      } else if (state.transport.sseHadError || state.transport.sseState === 'reconnecting') {
+        setBadge(ui['badge-transport'], 'Канал: HTTP-опрос (резерв)', 'warn');
+      } else {
+        setBadge(ui['badge-transport'], 'Канал: опрос / подключение SSE', 'muted');
+      }
+
+      setText(ui['status-note'], m.note);
+      setText(ui['last-update'], state.lastUpdateAt ? formatTime(state.lastUpdateAt) : '—');
+      setText(ui['last-update-age'], state.lastUpdateAt ? formatAge(Date.now() - state.lastUpdateAt) : '');
+      setText(ui['captured-at'], state.snapshot ? formatTime(state.snapshot.capturedAt) : '—');
+      setText(ui['last-success'], state.health && state.health.lastSuccess ? formatTime(state.health.lastSuccess) : '—');
+
+      var build = (state.health && state.health.build) || (state.snapshot && state.snapshot.build) || '—';
+      var fileVer = (state.health && state.health.fileVersion) || '—';
+      setText(ui['build-line'], 'Сборка: ' + build + ' · Версия файла: ' + fileVer + (state.health && state.health.serviceVersion ? ' · API ' + state.health.serviceVersion : ''));
+
+      var client = state.snapshot && isObj(state.snapshot.client) ? state.snapshot.client : null;
+      setText(ui['client-ingame'], client ? (client.inGame ? 'да' : 'нет') : '—');
+      setText(ui['client-ping'], client && num(client.ping) !== null ? client.ping + ' мс' : '—');
+      setText(ui['client-fps'], client && num(client.fps) !== null ? String(client.fps) : '—');
+      setText(ui['snapshot-id'], state.snapshot && num(state.snapshot.snapshotId) !== null ? String(state.snapshot.snapshotId) : '—');
+      var gfx = '—';
+      if (client && typeof client.legacyGraphics === 'boolean') gfx = client.legacyGraphics ? 'Classic' : 'HD';
+      setText(ui['client-gfx'], gfx);
+
+      renderClientDetails(client);
+    }
+
+    function renderClientDetails(client) {
+      var lines = [];
+      if (!client) {
+        lines.push('client: нет данных');
+      } else {
+        lines.push('inGame: ' + String(client.inGame) + ', expansion: ' + (client.expansion === null || client.expansion === undefined ? '—' : client.expansion));
+        if (isObj(client.hover)) {
+          lines.push('hover: ' + (client.hover.isHovered ? ('type=' + client.hover.unitType + ', id=' + client.hover.unitId) : 'нет наведения'));
+        }
+        var openMenus = [];
+        if (isObj(client.menus)) {
+          Object.keys(client.menus).sort().forEach(function (k) {
+            if (client.menus[k] === true) openMenus.push(k);
+          });
+        }
+        lines.push('Открытые UI-флаги (' + openMenus.length + '): ' + (openMenus.length ? openMenus.join(', ') : 'нет'));
+      }
+      setText(ui['client-details-body'], lines.join('\n'));
+    }
+
+    function renderCharacter(unit, source) {
+      setText(ui['char-source'], 'источник: ' + source);
+      if (!unit) {
+        var unavailable = state.snapshotUnavailable
+          ? 'Персонаж недоступен: снимок ещё не создан (snapshot_unavailable).'
+          : (state.snapshot ? 'Главный персонаж не найден в снимке (mainPlayer = null). Возможно, персонаж вне игры или не выбран.' : 'Данные персонажа недоступны: ожидание снимка.');
+        ui['char-body'].replaceChildren(emptyMsg(unavailable));
+        return;
+      }
+
+      var frag = doc.createDocumentFragment();
+      var top = make('div', 'char-top');
+      var name = unit.name && String(unit.name).trim() !== '' ? String(unit.name) : 'Без имени';
+      top.appendChild(make('span', 'char-name', name));
+      var clsText = 'Класс неизвестен';
+      if (typeof unit.className === 'string' && unit.className) {
+        clsText = unit.className + ' (class ' + String(unit.class === undefined ? '—' : unit.class) + ')';
+      } else if (CLASS_NAMES[unit.class]) {
+        clsText = CLASS_NAMES[unit.class] + ' (class ' + String(unit.class) + ')';
+      }
+      top.appendChild(make('span', 'char-meta', clsText + ' · unitId ' + String(unit.unitId === undefined ? '—' : unit.unitId)));
+      frag.appendChild(top);
+
+      var facts = make('div', 'char-facts');
+      var areaText = typeof unit.areaName === 'string' && unit.areaName ? unit.areaName + ' (' + String(unit.area) + ')' : 'ID ' + String(unit.area === undefined ? '—' : unit.area);
+      var posText = num(unit.x) !== null && num(unit.y) !== null ? (Math.round(unit.x) + ', ' + Math.round(unit.y)) : '—';
+      var factDefs = [
+        { label: 'Уровень', value: num(unit.level) !== null ? formatNumber(unit.level) : '—' },
+        { label: 'Область (area)', value: areaText },
+        { label: 'Позиция (x, y)', value: posText },
+        { label: 'Опыт (experience)', value: num(unit.experience) !== null ? formatNumber(unit.experience) : '—' }
+      ];
+      factDefs.forEach(function (f) {
+        var box = make('div', 'fact-box');
+        box.appendChild(make('span', 'label', f.label));
+        box.appendChild(make('span', 'value', f.value));
+        facts.appendChild(box);
+      });
+      frag.appendChild(facts);
+
+      var vitals = make('div', 'vitals');
+      var vitalsDefs = [
+        { label: 'Здоровье (HP)', cur: unit.life, max: unit.maxLife, cls: 'hp' },
+        { label: 'Мана (MP)', cur: unit.mana, max: unit.maxMana, cls: 'mp' },
+        { label: 'Выносливость', cur: unit.stamina, max: unit.maxStamina, cls: 'stamina' }
+      ];
+      vitalsDefs.forEach(function (v) {
+        var box = make('div', 'vital-box');
+        var head = make('div', 'vital-head');
+        head.appendChild(make('span', 'vital-name', v.label));
+        var ratio = vitalRatio(v.cur, v.max);
+        var curTxt = num(v.cur) !== null ? formatNumber(v.cur) : '—';
+        var maxTxt = num(v.max) !== null && v.max > 0 ? formatNumber(v.max) : '—';
+        head.appendChild(make('span', 'vital-nums', curTxt + ' / ' + maxTxt));
+        box.appendChild(head);
+        var pctText = ratio !== null ? Math.round(ratio * 100) + '%' : 'недоступно';
+        box.appendChild(make('span', 'vital-pct', pctText));
+        var bar = make('progress', 'vital-bar ' + v.cls);
+        bar.max = ratio !== null && num(v.max) > 0 ? v.max : 1;
+        bar.value = ratio !== null ? Math.max(0, Math.min(v.max, v.cur)) : 0;
+        bar.setAttribute('aria-label', v.label);
+        bar.setAttribute('aria-valuetext', (curTxt + ' из ' + maxTxt + ' (' + pctText + ')'));
+        box.appendChild(bar);
+        vitals.appendChild(box);
+      });
+      frag.appendChild(vitals);
+
+      if (unit.isCorpse) {
+        frag.appendChild(make('p', 'small neg', 'Персонаж помечен как труп (isCorpse = true).'));
+      }
+      ui['char-body'].replaceChildren(frag);
+    }
+
+    function appendKv(container, label, text, valueClass) {
+      var row = make('div', 'kv-row');
+      row.appendChild(make('dt', '', label));
+      row.appendChild(make('dd', valueClass || '', text));
+      container.appendChild(row);
+    }
+
+    function renderStats(unit) {
+      if (!unit) {
+        var msg = 'Данные статов недоступны';
+        ui['core-attrs'].replaceChildren(makeEmptyKv(msg));
+        ui['resists'].replaceChildren(makeEmptyKv(msg));
+        ui['useful-stats'].replaceChildren(makeEmptyKv(msg));
+        setText(ui['all-stats-summary'], 'Все statValues (0)');
+        ui['all-stats-body'].replaceChildren();
+        return;
+      }
+      var coreFrag = doc.createDocumentFragment();
+      CORE_ATTRS.forEach(function (a) {
+        var v = statValue(unit, a.key);
+        appendKv(coreFrag, a.label, v !== null ? formatNumber(v) : '—');
+      });
+      ui['core-attrs'].replaceChildren(coreFrag);
+
+      var resFrag = doc.createDocumentFragment();
+      RESISTS.forEach(function (r) {
+        var v = statValue(unit, r.key);
+        if (v === null && r.optional) return;
+        appendKv(resFrag, r.label, v !== null ? formatNumber(v) + '%' : '—', v !== null && v < 0 ? 'neg' : '');
+      });
+      ui['resists'].replaceChildren(resFrag);
+
+      var useful = selectUsefulStats(unit);
+      var uFrag = doc.createDocumentFragment();
+      if (!useful.length) uFrag.appendChild(makeEmptyKv('Полезные statValues отсутствуют'));
+      useful.forEach(function (s) { appendKv(uFrag, s.label, s.text, s.raw < 0 ? 'neg' : ''); });
+      ui['useful-stats'].replaceChildren(uFrag);
+
+      var entries = isObj(unit.statValues) ? Object.keys(unit.statValues).sort() : [];
+      setText(ui['all-stats-summary'], 'Все statValues (' + entries.length + ')');
+      var sFrag = doc.createDocumentFragment();
+      entries.slice(0, LIMITS.allStats).forEach(function (k) {
+        var tr = make('tr');
+        tr.appendChild(make('td', 'mono small', k));
+        tr.appendChild(make('td', 'num', formatNumber(unit.statValues[k])));
+        sFrag.appendChild(tr);
+      });
+      ui['all-stats-body'].replaceChildren(sFrag);
+    }
+
+    function makeEmptyKv(text) {
+      var row = make('div', 'kv-row');
+      row.appendChild(make('dt', 'muted', text));
+      row.appendChild(make('dd', 'muted', '—'));
+      return row;
+    }
+
+    function renderEffects(unit) {
+      var norm = normalizeStateList(unit);
+      if (!unit) {
+        setText(ui['effects-count'], '—');
+        ui['effects-body'].replaceChildren(emptyMsg('Персонаж недоступен — эффекты неизвестны.'));
+        return;
+      }
+      if (!norm.available) {
+        setText(ui['effects-count'], 'н/д');
+        var nodes = [emptyMsg('stateList отсутствует в ответе API (эта сборка API передаёт только stateIds и маски).')];
+        if (Array.isArray(unit.stateIds) && unit.stateIds.length > 0) {
+          var det = make('details', 'all-stats');
+          det.appendChild(make('summary', '', 'Технические stateIds (' + unit.stateIds.length + ')'));
+          var list = make('p', 'mono small muted', unit.stateIds.slice(0, 191).map(function (v) { return String(v); }).join(', '));
+          det.appendChild(list);
+          nodes.push(det);
+        }
+        ui['effects-body'].replaceChildren.apply(ui['effects-body'], nodes);
+        return;
+      }
+      setText(ui['effects-count'], String(unit.stateList.length));
+      if (!norm.items.length) {
+        ui['effects-body'].replaceChildren(emptyMsg('Активных эффектов нет (stateList пуст).'));
+        return;
+      }
+      var ul = make('ul', 'effect-list');
+      norm.items.forEach(function (it) {
+        var li = make('li', 'effect-chip', it.label);
+        if (it.detail) li.appendChild(make('span', 'effect-detail', it.detail));
+        ul.appendChild(li);
+      });
+      ui['effects-body'].replaceChildren(ul);
+    }
+
+    function renderWarnings(unit, source) {
+      var items = [];
+      function add(text, severe) { items.push({ text: text, severe: !!severe }); }
+      if (state.snapshotUnavailable) add('Снимок пока недоступен (503 snapshot_unavailable): первое чтение памяти ещё не завершилось успешно.', false);
+      if (state.healthError) add('Ошибка /health: ' + state.healthError, true);
+      if (state.snapshotError) add('Ошибка /api/v1/snapshot: ' + state.snapshotError, true);
+      if (state.snapshot && (state.snapshot.stale || (state.health && state.health.stale))) {
+        add('Данные устарели (stale = true): это последний сохранённый снимок, а не текущее состояние игры.', true);
+      }
+      if (state.health && state.health.attached === false) add('Процесс D2R не подключён (attached = false); воркер повторяет привязку автоматически.', false);
+      if (state.health && state.health.lastError) add('lastError воркера: ' + String(state.health.lastError), true);
+      if (state.transport.sseHadError && !state.sseFresh) add('Прямой SSE-канал /api/v1/events временно недоступен — используется резервный HTTP-опрос с переподключением.', false);
+      if (state.snapshot && !state.snapshot.mainPlayer && !unit) add('В снимке нет mainPlayer — панель персонажа показывает резервные данные или пустое состояние.', false);
+
+      var seenApi = {};
+      if (state.snapshot && Array.isArray(state.snapshot.warnings)) {
+        state.snapshot.warnings.forEach(function (w) {
+          if (typeof w === 'string' && w.trim() !== '' && !seenApi[w]) {
+            seenApi[w] = true;
+            add(w, false);
+          }
+        });
+      }
+      var shown = items.slice(0, LIMITS.warnings);
+      setText(ui['warn-count'], String(items.length));
+      if (!shown.length) {
+        ui['warn-body'].replaceChildren(emptyMsg('Предупреждений нет.'));
+        return;
+      }
+      var ul = make('ul', 'warn-list');
+      shown.forEach(function (it) {
+        ul.appendChild(make('li', it.severe ? 'warn-severe' : '', it.text));
+      });
+      ui['warn-body'].replaceChildren(ul);
+    }
+
+    function renderSkills(unit) {
+      var list = unit && Array.isArray(unit.skillList) ? unit.skillList : [];
+      var filtered = selectSkills(list, {
+        query: state.filters.skillQuery,
+        sort: state.filters.skillSort,
+        nonzeroOnly: state.filters.skillNonzero
+      });
+      setText(ui['skills-count'], String(list.length));
+      if (!list.length) {
+        ui['skills-body'].replaceChildren(emptyMsg(unit ? 'Навыки не найдены (skillList пуст).' : 'Навыки недоступны до получения данных персонажа.'));
+        setText(ui['skills-foot'], '');
+        return;
+      }
+      if (!filtered.length) {
+        ui['skills-body'].replaceChildren(emptyMsg('По фильтру ничего не найдено. Измените запрос или сбросьте «Только уровень > 0».'));
+        setText(ui['skills-foot'], 'Показано 0 из ' + list.length + ' навыков');
+        return;
+      }
+      var rows = filtered.slice(0, LIMITS.skills);
+      var table = make('table', 'data-table');
+      var thead = make('thead');
+      var hr = make('tr');
+      hr.appendChild(make('th', '', 'Навык'));
+      hr.appendChild(make('th', 'num', 'ID'));
+      hr.appendChild(make('th', 'num', 'Ур.'));
+      hr.appendChild(make('th', 'num', 'Заряды'));
+      thead.appendChild(hr);
+      table.appendChild(thead);
+      var tbody = make('tbody');
+      rows.forEach(function (s) {
+        var tr = make('tr');
+        tr.appendChild(make('td', '', s.name));
+        tr.appendChild(make('td', 'num', String(s.id)));
+        tr.appendChild(make('td', 'num', formatNumber(s.level)));
+        tr.appendChild(make('td', 'num', s.charges > 0 ? formatNumber(s.charges) : '—'));
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      ui['skills-body'].replaceChildren(table);
+      setText(ui['skills-foot'], 'Показано ' + rows.length + ' из ' + filtered.length + ' подходящих навыков (всего ' + list.length + ')');
+    }
+
+    function renderMonsters(unit) {
+      var units = state.snapshot && Array.isArray(state.snapshot.units) ? state.snapshot.units : null;
+      if (!units) {
+        setText(ui['mon-count'], '0');
+        ui['mon-body'].replaceChildren(emptyMsg(state.snapshotUnavailable ? 'Монстры недоступны: снимок ещё не опубликован (503).' : 'Список монстров недоступен до получения снимка.'));
+        setText(ui['mon-foot'], '');
+        return;
+      }
+      var res = selectMonsters(units, unit, {
+        hideCorpses: state.filters.hideCorpses,
+        maxDistance: state.filters.monRadius,
+        sort: state.filters.monSort,
+        query: state.filters.monQuery
+      });
+      var items = res.items;
+      var rows = items.slice(0, LIMITS.monsters);
+      setText(ui['mon-count'], String(items.length));
+      if (!rows.length) {
+        var msg = 'Монстры (unitType = 1) не найдены или скрыты фильтром.';
+        if (res.hiddenCorpses > 0 && state.filters.hideCorpses) msg += ' Скрыто трупов: ' + res.hiddenCorpses + '.';
+        ui['mon-body'].replaceChildren(emptyMsg(msg));
+        setText(ui['mon-foot'], unit ? '' : 'Позиция главного персонажа неизвестна — дистанции не вычисляются.');
+        return;
+      }
+      var table = make('table', 'data-table');
+      var thead = make('thead');
+      var hr = make('tr');
+      hr.appendChild(make('th', '', 'Монстр'));
+      hr.appendChild(make('th', 'num', 'txtId'));
+      hr.appendChild(make('th', 'num', 'Ур.'));
+      hr.appendChild(make('th', 'num', 'HP'));
+      hr.appendChild(make('th', 'num', 'Дист.'));
+      hr.appendChild(make('th', 'num', 'X, Y'));
+      thead.appendChild(hr);
+      table.appendChild(thead);
+      var tbody = make('tbody');
+      rows.forEach(function (entry) {
+        var u = entry.unit;
+        var tr = make('tr');
+        var nameCell = make('td', '', entry.label);
+        if (u.isCorpse) nameCell.appendChild(make('span', 'tag tag-corpse', 'труп'));
+        tr.appendChild(nameCell);
+        tr.appendChild(make('td', 'num', u.txtFileNo !== undefined ? String(u.txtFileNo) : '—'));
+        tr.appendChild(make('td', 'num', num(u.level) !== null && u.level > 0 ? String(u.level) : '—'));
+        tr.appendChild(make('td', 'num', num(u.maxLife) !== null && u.maxLife > 0 ? (formatNumber(u.life) + '/' + formatNumber(u.maxLife)) : '—'));
+        tr.appendChild(make('td', 'num', entry.distance !== null ? entry.distance.toFixed(1) : '—'));
+        tr.appendChild(make('td', 'cell-mono', (num(u.x) !== null ? Math.round(u.x) : '—') + ', ' + (num(u.y) !== null ? Math.round(u.y) : '—')));
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      ui['mon-body'].replaceChildren(table);
+      var foot = 'Показано ' + rows.length + ' из ' + items.length + ' монстров';
+      if (res.hiddenCorpses > 0) foot += ' · скрыто трупов: ' + res.hiddenCorpses;
+      if (!unit) foot += ' · нет позиции mainPlayer: дистанция —';
+      setText(ui['mon-foot'], foot);
+    }
+
+    function render() {
+      renderStatus();
+      var resolved = resolveCharacter(state.snapshot, state.extras);
+      var unit = resolved.unit;
+      renderCharacter(unit, resolved.source);
+      renderStats(unit);
+      renderEffects(unit);
+      renderWarnings(unit, resolved.source);
+      renderSkills(unit);
+      renderMonsters(unit);
+    }
+
+    ui['btn-refresh'].addEventListener('click', function () {
+      runCycle(true);
+    });
+
+    ui['skill-query'].addEventListener('input', function (ev) {
+      state.filters.skillQuery = ev.target.value || '';
+      renderSkills(resolveCharacter(state.snapshot, state.extras).unit);
+    });
+    ui['skill-sort'].addEventListener('change', function (ev) {
+      state.filters.skillSort = ev.target.value || 'level';
+      renderSkills(resolveCharacter(state.snapshot, state.extras).unit);
+    });
+    ui['skill-nonzero'].addEventListener('change', function (ev) {
+      state.filters.skillNonzero = ev.target.checked === true;
+      renderSkills(resolveCharacter(state.snapshot, state.extras).unit);
+    });
+
+    ui['mon-hide-corpses'].addEventListener('change', function (ev) {
+      state.filters.hideCorpses = ev.target.checked === true;
+      renderMonsters(resolveCharacter(state.snapshot, state.extras).unit);
+    });
+    ui['mon-radius'].addEventListener('change', function (ev) {
+      state.filters.monRadius = ev.target.value || 'all';
+      renderMonsters(resolveCharacter(state.snapshot, state.extras).unit);
+    });
+    ui['mon-sort'].addEventListener('change', function (ev) {
+      state.filters.monSort = ev.target.value || 'distance';
+      renderMonsters(resolveCharacter(state.snapshot, state.extras).unit);
+    });
+    ui['mon-query'].addEventListener('input', function (ev) {
+      state.filters.monQuery = ev.target.value || '';
+      renderMonsters(resolveCharacter(state.snapshot, state.extras).unit);
+    });
+
+    doc.addEventListener('visibilitychange', function () {
+      if (doc.visibilityState === 'visible') runCycle(false);
+    });
+
+    render();
+    connectSSE();
+    runCycle(false);
+  }
+
+  return {
+    API: API,
+    LIMITS: LIMITS,
+    TIMING: TIMING,
+    CLASS_NAMES: CLASS_NAMES,
+    isObj: isObj,
+    formatNumber: formatNumber,
+    formatTime: formatTime,
+    formatAge: formatAge,
+    vitalRatio: vitalRatio,
+    computeDistance: computeDistance,
+    monsterLabel: monsterLabel,
+    selectMonsters: selectMonsters,
+    normalizeSkills: normalizeSkills,
+    selectSkills: selectSkills,
+    unwrapUnit: unwrapUnit,
+    resolveCharacter: resolveCharacter,
+    normalizeStateList: normalizeStateList,
+    selectUsefulStats: selectUsefulStats,
+    parseSnapshotEvent: parseSnapshotEvent,
+    computeStatusModel: computeStatusModel,
+    createSingleFlight: createSingleFlight,
+    startApp: startApp
+  };
+});

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>D2R Radar — монитор</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <header class="topbar">
+    <div class="topbar-main">
+      <div class="brand-block">
+        <h1 class="brand">D2R Radar <span class="brand-sub">монитор</span></h1>
+        <p class="build-line" id="build-line">Сборка: — · Версия файла: —</p>
+      </div>
+      <div class="status-cluster" role="status" aria-live="polite" aria-atomic="true">
+        <span class="badge badge-muted" id="badge-api">Связь: проверка…</span>
+        <span class="badge badge-muted" id="badge-attach">Привязка: —</span>
+        <span class="badge badge-muted" id="badge-stale">Данные: —</span>
+        <span class="badge badge-muted" id="badge-transport">Канал: —</span>
+      </div>
+      <div class="topbar-actions">
+        <div class="update-line">
+          <span>Обновлено: <strong id="last-update">—</strong> <span class="muted" id="last-update-age"></span></span>
+          <span class="muted">Захват: <span id="captured-at">—</span> · lastSuccess: <span id="last-success">—</span></span>
+        </div>
+        <button type="button" class="btn" id="btn-refresh" aria-label="Обновить данные сейчас">Обновить</button>
+      </div>
+    </div>
+    <div class="telemetry-strip" aria-label="Состояние клиента и снимка">
+      <span>В игре: <strong id="client-ingame">—</strong></span>
+      <span>Ping: <strong id="client-ping">—</strong></span>
+      <span>FPS: <strong id="client-fps">—</strong></span>
+      <span>Снимок № <strong id="snapshot-id">—</strong></span>
+      <span>Графика: <strong id="client-gfx">—</strong></span>
+      <span class="grow" id="status-note">Ожидание первого ответа API…</span>
+      <details class="inline-details" id="client-menus-details">
+        <summary>UI-флаги и hover</summary>
+        <div class="details-pop" id="client-details-body">Нет данных</div>
+      </details>
+    </div>
+  </header>
+
+  <main id="main" class="dashboard" tabindex="-1">
+    <section class="panel span-7" aria-labelledby="char-heading">
+      <div class="panel-head">
+        <h2 id="char-heading">Главный персонаж</h2>
+        <span class="mono muted small" id="char-source">источник: —</span>
+      </div>
+      <div id="char-body" class="panel-body">
+        <p class="empty-state">Данные персонажа недоступны: ожидание снимка.</p>
+      </div>
+    </section>
+
+    <section class="panel span-5" aria-labelledby="warn-heading">
+      <div class="panel-head">
+        <h2 id="warn-heading">Предупреждения</h2>
+        <span class="count-pill" id="warn-count">0</span>
+      </div>
+      <div id="warn-body" class="panel-body list-scroll-sm" aria-live="off">
+        <p class="empty-state">Предупреждений нет.</p>
+      </div>
+    </section>
+
+    <section class="panel span-7" aria-labelledby="stats-heading">
+      <div class="panel-head">
+        <h2 id="stats-heading">Атрибуты, сопротивления и параметры</h2>
+        <span class="muted small">значения из statValues</span>
+      </div>
+      <div class="panel-body">
+        <div class="stat-columns">
+          <div>
+            <h3 class="subhead">Основные атрибуты</h3>
+            <dl class="kv-grid" id="core-attrs">
+              <div><dt>Данные недоступны</dt><dd>—</dd></div>
+            </dl>
+            <h3 class="subhead">Сопротивления</h3>
+            <dl class="kv-grid" id="resists">
+              <div><dt>Данные недоступны</dt><dd>—</dd></div>
+            </dl>
+          </div>
+          <div>
+            <h3 class="subhead">Полезные параметры</h3>
+            <dl class="kv-grid" id="useful-stats">
+              <div><dt>Данные недоступны</dt><dd>—</dd></div>
+            </dl>
+            <details class="all-stats" id="all-stats-details">
+              <summary id="all-stats-summary">Все statValues (0)</summary>
+              <div class="table-wrap small-scroll">
+                <table class="data-table compact">
+                  <thead><tr><th scope="col">Ключ</th><th scope="col" class="num">Значение</th></tr></thead>
+                  <tbody id="all-stats-body"></tbody>
+                </table>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel span-5" aria-labelledby="effects-heading">
+      <div class="panel-head">
+        <h2 id="effects-heading">Активные эффекты</h2>
+        <span class="count-pill" id="effects-count">—</span>
+      </div>
+      <div class="panel-body list-scroll-sm" id="effects-body">
+        <p class="empty-state">stateList недоступен: ожидание данных.</p>
+      </div>
+    </section>
+
+    <section class="panel span-5" aria-labelledby="skills-heading">
+      <div class="panel-head">
+        <h2 id="skills-heading">Навыки</h2>
+        <span class="count-pill" id="skills-count">0</span>
+      </div>
+      <div class="filters">
+        <label class="field grow">Поиск навыка или ID
+          <input type="search" id="skill-query" autocomplete="off" placeholder="Например: Fury или 35">
+        </label>
+        <label class="field">Порядок
+          <select id="skill-sort">
+            <option value="level">По уровню</option>
+            <option value="id">По ID</option>
+          </select>
+        </label>
+        <label class="check-field">
+          <input type="checkbox" id="skill-nonzero">
+          Только уровень &gt; 0
+        </label>
+      </div>
+      <div class="panel-body table-scroll" id="skills-body">
+        <p class="empty-state">Список навыков пуст или недоступен.</p>
+      </div>
+      <p class="panel-foot" id="skills-foot"></p>
+    </section>
+
+    <section class="panel span-7" aria-labelledby="mon-heading">
+      <div class="panel-head">
+        <h2 id="mon-heading">Монстры рядом</h2>
+        <span class="count-pill" id="mon-count">0</span>
+      </div>
+      <div class="filters">
+        <label class="check-field">
+          <input type="checkbox" id="mon-hide-corpses" checked>
+          Скрывать трупы
+        </label>
+        <label class="field">Дистанция
+          <select id="mon-radius">
+            <option value="all">Все</option>
+            <option value="15">≤ 15 ед.</option>
+            <option value="30">≤ 30 ед.</option>
+            <option value="60">≤ 60 ед.</option>
+          </select>
+        </label>
+        <label class="field">Сортировка
+          <select id="mon-sort">
+            <option value="distance">По дистанции</option>
+            <option value="level">По уровню</option>
+            <option value="id">По ID</option>
+          </select>
+        </label>
+        <label class="field grow">Фильтр по имени или ID
+          <input type="search" id="mon-query" autocomplete="off" placeholder="Имя, txtFileNo или unitId">
+        </label>
+      </div>
+      <div class="panel-body table-scroll" id="mon-body">
+        <p class="empty-state">Список монстров недоступен до получения снимка.</p>
+      </div>
+      <p class="panel-foot" id="mon-foot"></p>
+    </section>
+  </main>
+
+  <footer class="page-foot">
+    <span>Read-only локальный монитор · данные снимков наблюдательные и не гарантируют серверную авторитетность.</span>
+  </footer>
+</body>
+</html>
