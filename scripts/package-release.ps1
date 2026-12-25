@@ -195,15 +195,13 @@ try {
             $backup = Join-Path $workDir ('backup-' + $backups.Count)
             if ($t.Kind -eq 'Dir') {
                 if ($hadExisting) { Move-Item -LiteralPath $t.Target -Destination $backup }
-            } elseif ($hadExisting) {
-                [System.IO.File]::Copy($t.Target, $backup, $true)
             }
             $backups.Add(@{ Kind = $t.Kind; Target = $t.Target; Backup = $backup; HadExisting = $hadExisting })
 
             if ($t.Kind -eq 'Dir') {
                 Move-Item -LiteralPath $t.Source -Destination $t.Target
             } elseif ($hadExisting) {
-                [System.IO.File]::Replace($t.Source, $t.Target, $null)
+                [System.IO.File]::Replace($t.Source, $t.Target, $backup, $true)
             } else {
                 [System.IO.File]::Move($t.Source, $t.Target)
             }
