@@ -94,7 +94,7 @@ type benchWorldSpec struct {
 
 func buildBenchReader(b *testing.B, spec benchWorldSpec) (*Reader, *benchMem) {
 	b.Helper()
-	loaded, err := profile.Load("../../profiles/95041.runtime.json")
+	loaded, err := profile.Load("../../profiles/3.4.95041.runtime.json")
 	if err != nil {
 		b.Fatal(err)
 	}

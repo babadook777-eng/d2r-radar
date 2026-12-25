@@ -7,7 +7,7 @@ import (
 )
 
 func TestShippedProfileHasExpansionSections(t *testing.T) {
-	p, err := Load("../../profiles/95041.runtime.json")
+	p, err := Load("../../profiles/3.4.95041.runtime.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestShippedProfileHasExpansionSections(t *testing.T) {
 }
 
 func TestExpansionConfigValidationAndClone(t *testing.T) {
-	p, err := Load("../../profiles/95041.runtime.json")
+	p, err := Load("../../profiles/3.4.95041.runtime.json")
 	if err != nil {
 		t.Fatal(err)
 	}

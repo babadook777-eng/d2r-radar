@@ -7,7 +7,7 @@ import (
 )
 
 func TestLoadShippedRuntimeProfile(t *testing.T) {
-	p, err := Load("../../profiles/95041.runtime.json")
+	p, err := Load("../../profiles/3.4.95041.runtime.json")
 	if err != nil {
 		t.Fatalf("Load shipped: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestHexJSON(t *testing.T) {
 
 func validJSON(t *testing.T) []byte {
 	t.Helper()
-	b, err := os.ReadFile("../../profiles/95041.runtime.json")
+	b, err := os.ReadFile("../../profiles/3.4.95041.runtime.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestStrictJSONAndValidation(t *testing.T) {
 }
 
 func TestValidationMessagesAndCopy(t *testing.T) {
-	p, err := Load("../../profiles/95041.runtime.json")
+	p, err := Load("../../profiles/3.4.95041.runtime.json")
 	if err != nil {
 		t.Fatal(err)
 	}

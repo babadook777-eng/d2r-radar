@@ -19,7 +19,7 @@ var (
 
 func fuzzRelLoadProfile() (*profile.Profile, error) {
 	fuzzRelProfOnce.Do(func() {
-		p, err := profile.Load("../../profiles/95041.runtime.json")
+		p, err := profile.Load("../../profiles/3.4.95041.runtime.json")
 		if err != nil {
 			fuzzRelProfErr = err
 			return

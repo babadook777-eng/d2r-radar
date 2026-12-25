@@ -16,8 +16,8 @@ func TestParseFlagsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseFlags: %v", err)
 	}
-	if cfg.profilePath != "profiles/95041.runtime.json" ||
-		cfg.catalogPath != "profiles/95041.catalog.json" ||
+	if cfg.profilePath != "profiles/3.4.95041.runtime.json" ||
+		cfg.catalogPath != "profiles/3.4.95041.catalog.json" ||
 		cfg.listen != "127.0.0.1:8765" ||
 		cfg.pid != 0 || cfg.character != "" || cfg.interval != 500*time.Millisecond {
 		t.Fatalf("unexpected defaults: %+v", cfg)
@@ -26,8 +26,8 @@ func TestParseFlagsDefaults(t *testing.T) {
 
 func TestRunRejectsBadInputs(t *testing.T) {
 	root := "../.."
-	prof := filepath.Join(root, "profiles", "95041.runtime.json")
-	cat := filepath.Join(root, "profiles", "95041.catalog.json")
+	prof := filepath.Join(root, "profiles", "3.4.95041.runtime.json")
+	cat := filepath.Join(root, "profiles", "3.4.95041.catalog.json")
 	cases := [][]string{
 		{"-profile", prof, "-catalog", cat, "-listen", "0.0.0.0:8765"},
 		{"-profile", prof, "-catalog", cat, "-listen", ":8765"},
@@ -46,8 +46,8 @@ func TestRunRejectsBadInputs(t *testing.T) {
 
 func TestRunStartsWithoutD2RAndShutsDownGracefully(t *testing.T) {
 	root := "../.."
-	prof := filepath.Join(root, "profiles", "95041.runtime.json")
-	cat := filepath.Join(root, "profiles", "95041.catalog.json")
+	prof := filepath.Join(root, "profiles", "3.4.95041.runtime.json")
+	cat := filepath.Join(root, "profiles", "3.4.95041.catalog.json")
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

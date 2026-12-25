@@ -1,6 +1,6 @@
 # Version 3.4.95041 offset catalog
 
-> **Companion machine file:** [`profiles/95041.catalog.json`](../profiles/95041.catalog.json) is the complete, authoritative catalog (all 22 `offsetFields`, 16 `hardcodedGlobals`, 15 AOB signatures, 14 struct groups, 4 table groups, 10 dereference chains, and read-only code anchors). This document is a human-readable index and interpretation guide; if prose and JSON ever differ, verify against the static and live evidence recorded here and update both.
+> **Companion machine file:** [`profiles/3.4.95041.catalog.json`](../profiles/3.4.95041.catalog.json) is the complete, authoritative catalog (all 22 `offsetFields`, 16 `hardcodedGlobals`, 15 AOB signatures, 14 struct groups, 4 table groups, 10 dereference chains, and read-only code anchors). This document is a human-readable index and interpretation guide; if prose and JSON ever differ, verify against the static and live evidence recorded here and update both.
 
 ## Module identity and RVA convention
 

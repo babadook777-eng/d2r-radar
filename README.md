@@ -68,8 +68,8 @@ d2rradar.exe -character YourCharacter
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-profile` | `profiles/95041.runtime.json` | Validated runtime profile |
-| `-catalog` | `profiles/95041.catalog.json` | Reference catalog served by the API |
+| `-profile` | `profiles/3.4.95041.runtime.json` | Validated runtime profile |
+| `-catalog` | `profiles/3.4.95041.catalog.json` | Reference catalog served by the API |
 | `-listen` | `127.0.0.1:8765` | Loopback listen address |
 | `-pid` | `0` | Explicit D2R process ID; `0` enables automatic discovery |
 | `-character` | `""` | Preferred character name for main-player selection |
@@ -165,8 +165,8 @@ Complete DTO tables: [docs/API.md](docs/API.md). Native layouts and pointer chai
 
 | File | Role |
 | --- | --- |
-| `profiles/95041.runtime.json` | Runtime addresses, layouts, limits, stat/skill IDs, and display tables |
-| `profiles/95041.catalog.json` | Full self-contained reference and evidence catalog |
+| `profiles/3.4.95041.runtime.json` | Runtime addresses, layouts, limits, stat/skill IDs, and display tables |
+| `profiles/3.4.95041.catalog.json` | Full self-contained reference and evidence catalog |
 | `profiles/schema.json` | Strict JSON Schema for runtime profiles |
 
 The reader has no built-in 3.4.95041 RVA table. For a new build with compatible structure semantics, add a new runtime profile and catalog without recompiling. Changes to native encoding or pointer semantics may also require reader changes.

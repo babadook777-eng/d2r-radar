@@ -42,8 +42,8 @@ if (-not [int]::TryParse($listenParts[1], [ref]$port) -or $port -lt 1 -or $port 
 }
 
 if ([string]::IsNullOrWhiteSpace($Binary)) { $Binary = Join-Path $repoRoot 'd2rradar.exe' }
-if ([string]::IsNullOrWhiteSpace($ProfilePath)) { $ProfilePath = Join-Path $repoRoot 'profiles\95041.runtime.json' }
-if ([string]::IsNullOrWhiteSpace($CatalogPath)) { $CatalogPath = Join-Path $repoRoot 'profiles\95041.catalog.json' }
+if ([string]::IsNullOrWhiteSpace($ProfilePath)) { $ProfilePath = Join-Path $repoRoot 'profiles\3.4.95041.runtime.json' }
+if ([string]::IsNullOrWhiteSpace($CatalogPath)) { $CatalogPath = Join-Path $repoRoot 'profiles\3.4.95041.catalog.json' }
 
 # Read-only query of target process metadata. The target process is NEVER stopped or killed by this script.
 $targetProc = Get-Process -Id $ProcessId -ErrorAction Stop

@@ -121,7 +121,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $repoRoot 'scripts\README.md') -Destination (Join-Path $workStage 'scripts\README.md')
     Copy-Item -LiteralPath (Join-Path $repoRoot 'LICENSE') -Destination (Join-Path $workStage 'LICENSE')
 
-    $profileJson = Get-Content -LiteralPath (Join-Path $repoRoot 'profiles\95041.runtime.json') -Raw | ConvertFrom-Json
+    $profileJson = Get-Content -LiteralPath (Join-Path $repoRoot 'profiles\3.4.95041.runtime.json') -Raw | ConvertFrom-Json
     $metadata = [ordered]@{
         schemaVersion = 1
         name          = 'd2rradar'
@@ -132,8 +132,8 @@ try {
         goVersion     = $goVersion
         profileBuild  = [string]$profileJson.build
         profiles      = [ordered]@{
-            runtime = 'profiles/95041.runtime.json'
-            catalog = 'profiles/95041.catalog.json'
+            runtime = 'profiles/3.4.95041.runtime.json'
+            catalog = 'profiles/3.4.95041.catalog.json'
             schema  = 'profiles/schema.json'
         }
         checksumsFile = 'SHA256SUMS'

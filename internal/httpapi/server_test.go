@@ -25,7 +25,7 @@ func (f *fakeStore) Snapshot() *reader.Snapshot { return f.snap }
 
 func testProfile(t *testing.T) *profile.Profile {
 	t.Helper()
-	p, err := profile.Load("../../profiles/95041.runtime.json")
+	p, err := profile.Load("../../profiles/3.4.95041.runtime.json")
 	if err != nil {
 		t.Fatalf("load profile: %v", err)
 	}
@@ -34,7 +34,7 @@ func testProfile(t *testing.T) *profile.Profile {
 
 func testCatalog(t *testing.T) []byte {
 	t.Helper()
-	b, err := os.ReadFile("../../profiles/95041.catalog.json")
+	b, err := os.ReadFile("../../profiles/3.4.95041.catalog.json")
 	if err != nil {
 		t.Fatalf("read catalog: %v", err)
 	}

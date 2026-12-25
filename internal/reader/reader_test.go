@@ -73,7 +73,7 @@ func (m *fakeMem) cstr(addr uint64, s string, max int) {
 
 func mustProfile(t *testing.T) *profile.Profile {
 	t.Helper()
-	p, err := profile.Load("../../profiles/95041.runtime.json")
+	p, err := profile.Load("../../profiles/3.4.95041.runtime.json")
 	if err != nil {
 		t.Fatal(err)
 	}

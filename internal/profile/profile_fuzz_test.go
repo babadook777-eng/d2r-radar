@@ -15,7 +15,7 @@ var (
 
 func fuzzSeedProfileBytes() []byte {
 	fuzzValidOnce.Do(func() {
-		fuzzValidJSON, fuzzLoadErr = os.ReadFile("../../profiles/95041.runtime.json")
+		fuzzValidJSON, fuzzLoadErr = os.ReadFile("../../profiles/3.4.95041.runtime.json")
 	})
 	if fuzzLoadErr != nil {
 		return []byte(`{"schemaVersion":1}`)

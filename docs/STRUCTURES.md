@@ -1,6 +1,6 @@
 # Version 3.4.95041 structures, layouts, and pointer chains
 
-All offsets below are relative to their stated base pointer, and global addresses in JSON are **RVAs** from the `D2R.exe` module base (`VA = moduleBase + rva`). The companion machine-readable sources are [`profiles/95041.runtime.json`](../profiles/95041.runtime.json) (the configuration the live reader actually consumes and cross-checks against the catalog) and [`profiles/95041.catalog.json`](../profiles/95041.catalog.json) (`structs`, `dereferenceChains`, `tables`).
+All offsets below are relative to their stated base pointer, and global addresses in JSON are **RVAs** from the `D2R.exe` module base (`VA = moduleBase + rva`). The companion machine-readable sources are [`profiles/3.4.95041.runtime.json`](../profiles/3.4.95041.runtime.json) (the configuration the live reader actually consumes and cross-checks against the catalog) and [`profiles/3.4.95041.catalog.json`](../profiles/3.4.95041.catalog.json) (`structs`, `dereferenceChains`, `tables`).
 
 ## Runtime scope versus catalog reference layouts (read this first)
 

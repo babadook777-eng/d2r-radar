@@ -36,7 +36,7 @@ func TestLiveReadOnlyCharacterSnapshot(t *testing.T) {
 	}
 	profilePath := strings.TrimSpace(os.Getenv("D2RRADAR_LIVE_PROFILE"))
 	if profilePath == "" {
-		profilePath = "profiles/95041.runtime.json"
+		profilePath = "profiles/3.4.95041.runtime.json"
 	}
 	p, err := profile.Load(profilePath)
 	if err != nil {

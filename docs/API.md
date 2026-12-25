@@ -12,20 +12,20 @@ d2rradar serves a read-only, loopback-only HTTP API over immutable snapshots pro
   - [SOURCES.md](SOURCES.md) — provenance hashes and explicit separation of static, synthetic-test, and live-observed evidence
   - [CLIENTS.md](CLIENTS.md) — dashboard behavior, SSE/browser integration and bundled client examples
   - [`profiles/schema.json`](../profiles/schema.json) — JSON Schema (Draft 2020-12) for runtime profile files
-  - [`profiles/95041.runtime.json`](../profiles/95041.runtime.json) — default runtime profile
-  - [`profiles/95041.catalog.json`](../profiles/95041.catalog.json) — full versioned reference catalog served by `/api/v1/catalog`
+  - [`profiles/3.4.95041.runtime.json`](../profiles/3.4.95041.runtime.json) — default runtime profile
+  - [`profiles/3.4.95041.catalog.json`](../profiles/3.4.95041.catalog.json) — full versioned reference catalog served by `/api/v1/catalog`
 
 ## Start and configuration
 
 ```bat
 go build -mod=readonly -o d2rradar.exe ./cmd/d2rradar
-d2rradar.exe -profile profiles/95041.runtime.json -catalog profiles/95041.catalog.json -listen 127.0.0.1:8765
+d2rradar.exe -profile profiles/3.4.95041.runtime.json -catalog profiles/3.4.95041.catalog.json -listen 127.0.0.1:8765
 ```
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `-profile` | `profiles/95041.runtime.json` | Runtime profile JSON path (validated strictly at startup; unknown JSON fields are rejected, `kind` must be `d2rradar.runtimeProfile`, schema version `1`). |
-| `-catalog` | `profiles/95041.catalog.json` | Catalog JSON file served by `/api/v1/catalog`. Must be a valid JSON object (compacted at startup). |
+| `-profile` | `profiles/3.4.95041.runtime.json` | Runtime profile JSON path (validated strictly at startup; unknown JSON fields are rejected, `kind` must be `d2rradar.runtimeProfile`, schema version `1`). |
+| `-catalog` | `profiles/3.4.95041.catalog.json` | Catalog JSON file served by `/api/v1/catalog`. Must be a valid JSON object (compacted at startup). |
 | `-listen` | `127.0.0.1:8765` | Loopback `host:port` bind address. Only loopback hosts (`localhost` case-insensitive, or loopback IPs such as `127.0.0.1` / `::1`) and numeric ports `0..65535` are accepted. `0.0.0.0`, LAN addresses, and empty hosts are rejected at startup. |
 | `-pid` | `0` | Specific D2R process ID to open; `0` attaches by process name from the profile. Must fit in `uint32`. |
 | `-character` | `""` | Preferred character name for main-player selection (case-insensitive `EqualFold` match on player records with nonzero `unitId`). |
@@ -1073,7 +1073,7 @@ Active bank selection (`readHotbar`):
 
 ### `KeyBinding` fields and action table decoding
 
-`client.keyBindings` is `map[string]KeyBinding` (`json:"keyBindings,omitempty"`). On successful blob read it contains **59** entries: all 43 named keys in `keyBindings.actionIds` plus all 16 keys (`skillSlot0`..`skillSlot15`) in `keyBindings.skillSlotActionIds` (the two key sets are disjoint). Example named action keys include `CharacterScreen`, `Inventory`, `PartyScreen`, `MessageLog`, `QuestLog`, `Chat`, `HelpScreen`, `Automap`, `SkillTree`, `SkillSpeedBar`, `ShowBelt`, `UseBelt0`..`UseBelt3`, `Run`, `ToggleRunWalk`, `StandStill`, `ShowItems`, `SelectPreviousSkill`, `SelectNextSkill`, `SwapWeapons`, `MercenaryScreen`, `ForceMove`, `HoradricCube`, etc. (full map in `profiles/95041.runtime.json` and catalog `tables.keyBindings`).
+`client.keyBindings` is `map[string]KeyBinding` (`json:"keyBindings,omitempty"`). On successful blob read it contains **59** entries: all 43 named keys in `keyBindings.actionIds` plus all 16 keys (`skillSlot0`..`skillSlot15`) in `keyBindings.skillSlotActionIds` (the two key sets are disjoint). Example named action keys include `CharacterScreen`, `Inventory`, `PartyScreen`, `MessageLog`, `QuestLog`, `Chat`, `HelpScreen`, `Automap`, `SkillTree`, `SkillSpeedBar`, `ShowBelt`, `UseBelt0`..`UseBelt3`, `Run`, `ToggleRunWalk`, `StandStill`, `ShowItems`, `SelectPreviousSkill`, `SelectNextSkill`, `SwapWeapons`, `MercenaryScreen`, `ForceMove`, `HoradricCube`, etc. (full map in `profiles/3.4.95041.runtime.json` and catalog `tables.keyBindings`).
 
 Native action-table layout (`keyBindings` config):
 

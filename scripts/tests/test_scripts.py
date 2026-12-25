@@ -73,11 +73,11 @@ class PackageReleaseTests(unittest.TestCase):
 
             for rel in (
                 "d2rradar.exe",
-                "runtime/95041.runtime.json",
-                "catalog/95041.catalog.json",
+                "runtime/3.4.95041.runtime.json",
+                "catalog/3.4.95041.catalog.json",
                 "schema/schema.json",
-                "profiles/95041.runtime.json",
-                "profiles/95041.catalog.json",
+                "profiles/3.4.95041.runtime.json",
+                "profiles/3.4.95041.catalog.json",
                 "profiles/schema.json",
                 "docs/API.md",
                 "scripts/README.md",

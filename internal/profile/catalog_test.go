@@ -48,7 +48,7 @@ type catalogDocument struct {
 
 func loadCatalogForTest(t *testing.T) catalogDocument {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "profiles", "95041.catalog.json"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "profiles", "3.4.95041.catalog.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func requireHexEqual(t *testing.T, label, catalogText string, runtimeValue uint6
 }
 
 func TestRuntimeMatchesPublicCatalog(t *testing.T) {
-	runtime, err := Load(filepath.Join("..", "..", "profiles", "95041.runtime.json"))
+	runtime, err := Load(filepath.Join("..", "..", "profiles", "3.4.95041.runtime.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ var externalCatalogWording = regexp.MustCompile(`(?i)d2go|reference client|inher
 var brokenCatalogWording = regexp.MustCompile(`(?i)verified by and|exact port of\s*$|not read by\s*$|[,;]\s*\)|\bfrom\s*$|\bin\s*$`)
 
 func TestCatalogIsSelfContained(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "profiles", "95041.catalog.json"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "profiles", "3.4.95041.catalog.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestCatalogIsSelfContained(t *testing.T) {
 }
 
 func TestEngineAddressCatalogDeduplicated(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "profiles", "95041.catalog.json"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "profiles", "3.4.95041.catalog.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,11 +7,11 @@ import (
 )
 
 func TestExpansionRuntimeMatchesCatalogTables(t *testing.T) {
-	rt, err := Load("../../profiles/95041.runtime.json")
+	rt, err := Load("../../profiles/3.4.95041.runtime.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../profiles/95041.catalog.json")
+	raw, err := os.ReadFile("../../profiles/3.4.95041.catalog.json")
 	if err != nil {
 		t.Fatal(err)
 	}

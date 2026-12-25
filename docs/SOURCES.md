@@ -1,6 +1,6 @@
 # Sources, provenance, evidence classes, and publication boundary
 
-`d2rradar` documents client build **3.4.95041** (`FileVersion` `3.4.95041`, `SizeOfImage` `0x279B000`) offsets and memory layouts for its read-only reader and HTTP API. Verification metadata and binary SHA-256/size pairs are recorded in [`profiles/95041.catalog.json`](../profiles/95041.catalog.json) under `provenance`, and the compact runtime values consumed by the reader are in [`profiles/95041.runtime.json`](../profiles/95041.runtime.json).
+`d2rradar` documents client build **3.4.95041** (`FileVersion` `3.4.95041`, `SizeOfImage` `0x279B000`) offsets and memory layouts for its read-only reader and HTTP API. Verification metadata and binary SHA-256/size pairs are recorded in [`profiles/3.4.95041.catalog.json`](../profiles/3.4.95041.catalog.json) under `provenance`, and the compact runtime values consumed by the reader are in [`profiles/3.4.95041.runtime.json`](../profiles/3.4.95041.runtime.json).
 
 No binary files, unpacked images, CASC/game assets, memory or process dumps, personal configs, save files, or credentials are included in this repository. Every layout, RVA, access rule, and evidence caveat needed to interpret an entry is stated directly in the catalog and in [OFFSETS_95041.md](OFFSETS_95041.md), [STRUCTURES.md](STRUCTURES.md), and [API.md](API.md).
 
@@ -27,7 +27,7 @@ Documentation and profile fields distinguish three different kinds of proof:
 | **Synthetic / automated test proof** | Deterministic synthetic memory arenas mapped into test readers (pointer chains, cycles, bounds, duplicate layers, charged skills, item flags/pages/parent links, quest words, waypoint masks, roster nodes, hash pairs), `httptest` HTTP checks, reflection-based OpenAPI/DTO contract tests, Node/Python script and example tests, and fuzz targets. | That the real client placed the same pointers at those offsets during an in-game frame. Synthetic arenas prove decoder correctness and safety invariants only. |
 | **Live-observed data on 3.4.95041** | Actual read-only process attachment to a running version 3.4.95041 client with verified Toolhelp `SizeOfImage` (`0x279B000`, fail-closed) on a client whose PE `FileVersion` is `3.4.95041`. | Other client builds, other patch states, or game-server authoritative truth (memory reads are non-transactional client observations). |
 
-### Labels inside `95041.catalog.json` and runtime JSON
+### Labels inside `3.4.95041.catalog.json` and runtime JSON
 
 - `live_accepted`, `inherited_live_used`, and `live_accepted` notes on individual catalog fields record **prior live use on version 3.4.95041** (in some cases inherited from earlier read-only workflows), and are explicitly distinct from fresh end-to-end acceptance of the current integrated reader. Treat catalog live-evidence strings on `mapSeed`, `QuestInfo`, `RosterOffset`, etc. with that scope in mind.
 - `static_and_offline_proven` (noted on `QuestInfo` in the catalog) marks strong static packet-handler/copy proof with live transition acceptance pending at the recorded revision.
@@ -69,7 +69,7 @@ When consuming these fields: check `warnings` for the specific chain/read warnin
 ## 5. Client-versus-world scope and publication boundary
 
 - **Included:** client-side memory layouts, unit/stat/path/skill/item structures, UI byte flags, client-observed quest flags, waypoints, roster nodes, key bindings, hotbar skill banks, and versioned engine global/function/site anchors. `engineAddressCatalog` stores each canonical RVA once (123 unique RVAs: 31 globals, 79 function anchors, 13 site anchors) and maps 118 alternate names through RFC 6901 JSON Pointer `aliases` (`~1` for `/`, `~0` for `~`). `sharedEngineStructures` documents data-table row layouts without repeating addresses.
-- **Runtime boundary:** the live reader consumes only the validated compact runtime profile (`95041.runtime.json` or a profile passed with `-profile`). Catalog function and instruction-site anchors are documentation only and are never called, hooked, patched, or written. Client observations are not authoritative server state.
+- **Runtime boundary:** the live reader consumes only the validated compact runtime profile (`3.4.95041.runtime.json` or a profile passed with `-profile`). Catalog function and instruction-site anchors are documentation only and are never called, hooked, patched, or written. Client observations are not authoritative server state.
 - **No private infrastructure or personal data:** private hostnames/endpoints, deployment topology, account tokens, passwords, certificates, service credentials, deployment manifests, personal configuration files, local user-profile and home-directory paths, and private capture fixtures are excluded from tracked files and from HTTP error responses.
 - **Related commands and scripts:** packaging and live-acceptance harness behavior is documented in [scripts/README.md](../scripts/README.md). Inside a release zip, `scripts/README.md`, `docs/*.md`, `profiles/`, and `LICENSE` sit alongside `d2rradar.exe`, so the relative link `../scripts/README.md` resolves both in this repository and inside the unpacked package.
 

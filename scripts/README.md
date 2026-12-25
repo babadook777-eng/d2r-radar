@@ -14,7 +14,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1 
 Outputs in `<OutputDir>`:
 - `d2rradar_<version>_windows_amd64/` staging folder:
   - `d2rradar.exe` (built from `./cmd/d2rradar`)
-  - `runtime/95041.runtime.json`, `catalog/95041.catalog.json`, `schema/schema.json`
+  - `runtime/3.4.95041.runtime.json`, `catalog/3.4.95041.catalog.json`, `schema/schema.json`
   - `profiles/` copies of all three profile files so running `d2rradar.exe` from the
     package root works with its default relative flags without extra arguments
   - `docs/*.md`, `scripts/README.md` (target of the `../scripts/README.md` link from

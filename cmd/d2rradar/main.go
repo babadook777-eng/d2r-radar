@@ -32,8 +32,8 @@ func parseFlags(args []string) (config, error) {
 	fs := flag.NewFlagSet("d2rradar", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	cfg := config{}
-	fs.StringVar(&cfg.profilePath, "profile", "profiles/95041.runtime.json", "runtime profile JSON path")
-	fs.StringVar(&cfg.catalogPath, "catalog", "profiles/95041.catalog.json", "reference catalog JSON path")
+	fs.StringVar(&cfg.profilePath, "profile", "profiles/3.4.95041.runtime.json", "runtime profile JSON path")
+	fs.StringVar(&cfg.catalogPath, "catalog", "profiles/3.4.95041.catalog.json", "reference catalog JSON path")
 	fs.StringVar(&cfg.listen, "listen", "127.0.0.1:8765", "loopback listen address (host:port)")
 	fs.UintVar(&cfg.pid, "pid", 0, "optional target D2R process ID (0 = attach by name)")
 	fs.StringVar(&cfg.character, "character", "", "optional character name preferred for main unit selection")
