@@ -4,7 +4,7 @@ External, read-only memory reader and local loopback JSON/SSE API for **Diablo I
 
 ## Current verification status (proof boundaries)
 
-Build 95041 offsets and layouts have **offline binary proof** (module identity, AOB signatures/RIP targets, structure offsets, stat/skill/display tables) and extensive **synthetic memory-arena and HTTP unit/integration test coverage**. Integrated live HTTP acceptance confirmed `/player*`, ETag/304, gzip, SSE, main stats/skills, area/class/mode names, inventory/equipment, mercenary, quests, waypoints, single-player roster, mapSeed, left/right skills, hotbar and keybindings.
+Build 95041 offsets and layouts have **offline binary proof** (module identity, AOB signatures/RIP targets, structure offsets, stat/skill/display tables) and extensive **synthetic memory-arena and HTTP unit/integration test coverage**. Integrated live HTTP acceptance confirmed `/player*`, ETag/304, gzip, native SSE, main stats/skills, area/class/mode names, inventory/equipment, mercenary, quests, waypoints, single-player roster, mapSeed, left/right skills, hotbar and keybindings.
 
 Live acceptance did not include death/corpse, socket-parent linking, shared-stash pseudo-page edge cases or a multiplayer roster; those remain **static + synthetic** evidence. The observed mapSeed passed the reader's forward-hash checks but was not compared with an independently displayed external seed. See [docs/SOURCES.md](docs/SOURCES.md) for the exact boundary.
 
@@ -93,7 +93,7 @@ Native API routes (all also accept `HEAD`):
 | `/api/v1/player` | Weak ETag | No | `{snapshotId, capturedAt, stale, mainPlayer}`. `503 snapshot_unavailable` before first snapshot; `404 player_not_found` when `mainPlayer` is `null`. |
 | `/api/v1/player/stats` | Weak ETag | No | `{snapshotId, capturedAt, stale, stats, statValues}` for `mainPlayer`; same `503`/`404` rules. |
 | `/api/v1/player/skills` | Weak ETag | No | `{snapshotId, capturedAt, stale, skills, skillList}` for `mainPlayer`; same `503`/`404` rules. |
-| `/api/v1/events` | No | No | Native Server-Sent Events stream (`text/event-stream`). Immediately emits current snapshot if present (`event: snapshot`, `id: <snapshotId>`, `data: <SnapshotResponse JSON>`), then emits only when `snapshotId` changes, plus `: heartbeat` comments every 15 s. Streams full unfiltered units. |
+| `/api/v1/events` | No | No | Native Server-Sent Events stream (`text/event-stream`). Immediately emits current snapshot if present (`event: snapshot`, `id: <snapshotId>`, `data: <SnapshotResponse JSON>`), then emits only when `snapshotId` changes, plus `: heartbeat` comments every 15 s. Streams full unfiltered units. Default cap **8 concurrent SSE streams** (excess `GET` returns `429 sse_client_limit`). |
 | `/api/v1/openapi.json` | No | No | OpenAPI 3.0.3 document describing routes, queries, headers, status codes, and DTO component schemas. |
 
 Key HTTP semantics (full field-by-field reference in [docs/API.md](docs/API.md)):
@@ -103,8 +103,8 @@ Key HTTP semantics (full field-by-field reference in [docs/API.md](docs/API.md))
 - **`corpses`** defaults to `true`; `corpses=false` drops `isCorpse:true` units of every type.
 - **ETag and `304`:** weak ETags are `W/"<32 hex>"` (first 16 bytes of SHA-256 of the exact serialized JSON body). Send `If-None-Match` (supports weak comparison, comma-separated lists, and `*`) to receive `304 Not Modified` with an empty body and current `ETag`. Snapshot/player ETags hash the filtered payload including `snapshotId`, `capturedAt`, and `stale`, so key cached ETags by full URL including query string.
 - **Catalog gzip:** `/api/v1/catalog` is precompressed at startup. `gzip` or `*` with nonzero `q` returns `Content-Encoding: gzip`; explicit `gzip;q=0` overrides a wildcard. Both variants share one `ETag` and send `Vary: Accept-Encoding`. Other JSON endpoints are identity-only.
-- **SSE specifics:** stream polling checks the published store every ~100 ms (independent of worker interval), emits compact `json.Marshal` JSON in `SnapshotResponse` shape (`stale` included), and sends heartbeats even when idle. A staleness change that retains the same `snapshotId` does not emit a new SSE frame; pair SSE with periodic `/health` checks (as the dashboard and examples do). Server shutdown or client disconnect closes streams cleanly.
-- **Errors:** uniform `{"error":{"code","message"}}` envelope (`400` query errors, `403 forbidden_host`, `404 not_found` / `player_not_found`, `405 method_not_allowed` with `Allow: GET, HEAD`, `503 snapshot_unavailable`, and `500` `encode_error`/`stream_unsupported` in exceptional server/encoder cases). Error strings never contain local paths, handles, or memory addresses.
+- **SSE specifics:** stream polling checks the published store every ~100 ms (independent of worker interval), emits compact `json.Marshal` JSON in `SnapshotResponse` shape (`stale` included), and sends heartbeats even when idle. A staleness change that retains the same `snapshotId` does not emit a new SSE frame; pair SSE with periodic `/health` checks (as the dashboard and examples do). Streams outlive the server-wide 15 s `WriteTimeout` via a bounded per-write deadline (refreshed per write/flush), so a stalled client is disconnected rather than blocking its handler forever. Concurrent SSE streams are capped at **8** by default: exceeding the limit returns HTTP `429` with error code `sse_client_limit` (back off before reconnecting). Server shutdown or client disconnect closes streams cleanly.
+- **Errors:** uniform `{"error":{"code","message"}}` envelope (`400` query errors, `403 forbidden_host`, `404 not_found` / `player_not_found`, `405 method_not_allowed` with `Allow: GET, HEAD`, `429 sse_client_limit` on `/api/v1/events` above the concurrent stream limit, `503 snapshot_unavailable`, and `500` `encode_error`/`stream_unsupported` in exceptional server/encoder cases). Error strings never contain local paths, handles, or memory addresses.
 
 ## Expanded game data and client fields
 
@@ -177,7 +177,7 @@ Full flag table, AOB formula grammars, locator rules, candidate output rules, an
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1 -Version 0.1.0
 ```
 
-Produces `dist/d2rradar_<version>_windows_amd64/` and a byte-reproducible `.zip` (fixed `1980-01-01` entry timestamps, ordinal-sorted entries, `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, stripped build ID) plus `.zip.sha256`. Package root contains `d2rradar.exe`, `profiles/` (works with default flags immediately), mirrored `runtime/`, `catalog/`, `schema/` directories, `docs/*.md`, `LICENSE`, `version.json` (`name`, `version`, `commit`, `goos`, `goarch`, `goVersion`, `profileBuild`, profile paths, `checksumsFile`), and sorted lowercase `SHA256SUMS`. Note: `d2rradar-recover.exe` is not inside the release zip; build it from source as shown above. Inside an unpacked zip, links from `docs/*.md` to sibling docs and to `../profiles/...` or `../LICENSE` resolve locally.
+Produces `dist/d2rradar_<version>_windows_amd64/` and a byte-reproducible `.zip` (fixed `1980-01-01` entry timestamps, ordinal-sorted entries, `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, stripped build ID) plus `.zip.sha256`. Package root contains `d2rradar.exe`, `profiles/` (works with default flags immediately), mirrored `runtime/`, `catalog/`, `schema/` directories, `docs/*.md`, `scripts/README.md`, `LICENSE`, `version.json` (`name`, `version`, `commit`, `goos`, `goarch`, `goVersion`, `profileBuild`, profile paths, `checksumsFile`), and sorted lowercase `SHA256SUMS`. Note: `d2rradar-recover.exe` is not inside the release zip; build it from source as shown above. Inside an unpacked zip, links from `docs/*.md` to sibling docs and to `../profiles/...`, `../scripts/README.md`, or `../LICENSE` resolve locally.
 
 **Live acceptance harness** (`scripts/live-acceptance.ps1` and `live_acceptance_test.go`) is strictly opt-in, read-only, and never terminates the target D2R process (it terminates only its own spawned `d2rradar` child PID):
 
@@ -201,23 +201,23 @@ Three zero-third-party-dependency, loopback-only clients live in `examples/`:
 | Go | `examples/go/main.go` (Go 1.25) | `go test -mod=readonly ./examples/go/...` |
 
 ```bat
-REM Snapshot, mainPlayer view, and native SSE consumption (pass native /api/v1/events as --sse-url)
+REM Snapshot, mainPlayer view, and native SSE consumption (/api/v1/events is the default)
 python examples/python/client.py --mode snapshot --types 0,1 --limit 200
 python examples/python/client.py --mode player --max-wait 30 --fail-on-stale
-python examples/python/client.py --mode sse --sse-url http://127.0.0.1:8765/api/v1/events --count 5
+python examples/python/client.py --mode sse --count 5
 
-REM JavaScript (use single flags --base-url, --mode, --sse-url, --count, etc.)
+REM JavaScript (use single flags --base-url, --mode, --sse-url, --synthetic-sse, --count, etc.)
 node examples/javascript/client.mjs --mode snapshot
-node examples/javascript/client.mjs --mode sse --sse-url http://127.0.0.1:8765/api/v1/events --count 5
+node examples/javascript/client.mjs --mode sse --count 5
 
 REM Go (single-dash flags)
 go run -mod=readonly ./examples/go -mode snapshot -types 0,1 -limit 200
-go run -mod=readonly ./examples/go -mode sse -sse-url http://127.0.0.1:8765/api/v1/events -count 5
+go run -mod=readonly ./examples/go -mode sse -count 5
 ```
 
 - All three extract `mainPlayer` from snapshot responses without ever guessing from `units` (`main_player_from_snapshot`, `mainPlayerFromSnapshot`, `SnapshotResponse.Player()`). `--mode player` prints `{stale, mainPlayer}` sourced from `/api/v1/snapshot`; for the enriched `/api/v1/player` JSON endpoint call it directly.
 - `503 snapshot_unavailable` raises typed errors (`SnapshotUnavailable`, `SnapshotUnavailableError`, `*UnavailableError`) and exits `2`; `--fail-on-stale` on a `stale:true` snapshot exits `3` (otherwise stale data is returned intact with a stderr warning and exit `0`). `--max-wait` (`-max-wait` in Go) polls until a fresh non-stale snapshot arrives. Other errors exit `1`.
-- The server **natively supports SSE at `/api/v1/events`**. Pass that URL via `--sse-url` / `-sse-url` to stream real daemon frames, or omit it to let the examples synthesize SSE frames from snapshot polling (`event: snapshot`, `event: stale`, `event: unavailable`). Some help strings/notes in the `examples/` directory predate the native SSE route; `/api/v1/events` is the authoritative live endpoint. For browser or custom clients (including `EventSource`, conditional ETag requests, and curl), see [docs/CLIENTS.md](docs/CLIENTS.md).
+- The examples consume **native SSE from `<base-url>/api/v1/events` by default** in `--mode sse`; `--sse-url` / `-sse-url` is only an optional loopback URL override. Polling-synthesized SSE (`event: snapshot`, `event: stale`, `event: unavailable`) is an opt-in testing utility enabled only with `--synthetic-sse` (Go `-synthetic-sse`). Native SSE can return `429 sse_client_limit` when more than 8 concurrent streams are open — back off and retry (the examples' bounded reconnect retries HTTP `429`). For browser or custom clients (including `EventSource`, conditional ETag requests, and curl), see [docs/CLIENTS.md](docs/CLIENTS.md).
 
 ## Documentation map
 
@@ -233,7 +233,7 @@ go run -mod=readonly ./examples/go -mode sse -sse-url http://127.0.0.1:8765/api/
 | [CHANGELOG.md](CHANGELOG.md) | Release and feature history, including the integrated API, reader surfaces, dashboard, packaging, recovery tool, and evidence notes. |
 | [`profiles/schema.json`](profiles/schema.json) | JSON Schema for external runtime profiles. |
 | [`scripts/README.md`](scripts/README.md) | Release packaging, live acceptance harness, offline `aobcheck`, and fuzz target commands. |
-| [`examples/README.md`](examples/README.md) | Per-example client flags and exit codes (note its SSE section predates native `/api/v1/events`; see [docs/CLIENTS.md](docs/CLIENTS.md)). |
+| [`examples/README.md`](examples/README.md) | Per-example client flags, native-default and opt-in synthetic SSE modes, and exit codes. |
 
 Start with this README for orientation; use [docs/API.md](docs/API.md) and `/docs` when integrating HTTP clients and [docs/STRUCTURES.md](docs/STRUCTURES.md) when interpreting memory layouts.
 

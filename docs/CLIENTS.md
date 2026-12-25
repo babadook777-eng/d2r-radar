@@ -89,7 +89,7 @@ setInterval(async () => {
 </script>
 ```
 
-To avoid SSE `503`/`404` surprises, remember `/api/v1/events` returns `200` stream headers immediately even when no snapshot exists yet and simply emits nothing until the first snapshot is published (and nothing on staleness-only flips whose `snapshotId` did not change).
+To avoid SSE status surprises: `/api/v1/events` returns `200` stream headers immediately even when no snapshot exists yet (emitting only heartbeats until the first snapshot is published, and nothing on staleness-only flips whose `snapshotId` did not change). The errors to handle at connect/reconnect time are `429 sse_client_limit` (more than **8** concurrent SSE streams open by default — back off before retrying) and host/method errors (`403`/`405`). Note also that browser `EventSource` cannot send custom headers or read non-`text/event-stream` JSON error bodies; inspect `/health` or use `fetch` diagnostics if a stream repeatedly fails to stay open.
 
 ## 4. `curl` recipes
 
@@ -142,13 +142,14 @@ All three examples have **zero third-party dependencies** and enforce **loopback
 | JavaScript (ESM) | `examples/javascript/client.mjs` | Node.js 18+ (`fetch` global) | `node --test examples/javascript/client.test.mjs` |
 | Go | `examples/go/main.go` | Go 1.25 | `go test -mod=readonly ./examples/go/...` |
 
-### Important SSE clarification
+### Example SSE transport defaults (native by default, synthetic opt-in)
 
-**The integrated server exposes native SSE at `/api/v1/events`.** The `examples/` sources and `examples/README.md` also contain helper code and text written when the examples only expected external SSE or polling-synthesized SSE:
+**All three examples consume native SSE from `<base-url>/api/v1/events` by default** when run with `--mode sse` (Go `-mode sse`):
 
-- To consume the **daemon's real native SSE stream** with any of the examples, pass `--sse-url http://127.0.0.1:8765/api/v1/events` (Go: `-sse-url http://127.0.0.1:8765/api/v1/events`). Pointing `--sse-url` at `/api/v1/events` on the daemon's own port/host passes the examples' loopback validation and parses `event: snapshot`, `id:`, and `data:` frames (their parsers ignore `: heartbeat` comment lines).
-- Omitting `--sse-url` selects the examples' **synthesized SSE from polling** mode: they poll `/api/v1/snapshot` and write standard SSE frames to stdout — `event: snapshot` (fresh `200`), `event: stale` (`stale:true`), and `event: unavailable` (`503` before first snapshot). This synthesized mode distinguishes `stale` and `unavailable` events explicitly, whereas the native `/api/v1/events` stream only emits `snapshot` events and heartbeats.
-- One JavaScript example error hint printed only on `--sse-url` HTTP `404` still says "no native SSE route" — that hint predates `/api/v1/events`; if you see `404` on SSE, verify you are pointing at `/api/v1/events` on the correct daemon port.
+- No `--sse-url` flag is needed for the daemon's own stream: the default resolves to `http://127.0.0.1:8765/api/v1/events`. Their wire parsers handle `event: snapshot`, `id:`, multiline `data:`, and ignore `: heartbeat` comment lines. Remember native SSE emits only `event: snapshot` frames (check the JSON `stale` field) plus comments — it never emits `stale` or `unavailable` event names.
+- `--sse-url` (Go `-sse-url`) is only an **optional loopback URL override** (for example, a custom local port or proxy path); passing `--sse-url http://127.0.0.1:8765/api/v1/events` explicitly is equivalent to the default.
+- **Synthetic SSE is opt-in testing mode only:** pass `--synthetic-sse` (Go `-synthetic-sse`) to make the examples poll `/api/v1/snapshot` and synthesize SSE frames to stdout — `event: snapshot` (fresh `200`), `event: stale` (`stale:true`), and `event: unavailable` (`503` before first snapshot). Library equivalents are `stream_snapshots_sse` (Python) and `synthesizeSnapshotSSE` (JS export); Go's `synthesizeSnapshotSSE` helper is internal to `package main` and invoked through the `-synthetic-sse` CLI flag.
+- **429 handling:** the daemon allows **8 concurrent SSE clients by default**; extra connections get HTTP `429` with `error.code == "sse_client_limit"`. The examples' native SSE consumers use bounded reconnect with backoff (default `maxReconnects = 5`) that retries HTTP `429` and `5xx` (and sends `Last-Event-ID` / deduplicates snapshot IDs), whereas non-retryable 4xx responses fail fast.
 
 ### CLI commands
 
@@ -160,18 +161,21 @@ python examples/python/client.py --mode snapshot --types 0,1 --limit 200
 python examples/python/client.py --mode player --max-wait 30 --fail-on-stale
 python examples/python/client.py --mode sse --count 5
 python examples/python/client.py --mode sse --sse-url http://127.0.0.1:8765/api/v1/events --count 5
+python examples/python/client.py --mode sse --synthetic-sse --count 3
 
 REM ---------- JavaScript / Node.js (18+) ----------
 node examples/javascript/client.mjs --mode snapshot --types 0,1 --limit 200
 node examples/javascript/client.mjs --mode player --max-wait-ms 30000 --fail-on-stale
 node examples/javascript/client.mjs --mode sse --count 5
 node examples/javascript/client.mjs --mode sse --sse-url http://127.0.0.1:8765/api/v1/events --count 5
+node examples/javascript/client.mjs --mode sse --synthetic-sse --count 3
 
 REM ---------- Go ----------
 go run -mod=readonly ./examples/go -mode snapshot -types 0,1 -limit 200
 go run -mod=readonly ./examples/go -mode player -max-wait 30s -fail-on-stale
 go run -mod=readonly ./examples/go -mode sse -count 5
 go run -mod=readonly ./examples/go -mode sse -sse-url http://127.0.0.1:8765/api/v1/events -count 5
+go run -mod=readonly ./examples/go -mode sse -synthetic-sse -count 3
 ```
 
 Full CLI flags by language:
@@ -185,9 +189,10 @@ Full CLI flags by language:
 | `--timeout` (Python, seconds) / `--timeout-ms` (JS) | `-timeout` (Go duration) | `5` s / `5000` ms / `5s` | Per-request timeout. |
 | `--max-wait` (seconds) / `--max-wait-ms` | `-max-wait` (duration) | `0` (single fetch) | Deadline to retry through `503` and `stale:true` until a fresh non-stale snapshot arrives. |
 | `--fail-on-stale` | `-fail-on-stale` | `false` | Exit with code `3` when a delivered snapshot has `stale:true` (otherwise stderr warning and exit `0`). |
-| `--sse-url` | `-sse-url` | empty | Consume real SSE from this loopback URL; omit for polling-synthesized SSE. |
+| `--sse-url` | `-sse-url` | empty (defaults to `<base-url>/api/v1/events`) | Optional loopback override URL for native SSE consumption. |
 | `--count` | `-count` | `0` (unlimited) | Maximum SSE events/frames to print before exiting cleanly. |
-| `--interval` (Go `-interval`) | `-interval` (Go duration) | `500` ms (`0.5` s Python) | Poll interval for polling-synthesized SSE mode (CLI `-interval` in Go; library `interval` seconds / `intervalMs` ms options in Python/JS — no Python/JS CLI flag). |
+| `--synthetic-sse` | `-synthetic-sse` | `false` | Opt-in testing mode: poll `/api/v1/snapshot` and synthesize SSE frames to stdout instead of connecting to native SSE. |
+| `--interval` (library only in Python/JS) | `-interval` (Go duration) | `500` ms (`0.5` s Python) | Poll interval for opt-in `--synthetic-sse` mode (Go CLI `-interval`; Python library `interval` seconds / JS library `intervalMs` ms; Python/JS CLIs use a fixed `0.5` s synthetic interval). |
 
 Exit codes (CLI):
 
@@ -203,18 +208,18 @@ Exit codes (CLI):
   - `main_player_from_snapshot(snapshot)` → returns `snapshot.get("mainPlayer")` (or `None`) — never searches `units`.
   - `wait_for_fresh_snapshot(base_url, timeout=..., poll_interval=..., types=None, limit=None)` — retries `SnapshotUnavailable` and stale snapshots until deadline; raises `FreshSnapshotTimeout` on deadline expiry.
   - Errors: `ApiError`, `SnapshotUnavailable` (HTTP 503 `snapshot_unavailable`), `FreshSnapshotTimeout`.
-  - SSE helpers: `iter_sse(stream, max_line_bytes=64*1024, max_event_bytes=1024*1024)` (reads from a binary file-like object via `.readline()`, handling CRLF/LF, comments, multiline `data:`, `event`/`id` persistence, line/event byte caps, dropping incomplete trailing frames), `consume_sse(sse_url, timeout=30.0, max_events=None)` (requires `text/event-stream` content type), `format_sse(event, data)`, `stream_snapshots_sse(base_url, emit=None, count=None, interval=0.5)` (returns number of frames emitted).
+  - SSE helpers: `stream_native_sse(base_url, ...)` (primary native consumer with bounded reconnect/dedupe and stale handling; `sse_url` override supported), `iter_sse(stream, max_line_bytes=64*1024, max_event_bytes=1024*1024)` (reads from a binary file-like object via `.readline()`, handling CRLF/LF, comments, multiline `data:`, `event`/`id` persistence, line/event byte caps, dropping incomplete trailing frames), `consume_sse(sse_url, timeout=30.0, max_events=None)` (requires `text/event-stream` content type), `format_sse(event, data)`, and opt-in synthetic `stream_snapshots_sse(base_url, emit=None, count=None, interval=0.5)` (returns number of frames emitted).
 - **JavaScript (`examples/javascript/client.mjs`):**
   - `validateBaseURL`, `getHealth`, `getSnapshot`, `fetchMainPlayer` (returns `mainPlayer` or `null`), `mainPlayerFromSnapshot` (alias `getMainPlayer`), `waitForFreshSnapshot`.
   - Errors: `ApiError`, `SnapshotUnavailableError`.
-  - SSE helpers: `parseSSE(stream, {maxLineBytes, maxEventBytes})` (async generator handling chunk splits mid-line and mid-UTF-8 sequence), `encodeSSE(event, payload)`, `synthesizeSnapshotSSE({baseURL, intervalMs, count, write})` (async function that writes encoded SSE strings via the `write` callback — default `process.stdout.write` — and resolves to the emitted frame count).
+  - SSE helpers: `streamNativeSSE({baseURL, sseURL, ...})` (primary native SSE consumer with bounded reconnect/dedupe), `parseSSE(stream, {maxLineBytes, maxEventBytes})` (async generator handling chunk splits mid-line and mid-UTF-8 sequence), `encodeSSE(event, payload)`, and opt-in synthetic `synthesizeSnapshotSSE({baseURL, intervalMs, count, write})` (async function that writes encoded SSE strings via the `write` callback — default `process.stdout.write` — and resolves to the emitted frame count).
 - **Go (`examples/go/main.go`, `package main` in directory `examples/go`):**
   - `NewClient(baseURL string, timeout time.Duration) (*Client, error)`
   - `(*Client).GetHealth(ctx)` and `(*Client).GetSnapshot(ctx, types string, limit int) (*SnapshotResponse, error)`
   - `(*Client).WaitForFreshSnapshot(ctx, pollInterval)` — returns only non-stale snapshot or context/deadline error
   - `(*SnapshotResponse).Player()` — returns `MainPlayer` map or `nil`
   - `UnavailableError` struct for HTTP 503 snapshot-unavailable (`errors.As` friendly)
-  - `ParseSSE(r io.Reader, maxLineBytes int) ([]SSEEvent, error)`, `WriteSSE(w io.Writer, event string, payload any) error`
+  - `(*Client).StreamNativeSSE(ctx, opts, yield)` (primary native SSE consumer with bounded reconnect/dedupe; `NativeSSEOptions.URL` optionally overrides `<base-url>/api/v1/events`), `ParseSSE(r io.Reader, maxLineBytes int) ([]SSEEvent, error)`, `WriteSSE(w io.Writer, event string, payload any) error`
 
 Because these files live in `package main` / standalone scripts, treat them as reference implementations to copy or run directly via CLI rather than importable library packages.
 
@@ -222,6 +227,6 @@ Because these files live in `package main` / standalone scripts, treat them as r
 
 1. **Identity:** use `mainPlayer` (or `/api/v1/player`) for your character. Never pick the first `unitType == 0` or match `name` in `units` without filtering `isMain` — inactive records and shared-stash pseudo-players (state `186`) also appear in type `0`.
 2. **Freshness:** check HTTP status and `stale` on every snapshot response, and check `/health` alongside SSE streams. A retained `stale:true` snapshot has the old `snapshotId` and `capturedAt`; do not treat it as live position/HP.
-3. **Expanded surfaces and proof boundary:** on `mainPlayer`, `inventory`, `equippedItems`, `quests`, `roster` are omitted when empty; `corpse`, `mercenary`, `waypoints`, `mapSeed`, `leftSkill`, `rightSkill`, and `Item.stackQuantity` are omitted when unavailable. Always handle missing keys (and be tolerant of `null`). Remember the current expanded item/quest/waypoint/roster/mapseed surfaces are proven by static analysis and synthetic tests, not yet live in-game acceptance (see [SOURCES.md](SOURCES.md)); inspect `warnings` for chain/read failure strings.
+3. **Expanded surfaces and proof boundary:** on `mainPlayer`, `inventory`, `equippedItems`, `quests`, `roster` are omitted when empty; `corpse`, `mercenary`, `waypoints`, `mapSeed`, `leftSkill`, `rightSkill`, and `Item.stackQuantity` are omitted when unavailable. Always handle missing keys (and be tolerant of `null`). Normal paths for inventory/equipment, mercenary, quests, waypoints, single-player roster, left/right skills, hotbar, and keybindings — plus internally forward-hash-verified `mapSeed` — were observed in integrated live in-game acceptance. Corpse/death scenarios, live socket linking, shared-stash page edge cases, and multiplayer roster entries remain static + synthetic proven, and `mapSeed` was not compared with an external seed display (see [SOURCES.md](SOURCES.md)). Inspect `warnings` for chain/read failure strings.
 4. **Layers and fixed point:** use `stats` when item/passive layers matter; `statValues` keeps only the first record's normalized value per stat ID. Only the six life/mana/stamina vitals are shifted (`raw >> 8`); other stats use `value == raw` unless added to profile `fixedPoint`.
 5. **Bounded and non-transactional data:** a snapshot is a non-atomic observation over time (`capturedAt`), and worker capture is capped at 1024 units across types `0,1,2,4,5` (watch for warning `"unit limit reached: unit results truncated"`). HTTP `limit` never re-reads memory; to see units beyond a small HTTP limit use `limit=1024` and/or specific `type`/`types` queries — note worker storage itself was already bounded at capture time.

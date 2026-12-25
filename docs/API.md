@@ -69,7 +69,7 @@ Additional content headers by response kind:
 
 **No CORS headers are ever emitted.** There is no `Access-Control-Allow-Origin` header, and `OPTIONS` preflight requests receive `405`. Browser pages loaded from another origin cannot read responses via cross-origin fetch; use the same-origin dashboard, a local script, `curl`, or a native client.
 
-The underlying HTTP server uses `ReadHeaderTimeout: 5s`, `ReadTimeout: 15s`, `WriteTimeout: 15s`, `IdleTimeout: 60s`, and `MaxHeaderBytes: 32768` (32 KiB). Long-lived SSE connections clear the per-connection write deadline (`http.NewResponseController(w).SetWriteDeadline(time.Time{})`) so they can outlive `WriteTimeout`.
+The underlying HTTP server uses `ReadHeaderTimeout: 5s`, `ReadTimeout: 15s`, `WriteTimeout: 15s`, `IdleTimeout: 60s`, and `MaxHeaderBytes: 32768` (32 KiB). Long-lived SSE connections override the server-wide `WriteTimeout` on a **per-write basis**: each stream write/flush sets a bounded write deadline via `http.NewResponseController(w)` instead of leaving an unbounded connection, so idle streams are not cut off by the 15 s server `WriteTimeout` while a stalled client eventually fails `Write`/`Flush` and is disconnected.
 
 ### `Host` header allowlist (anti-DNS-rebinding)
 
@@ -93,6 +93,8 @@ Checks run in a fixed order on native routes, which determines which error wins 
 5. **Query parameter validation** on `/api/v1/snapshot` and `/api/v1/units` → `400` before checking whether a snapshot exists (an invalid `limit`, `types`, `type`, `activeOnly`, or `corpses` returns `400` even before game attach). Player endpoints, `/health`, `/api/v1/profile`, `/api/v1/catalog`, `/api/v1/events`, and `/api/v1/openapi.json` ignore unknown query parameters and do not validate filter parameters.
 6. **Snapshot availability** on `/api/v1/snapshot`, `/api/v1/units`, and `/api/v1/player*` → `503 snapshot_unavailable` if no snapshot has ever been published.
 7. **Main-player presence** on `/api/v1/player*` (after snapshot availability) → `404 player_not_found` if the stored snapshot's `mainPlayer` is `null`.
+
+On `/api/v1/events`, SSE stream admission additionally enforces the concurrent stream cap (default **8** concurrent streaming clients) and returns `429 sse_client_limit` when exceeded.
 
 Unrecognized query parameters (for example `foo=bar`) are silently ignored. Percent-encoded characters in parameter values are decoded by standard URL query parsing before validation.
 
@@ -171,7 +173,7 @@ Additional lifecycle rules:
 | `GET`/`HEAD /api/v1/player` | None (unknown ignored) | `PlayerResponse` | `304`, `403`, `404`, `405`, `503` | Weak |
 | `GET`/`HEAD /api/v1/player/stats` | None (unknown ignored) | `PlayerStatsResponse` | `304`, `403`, `404`, `405`, `503` | Weak |
 | `GET`/`HEAD /api/v1/player/skills` | None (unknown ignored) | `PlayerSkillsResponse` | `304`, `403`, `404`, `405`, `503` | Weak |
-| `GET`/`HEAD /api/v1/events` | None (unknown ignored) | SSE stream (`text/event-stream`); `HEAD` → `200` empty | `403`, `405`, (`500` defensive) | No |
+| `GET`/`HEAD /api/v1/events` | None (unknown ignored) | SSE stream (`text/event-stream`); `HEAD` → `200` empty | `403`, `405`, `429` (`sse_client_limit` on `GET` above stream cap), (`500` defensive) | No |
 | `GET`/`HEAD /api/v1/openapi.json` | None (unknown ignored) | OpenAPI 3.0.3 document | `403`, `405` | No |
 
 All non-`304` error responses use the uniform [ErrorResponse](#errorresponse) envelope.
@@ -453,7 +455,8 @@ data: {"snapshotId":42,"capturedAt":"2026-12-25T12:34:56.1234567Z","build":95041
 
 Each frame ends with a blank line (`\n\n`), so the exact wire bytes end `...}\n\n`; idle heartbeats are the bytes `: heartbeat\n\n`.
 
-- **Lifecycle / timeouts / errors:** SSE frame payloads never trigger memory reads. A single loop selects on request context cancellation (client disconnect), server shutdown signal (`Server.Shutdown` closes `sseDone`, invoked automatically via `RegisterOnShutdown` in `NewHTTPServer`), poll ticks, and heartbeat ticks. Per-connection write deadline is cleared so the server's 15 s `WriteTimeout` does not cut off idle streams; failed `Write` or `Flush` closes the handler loop. If an embedding HTTP writer does not implement `http.Flusher`, returns `500` `stream_unsupported` (`"streaming is not supported"`) before streaming begins (standard Go HTTP server writers implement `Flusher`).
+- **Concurrent client limit (`429 sse_client_limit`):** by default the server allows at most **8** concurrently streaming SSE clients. When all slots are occupied, an additional streaming `GET /api/v1/events` is rejected **before** SSE headers are sent with HTTP `429 Too Many Requests` and the uniform JSON `ErrorResponse` envelope with `error.code == "sse_client_limit"` (branch on status + `code`, not message prose). Slots are released when the stream closes (client disconnect, write/flush failure, or server shutdown). Clients should back off and retry rather than reconnecting in a tight loop; the bundled examples' bounded native-SSE reconnect already retries HTTP `429` alongside `5xx`. Browser `EventSource` also reconnects automatically after a closed/failed connection, so keep open `EventSource` instances bounded.
+- **Lifecycle / timeouts / errors:** SSE frame payloads never trigger memory reads. A single loop selects on request context cancellation (client disconnect), server shutdown signal (`Server.Shutdown` closes `sseDone`, invoked automatically via `RegisterOnShutdown` in `NewHTTPServer`), poll ticks, and heartbeat ticks. Instead of clearing the connection write deadline permanently, each SSE write/flush is protected by a **bounded per-write deadline** so long-lived idle streams are not cut off by the server's 15 s `WriteTimeout` while a non-reading/stalled client cannot block a handler indefinitely; failed `Write` or `Flush` (including write-deadline expiry) closes the handler loop and frees the client slot. If an embedding HTTP writer does not implement `http.Flusher`, returns `500` `stream_unsupported` (`"streaming is not supported"`) before streaming begins (standard Go HTTP server writers implement `Flusher`).
 
 ### `GET /api/v1/openapi.json`
 
@@ -698,7 +701,7 @@ Values are illustrative examples, not live captures. This example uses `stateIds
 
 ## Expanded player and item DTOs
 
-**Evidence reminder:** the nested schemas and pointer chains below are exact for the implemented Go types and pass synthetic-arena unit tests, but the current reader's **live in-game** item/quest/waypoint/roster/mapseed/corpse/mercenary surfaces have **not yet been live-proven end-to-end** (lobby/client hotbar and keybinding reads have been observed live). Check `warnings` and `stale` when consuming them, and read [SOURCES.md](SOURCES.md) for the evidence boundary.
+**Evidence reminder:** the nested schemas and pointer chains below are exact for the implemented Go types and pass synthetic-arena unit tests. Integrated live in-game acceptance on build 95041 observed inventory/equipment, mercenary (normal path), 27 quest entries, waypoint mask, single-player roster, left/right skills, and a `mapSeed` that passed the reader's internal forward-hash checks (plus hotbar and keybindings). Corpse/death scenarios, live socket linking, shared-stash page edge cases, multiplayer roster entries, and an independent external seed-display comparison were **not** observed live and remain static + synthetic evidence. Check `warnings` and `stale` when consuming these fields, and read [SOURCES.md](SOURCES.md) for the exact boundary.
 
 ### Player-scoped enrichment placement
 
@@ -992,7 +995,7 @@ Verification: `(seed * multiplier + addend) mod 2^32 == endHash` **and** `(initH
 | `legacyGraphics` | boolean | **`null`** on failure/unavailable | Direct byte at `LegacyGraphics` global (`true` for nonzero classic graphics, `false` for `0` HD). `null` with `"client LegacyGraphics global unavailable"` / `"client legacy graphics read failed"`. |
 | `menus` | object of `string: boolean` | Always present (never `null`) | All 20 named profile menu byte flags mapped to booleans; defaults all `false` before buffer read (see `false` semantics below). |
 | `hover` | `Hover` object | Always present (never `null`) | Native hover record from `Hover` global. See [`Hover`](#hover). |
-| `hotbar` | array of `HotbarSlot` | **Omitted when nil/empty** (`omitempty`) | 16 active skill-bank slots on success (observed live in lobby/client context for hotbar/keybinding reads by the current reader writer; on failure omitted with hotbar warnings). See [`HotbarSlot`](#hotbarslot-fields-and-bank-selection). |
+| `hotbar` | array of `HotbarSlot` | **Omitted when nil/empty** (`omitempty`) | 16 active skill-bank slots on success (observed live in both lobby/client and integrated in-game acceptance; on failure omitted with hotbar warnings). See [`HotbarSlot`](#hotbarslot-fields-and-bank-selection). |
 | `keyBindings` | object of `string: KeyBinding` | **Omitted when nil/empty** (`omitempty`) | 59 named key bindings on success (43 action names + 16 `skillSlotN` names); omitted on blob read failure. See [`KeyBinding`](#keybinding-fields-and-action-table-decoding). |
 
 #### Menu names and `menus: false` semantics
@@ -1044,7 +1047,7 @@ On failure warnings include `"client Hover global unavailable"` or `"client hove
 
 ### `HotbarSlot` fields and bank selection
 
-`client.hotbar` (`[]HotbarSlot`, `omitempty`) is read on **every** snapshot (even when not in game — hotbar/keybinding surfaces were observed live in lobby/client context). On success it always contains **16** `HotbarSlot` objects in slot order `0..15` (fixed array length `hotbar.bankRecordCount = 16`, stride `bankRecordStride = 0x1C`).
+`client.hotbar` (`[]HotbarSlot`, `omitempty`) is read on **every** snapshot (even when not in game — hotbar/keybinding surfaces were observed live in both lobby/client context and in-game acceptance). On success it always contains **16** `HotbarSlot` objects in slot order `0..15` (fixed array length `hotbar.bankRecordCount = 16`, stride `bankRecordStride = 0x1C`).
 
 Active bank selection (`readHotbar`):
 
@@ -1137,11 +1140,13 @@ Safe public error object. Never includes local file paths, OS handle numbers, ra
 | `404` | `player_not_found` | `"main player is not present in the stored snapshot"` | `/api/v1/player`, `/api/v1/player/stats`, or `/api/v1/player/skills` when a snapshot exists (`snap != nil`) but `snap.MainPlayer == nil` (after query/host/method checks; `If-None-Match` never turns this into `304`). | JSON `ErrorResponse`. |
 | `405` | `method_not_allowed` | `"method not allowed; use GET or HEAD"` | Method is not `GET` or `HEAD` (including `OPTIONS` and `POST` to unknown native paths). | Header `Allow: GET, HEAD` set. |
 | `500` | `encode_error` | `"response encoding failed"` | Defensive path in `writeJSONWithETag` if `json.Marshal` fails on response DTO (standard DTO types do not fail encoding in normal operation). | Not listed among normal OpenAPI codes; handled like other errors. |
+| `429` | `sse_client_limit` | See note below | `GET /api/v1/events` when the default maximum of **8** concurrent SSE streams is already active. | Returned as JSON `ErrorResponse` **before** SSE stream headers start; slot frees on disconnect/failure/shutdown. |
 | `500` | `stream_unsupported` | `"streaming is not supported"` | `/api/v1/events` on a non-standard embedding `ResponseWriter` lacking `http.Flusher` (standard Go HTTP server implements it). | Before stream starts. |
 | `503` | `snapshot_unavailable` | `"no snapshot available yet"` | `/api/v1/snapshot`, `/api/v1/units`, or any `/api/v1/player*` endpoint requested with valid parameters before **any** snapshot has ever been published. | Once at least one snapshot exists, stale data is served with `200` (or `404 player_not_found` on `/player*` if retained `mainPlayer` is `null`). |
 
 Notes on status behavior:
 
+- For `429 sse_client_limit`, clients must match on HTTP status and `error.code` rather than exact `message` wording, and back off briefly before reconnecting.
 - Successful non-conditional responses are `200 OK` (plus `304 Not Modified` on matching `If-None-Match` for ETag-enabled endpoints). The API never uses `201` or `204`.
 - `/health` returns `200` even when game data is unavailable (`status: "degraded"`); monitor both HTTP status and body `status`/`stale`.
 - Precedence on native routes: `Host` (`403`) → method (`405`) → route (`404`) → query validation (`400`) → snapshot availability (`503`) → main-player presence (`404 player_not_found`).
@@ -1149,9 +1154,9 @@ Notes on status behavior:
 ## Evidence boundary summary for API consumers
 
 - All field names, `omitempty` behaviors, nullability, filter formulas, ETag/gzip/SSE mechanics, and warning triggers documented above were verified directly against the Go handlers, `service.Worker`, `reader` decoders, and their automated unit/integration tests.
-- Live observation on build 95041 confirmed core unit/stat/menu/health API behavior earlier and **lobby/client hotbar and keybinding reads** for the current expanded reader. Live in-game expanded `inventory`/`equippedItems`/socket ownership, `corpse`, `mercenary.unit`, `quests`, `waypoints`, `roster`, and `mapSeed` surfaces are **static + synthetic-test proven, not yet live-proven end-to-end**. Full evidence matrix and hashes: [SOURCES.md](SOURCES.md).
+- Live observation on build 95041 confirmed core unit/stat/menu/health API behavior earlier. Integrated live in-game acceptance of the current reader confirmed `/api/v1/player`, `/player/stats`, `/player/skills`, filters, ETag/`304`, gzip, native SSE, main stats/skills, area/class/mode names, `inventory`/`equippedItems` (base items and classification), `mercenary` normal path (`hasMerc`, equipment, unique `unit`), 27 `quests`, `waypoints` mask, single-player `roster` (prepended main entry), `mapSeed` (internally forward-hash verified, not compared to an external seed display), `leftSkill`/`rightSkill`, `hotbar`, `keyBindings`, dashboard, and `/docs`.
+- Unobserved cases that remain **static + synthetic-test proven only**: `corpse` in a real death scenario / corpse hover, live socket parent/child linking on socketed items, shared-stash pseudo-page edge cases and foreign-owner exclusions, multiplayer roster nodes and exact-name coordinate merging, and external `mapSeed` oracle comparison. Full evidence matrix and hashes: [SOURCES.md](SOURCES.md).
 
 ## Read-only safety boundary and legal notice
 
 This API only reads game process memory and exposes logical observations. It has no write, patch, injection, input, game-create/join, or process-control route. Read-only memory access can still violate game terms of service or trigger account enforcement; use at your own risk. Evidence classes and provenance: [SOURCES.md](SOURCES.md). Project license: [`LICENSE`](../LICENSE).
-
