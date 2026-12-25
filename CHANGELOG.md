@@ -4,40 +4,53 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added — expanded reader game data and display metadata
+
+- **Embedded DTO extensions (`UnitData`, `ClientData`):**
+  - `Unit` now embeds optional and always-present display fields without breaking existing JSON tags: `areaName`, `className`, `modeName`, `stateNames` (map keyed by decimal state ID string for named states) and `stateList` (`{id, name}` array sorted by ID; unnamed IDs `188..191` carry `name:""` and are omitted from `stateNames`).
+  - Type-specific metadata: `itemCode`/`itemName` on type-4 item units (`Unit.name` stays `""` for items), `name` on type-1 monsters and type-2 objects resolved from profile display tables (751 monster rows, 587 object rows), and `leftSkill`/`rightSkill` (`SkillRef {id, name}`) resolved through the skill list's bound-skill pointers for any unit with a skill list.
+  - Player-scoped enrichment attached to the `mainPlayer` object (and exposed through `/api/v1/player`): `inventory`, `equippedItems` (`Item` DTOs with quality, flags, raw `ownerNpc`, `itemLoc`, `location`, `owner`, `page`, snake_case `bodyLocation`, category-tab `stackQuantity`, and position-ordered `sockets`), `corpse` (`CorpseInfo` with hover state and states), `mercenary` (`MercenaryInfo` with `hasMerc` byte, mercenary equipment and uniquely matched `unit`), `quests` (27 configured slots with `flags` and completion bit-mask `0xF003`), `waypoints` (`mask`, aligned `areaIds`/`names` over the 39-entry waypoint order), `roster` (`RosterMember` list with main prepended and exact-name coordinate merging), and `mapSeed` (`uint32` reverse-hash seed checked against `initHash` and `endHash`).
+  - Client-level enrichment on every capture: `hotbar` (16 active-bank slots selected via `SkillBindingsSelector` and `Expansion`, empty native `0xFFFFFFFF` reported as `skillId:-1`) and `keyBindings` (59 keys: 43 named action IDs plus `skillSlot0..15`, decoded from the active `138 × 0x0A` action record layout with first-binding-per-type semantics).
+- **Reader configuration and bounds:** versioned profile sections (`display`, `items`, `quests`, `waypoints`, `roster`, `mapSeed`, `keyBindings`, `hotbar`, `mercenary`) with strict validation; bounded list scans, pointer-floor guards, and deduplicated per-snapshot warnings capped at 64 strings.
+
+### Added — HTTP API v1.2 features, native SSE, player endpoints, and health diagnostics
+
+- **Player endpoints:** `/api/v1/player`, `/api/v1/player/stats`, `/api/v1/player/skills` returning `{snapshotId, capturedAt, stale, ...}` with `503 snapshot_unavailable` before any snapshot and `404 player_not_found` when `mainPlayer` is absent.
+- **Response filtering:** `activeOnly` (`true`/`false`, default `false`) and `corpses` (`true`/`false`, default `true`) on `/api/v1/snapshot` and `/api/v1/units` alongside `types`/`type` and `limit` (`1..1024`, default `256`). Filtering runs on fresh slices in type → `activeOnly` → `corpses` order before sorting/limit; stored snapshots are never mutated. `activeOnly` checks `area == 0 || x == 0 || y == 0` for types `0` and `1` (and therefore excludes reader-captured type-1 monsters whose stored `area` is always `0`). New `400` codes: `invalid_active_only`, `invalid_corpses`.
+- **Weak ETags and conditional `304`:** `ETag: W/"<32 hex>"` on `/api/v1/profile`, `/api/v1/catalog`, `/api/v1/snapshot`, `/api/v1/units`, and all `/api/v1/player*` endpoints; weak `If-None-Match` comparison (including `*` and comma-separated lists) returns `304 Not Modified` with an empty body and current `ETag`. `/health` and `/api/v1/openapi.json` remain unconditional JSON responses.
+- **Precompressed catalog gzip:** `/api/v1/catalog` serves precompressed gzip when `Accept-Encoding` permits `gzip` (explicit `gzip;q=0` wins over `*`), always sets `Vary: Accept-Encoding`, uses the same `ETag` for identity and gzip representations, and omits `Content-Encoding` on `304`.
+- **Native Server-Sent Events:** `GET /api/v1/events` streams `text/event-stream` directly from published worker snapshots with `X-Accel-Buffering: no`, an immediate `event: snapshot` frame (with `id: <snapshotId>` and `data: <compact SnapshotResponse JSON>`) if a snapshot exists, subsequent frames whenever `snapshotId` changes (store checked every 100 ms by default), `: heartbeat` comments every 15 s, and clean termination on client disconnect or server shutdown (`Server.Shutdown` registered with the HTTP server). Earlier milestone notes claiming polling-only/no-SSE behavior are superseded by this native endpoint.
+- **Health attach diagnostics:** `/health` exposes worker counters alongside `status`/`attached`/`stale` — `pollsTotal`, `pollFailuresTotal`, `reattachesTotal`, `lastPollDurationMs` (always present) and `processId` (omitted when `0`/unattached). Process enumeration (`FindPIDs`) and safe close-and-reattach semantics are covered by dedicated tests asserting no handles, module bases, or raw error strings leak into status JSON.
+- **OpenAPI updates:** `info.version` updated to `1.2.0`; OpenAPI documents the new paths, `GET`/`HEAD` pairs, filter parameters, `If-None-Match`/`Accept-Encoding` headers, `304` responses, SSE stream, expanded `Health` diagnostics, embedded `Unit`/`Client` fields, and component schemas for `Item`, `StateInfo`, `SkillRef`, `CorpseInfo`, `MercenaryInfo`, `MercUnitInfo`, `QuestState`, `WaypointData`, `RosterMember`, `KeyBinding`, and `HotbarSlot`.
+
+### Added — embedded dashboard and documentation UI
+
+- **Embedded static dashboard (`web/`):** self-contained `index.html`, `styles.css`, and `app.js` embedded with `go:embed` (`web.Assets` and `web.Handler()` for mounting at `/`). Dashboard surfaces build/attach/stale/transport badges, ping/FPS/graphics/menu/hover telemetry, `mainPlayer` card and source, `statValues` summary and full-stat table, `stateList` effects, filterable/sortable skills, nearby monsters (client-side corpse/radius/sort/text filters over `types=0,1` snapshots), and bounded warnings.
+- **Transport resilience:** browser `EventSource` on `/api/v1/events` with automatic reconnect backoff (up to 30 s), polling fallback every 1.5 s when SSE is absent or stale (>4.5 s since last SSE frame), periodic snapshot reconciliation (~12 s) while SSE is fresh, out-of-order `snapshotId` guard, and graceful handling of `503` and `stale:true`. Supplemental `/api/v1/player*` fetches back off on errors and on `404`/`405` (`60 s`).
+- **Strict browser security:** same-origin-only `fetch`/`EventSource`, relative asset URLs, and a restrictive Content Security Policy (`default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'`). OpenAPI documentation UI is mounted at `/docs` (spec at `/api/v1/openapi.json`).
+
+### Added — offline profile recovery tool
+
+- **`d2rradar-recover` (`cmd/d2rradar-recover`, `internal/recovery`):** offline, read-only PE32+ `D2R.exe` file scanner that never opens live processes. Verifies `FileVersion` resource token and `SizeOfImage` against a base runtime profile before applying results (exit `1` and no candidate on mismatch). Bounded section scanning (`min(VirtualSize, SizeOfRawData)` spans, executable sections by default, repeatable `-section`) with byte/nibble wildcard AOB patterns, supported `rip_relative` (`rva+I+disp32(@rva+D)`) and `direct_u32` (`u32@rva+D` with optional `- K`) formulas, `engineAddressCatalog` `rip_ref`/`direct` locators and RFC 6901 JSON Pointer alias mirroring.
+- **Safety and reporting:** never overwrites `-exe`/`-profile`/`-catalog` even with `-force` (clean-path, symlink and `os.SameFile` checks), never substitutes catalog reference RVAs on zero/ambiguous hits, never honors prose `(FIRST hit only...)` notes over ambiguity, and records `semanticVerified:false` and explicit `not_semantic_or_live_verified` evidence on candidate globals. Exit codes `0` (complete and schema-valid), `1` (fatal/identity error; report written where produced), `2` (incomplete/unresolved globals; candidate written for review only). Full manual in [docs/RECOVERY.md](docs/RECOVERY.md).
+
 ### Added — release and quality infrastructure
 
 - **Windows CI** (`.github/workflows/ci.yml`):
-  - Blocking gates: `gofmt` cleanliness, `go vet -mod=readonly ./...`,
-    `go test -mod=readonly -count=1 ./...` (including Go client example tests and live
-    opt-in test skip check), and `go build -mod=readonly`.
-  - Staticcheck `2025.1.1` job (`-checks=inherit,-ST1005`); `ST1005` is excluded because
-    two pre-existing production error strings are capitalized and production code was
-    intentionally left untouched.
-  - Advisory (`continue-on-error: true`) `govulncheck@v1.1.4` job: local runs against
-    `go1.25.3` reported multiple Go standard-library advisories fixed only in later
-    patch/minor releases, which would otherwise make CI permanently red.
-  - Advisory Windows `go test -race` job that enables `CGO_ENABLED=1` and runs when a
-    MinGW-compatible `gcc` is present (logs a warning and skips cleanly when absent).
-  - Offline AOB parser fuzz smoke step, Python/JS example test runs, and end-to-end
-    packaging/live-harness safety tests.
-- **Windows release packaging** (`scripts/package-release.ps1`): deterministic
-  `d2rradar.exe` + `runtime/`, `catalog/`, `schema/`, `profiles/`, `docs/`, `LICENSE`,
-  `version.json`, and SHA-256 `SHA256SUMS`, archived as a byte-reproducible `.zip` with
-  `.zip.sha256` sidecar. No hardcoded local or personal paths.
-- **API client examples** (`examples/python`, `examples/javascript`, `examples/go`):
-  stdlib-only, loopback-only clients covering snapshot queries, `mainPlayer` selection
-  (never guessing from player-category `units`), `stale:true` preservation, typed
-  `503 snapshot_unavailable` handling, retry-until-fresh helpers, and SSE parsing plus
-  SSE framing synthesized from snapshot polling. Includes README documenting the fact
-  that the built-in server has JSON polling routes only (no native SSE route) and no CORS.
-- **Opt-in live acceptance** (`scripts/live-acceptance.ps1` and root
-  `live_acceptance_test.go`): require explicit PID and character plus opt-in flag/env,
-  use read-only HTTP GETs / memory reads, support `-DryRun`, and never kill the target
-  process (cleanup terminates only the spawned `d2rradar` child PID).
-- **Fuzz tests and offline AOB tool**:
-  - `scripts/aobcheck`: offline catalog `patternHex` validator/scanner with unit and
-    fuzz tests.
+  - Blocking gates: `gofmt` cleanliness, `go vet -mod=readonly ./...`, `go test -mod=readonly -count=1 ./...` (including Go client example tests and live opt-in skip check), and `go build -mod=readonly`.
+  - Staticcheck `2025.1.1` job (`-checks=inherit,-ST1005`); `ST1005` is excluded for two pre-existing capitalized production error strings.
+  - Advisory (`continue-on-error: true`) `govulncheck@v1.1.4` job (local Go toolchain patch-level standard-library advisories would otherwise keep CI permanently red).
+  - Advisory Windows `go test -race` job with `CGO_ENABLED=1` when a MinGW-compatible `gcc` is present (logs a warning and skips cleanly otherwise).
+  - Offline AOB parser fuzz smoke step, Python/JS example test runs, and end-to-end packaging/live-harness safety tests.
+- **Windows release packaging** (`scripts/package-release.ps1`): deterministic `d2rradar.exe` plus `runtime/`, `catalog/`, `schema/`, `profiles/` (default-flag ready), `docs/`, `LICENSE`, `version.json`, and sorted lowercase SHA-256 `SHA256SUMS`, archived as a byte-reproducible `.zip` (fixed `1980-01-01` timestamps, ordinal-sorted names, `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, empty build ID) with `.zip.sha256` sidecar.
+- **API client examples** (`examples/python`, `examples/javascript`, `examples/go`): stdlib-only, loopback-only clients covering snapshot queries, `mainPlayer` selection (never guessing from player-category `units`), `stale:true` preservation, typed `503 snapshot_unavailable` handling, retry-until-fresh helpers, SSE wire-format parsers (consuming real SSE streams — including native `/api/v1/events` via `--sse-url` / `-sse-url`) and SSE framing synthesized from snapshot polling when no SSE URL is supplied. Clients emit no CORS-dependent calls and run from Python, Node.js, or Go.
+- **Opt-in live acceptance** (`scripts/live-acceptance.ps1` and `live_acceptance_test.go`): require explicit PID and character plus `-ConfirmLive` (or `D2RRADAR_LIVE_ACCEPTANCE=1`) / env opt-in, support `-DryRun`, use read-only HTTP GETs / memory reads, and terminate only their own spawned `d2rradar` child PID — never the game process.
+- **Fuzz tests and offline AOB tool:**
+  - `scripts/aobcheck`: offline catalog `patternHex` validator/scanner with unit and fuzz tests.
   - Runtime profile JSON strict parse/validation and `ParseHex` fuzz targets.
-  - Stat/state decoding and list-bound fuzz targets, plus synthetic-arena
-    `Snapshot` traversal fuzzing covering pointer chains, cycles, stats, states, and
-    skills (with a non-fuzz seed-traversal assertion).
+  - Stat/state decoding and list-bound fuzz targets, plus synthetic-arena `Snapshot` traversal fuzzing covering pointer chains, cycles, stats, states, and skills (with a non-fuzz seed-traversal assertion proving the seed arena reaches deep traversal).
+
+### Evidence status of this release
+
+- **Offline/static and synthetic:** all profile offsets, 15 AOB patterns and RIP targets (re-verified 2026-12-25 against hashed unpacked artifacts), expanded decoders, HTTP filters/ETags/gzip/SSE, dashboard logic, packaging and recovery behavior are covered by automated tests.
+- **Live-observed on 95041:** earlier core unit/stat/skill/menu/health checks, and for the current expanded reader specifically lobby/client hotbar and keybinding reads. The in-game expanded item, socket, corpse, mercenary unit, quest, waypoint, roster, and map-seed surfaces have not yet been live-verified end-to-end in game and are documented with that explicit caveat (see [docs/SOURCES.md](docs/SOURCES.md)).

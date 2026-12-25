@@ -1,46 +1,77 @@
-# Sources, provenance, and publication boundary
+# Sources, provenance, evidence classes, and publication boundary
 
-`d2rradar` documents Diablo II: Resurrected client build **3.4.95041** (`SizeOfImage` `0x279B000`) offsets and memory layouts derived from static verification of an unpacked game binary and prior live read-only observation of that client build. Verification metadata and binary SHA-256/size pairs are recorded in [`profiles/95041.catalog.json`](../profiles/95041.catalog.json) under `provenance`.
+`d2rradar` documents client build **3.4.95041** (`FileVersion` `3.4.95041`, `SizeOfImage` `0x279B000`) offsets and memory layouts for its read-only reader and HTTP API. Verification metadata and binary SHA-256/size pairs are recorded in [`profiles/95041.catalog.json`](../profiles/95041.catalog.json) under `provenance`, and the compact runtime values consumed by the reader are in [`profiles/95041.runtime.json`](../profiles/95041.runtime.json).
 
-No binary files, unpacked images, CASC/game assets, memory dumps, process dumps, personal configs, save files, or credentials are included in this repository. Every layout, RVA, access rule, and evidence caveat needed to interpret an entry is stated directly in the catalog and in these documents; no external source paths, file labels, or path aliases are needed to use them.
+No binary files, unpacked images, CASC/game assets, memory or process dumps, personal configs, save files, or credentials are included in this repository. Every layout, RVA, access rule, and evidence caveat needed to interpret an entry is stated directly in the catalog and in [OFFSETS_95041.md](OFFSETS_95041.md), [STRUCTURES.md](STRUCTURES.md), and [API.md](API.md).
 
-## 1. POE2Radar (architecture reference only)
-
-- **Upstream repository:** <https://github.com/Sikaka/POE2Radar>
-- **Reference commit:** [`b945aff40651cc6676e6fd2970458da106d6bbf5`](https://github.com/Sikaka/POE2Radar/commit/b945aff40651cc6676e6fd2970458da106d6bbf5)
-- **MIT license at that commit:** <https://github.com/Sikaka/POE2Radar/blob/b945aff40651cc6676e6fd2970458da106d6bbf5/LICENSE> (Copyright (c) 2026 POE2Radar contributors; the license file also credits mooltik for campaign landmark data from poe2-helper)
-
-Only high-level architecture ideas were borrowed: separating external process memory reading from domain/game-state interpretation and from HTTP serving, organizing per-build layout data separately from reader code, and confirming offsets before wiring them into a reader. No POE2Radar source code, Path of Exile 2 offsets/layouts, overlay rendering code, pricing/market logic, or campaign/atlas datasets were copied; POE2Radar targets a different game and engine.
-
-## 2. Evidence and verification boundary
-
-Known inherited inconsistencies are documented directly as warnings where relevant:
-
-- Build `95041` reports PE `FileVersion` `3.4.95041` despite stale `3.3.95041` comments.
-- The active key-binding table is `138 x 0x0A`, not the legacy `69 x 0x14` layout.
-- Silent fallback to another build (such as `93787`) and environment-controlled raw RVA overrides are rejected; module identity (`3.4.95041`, `SizeOfImage == 0x279B000`) must match.
-
-### Static verification provenance
+## 1. Offline verification provenance
 
 Verification date: **2026-12-25**.
 
-| Artifact label | SHA-256 | Size |
+| Catalog artifact label | SHA-256 | Size |
 | --- | --- | --- |
 | `unpackedExe` | `518d60f0d165ba2815c8546d5e4a4877fbf2b4ae382a9e3e601a504849497a42` | `32173776` bytes (`0x1eaeed0`) |
 | `textDump` | `69ba37a4ee74c8f485e755d375141d865f73e2188e7c39485b0dcb10f37cf17e` | `22910976` bytes (`0x15D9800`) |
 
-All 15 AOB patterns/hits/RIP targets and hardcoded instruction-site byte sequences were re-verified offline against the `.text` dump on that date. Entries marked `live_accepted` or `inherited_live_used` reflect prior live use on build 95041; they are explicitly distinguished from static-only proof, candidates, and fresh end-to-end `d2rradar` HTTP acceptance. The v1 service was exercised read-only on a live 95041 client for health, profile, catalog, OpenAPI, main-player, and monster responses, along with Host-header rejection and GET/HEAD method enforcement; lifecycle, stale-snapshot, and error cases are covered by automated tests. No game input was sent.
+- Only hashes and byte sizes are published; unpacked executables and `.text` dumps stay outside the repository and release archives.
+- On that date, all **15 AOB patterns**, their hit counts/RVAs, RIP-relative targets, and hardcoded instruction-site byte sequences were re-verified offline against those hashed artifacts. Results are embedded in the catalog (`aobSignatures`) and summarized in [OFFSETS_95041.md](OFFSETS_95041.md).
+- Offline byte-pattern and RIP-displacement matching proves **byte location only**. It does not by itself prove runtime semantics, dereference depth, current execution context, or in-game field validity — which is why runtime module identity checks and bounded exact reads remain mandatory.
 
-## 3. Client-versus-world scope and excluded material
+## 2. Three distinct evidence tiers (do not conflate)
 
-The engine catalog and shared structures use **read-only D2R.exe observation with explicit address-versus-semantic evidence**:
+Documentation and profile fields distinguish three different kinds of proof:
 
-- **Included:** client-side memory layouts, unit/stat/path/skill structures, UI arrays, quest records available in client memory, key-binding state, and verified engine globals/function/site anchors. `engineAddressCatalog` stores each canonical RVA once and uses JSON Pointer aliases for alternate names. `sharedEngineStructures` documents DataTables/mod-loader layouts without repeating those addresses.
-- **Verification labels:** offline binary verification, live-memory AOB resolution, and world-process observation are separate states. None is silently promoted to retail-client semantic acceptance. Source entries with unavailable, ambiguous, or explicitly NOT-verified addresses are not imported.
-- **Runtime boundary:** the v1 runtime reader still consumes only the compact runtime profile. Catalog function/site anchors are never called or written. Authoritative server-only state and private server implementation details are not required by the reader; their presence as static engine documentation does not enable server control.
-- **No private infrastructure or personal data:** private hostnames/endpoints, deployment topology, account tokens, passwords, certificates, private service credentials, deployment manifests, personal configuration files, local user directory paths, and private capture/test fixtures are deliberately excluded from the repository and from error responses.
+| Tier | What proves it | What it does **not** prove |
+| --- | --- | --- |
+| **Offline / static proof** | PE headers/version resources, instruction disassembly and operand widths, AOB uniqueness or documented decoy rejection, RIP/displacement math against the hashed `95041` image. Catalog evidence labels such as `static_aob_verified`, `static_semantic_verified`, `static_site_verified`, `aob_rip_target_verified`, and `aob_semantic_verified`. | Live behavior in a running game session, transient null pointers in lobby/loading states, or semantic correctness of display interpretations (e.g. what a specific flag byte means to game logic). |
+| **Synthetic / automated test proof** | Deterministic synthetic memory arenas mapped into test readers (pointer chains, cycles, bounds, duplicate layers, charged skills, item flags/pages/parent links, quest words, waypoint masks, roster nodes, hash pairs), `httptest` HTTP checks, reflection-based OpenAPI/DTO contract tests, Node/Python script and example tests, and fuzz targets. | That the real client placed the same pointers at those offsets during an in-game frame. Synthetic arenas prove decoder correctness and safety invariants only. |
+| **Live-observed data on 95041** | Actual read-only process attachment to a running build-95041 client with verified Toolhelp `SizeOfImage` (`0x279B000`, fail-closed) on a client whose PE `FileVersion` is `3.4.95041`. | Other client builds, other patch states, or game-server authoritative truth (memory reads are non-transactional client observations). |
 
-## 4. License summary
+### Labels inside `95041.catalog.json` and runtime JSON
 
-- `d2rradar` original code and documentation: MIT License, Copyright (c) 2026 `d2rradar` contributors ([`LICENSE`](../LICENSE)).
-- POE2Radar architectural inspiration only: MIT License at commit `b945aff40651cc6676e6fd2970458da106d6bbf5`, Copyright (c) 2026 POE2Radar contributors; no POE2Radar source code or datasets are redistributed here.
+- `live_accepted`, `inherited_live_used`, and `live_accepted` notes on individual catalog fields record **prior live use on build 95041** (in some cases inherited from earlier read-only workflows), and are explicitly distinct from fresh end-to-end acceptance of the current integrated reader. Treat catalog live-evidence strings on `mapSeed`, `QuestInfo`, `RosterOffset`, etc. with that scope in mind.
+- `static_and_offline_proven` (noted on `QuestInfo` in the catalog) marks strong static packet-handler/copy proof with live transition acceptance pending at the recorded revision.
+- `struct_displacement_not_rva` (e.g. `offsetFields.Quests` = `0x1EDA029`) is a displacement artifact and **must never be dereferenced** as an RVA.
+- `unavailable` / `not_derived_for_95041` / zero-RVA fields (`KeyBindingsOffset`, `TZ*`) are intentionally not read.
+- `inferred / NOT WIRED` candidates (`tzCandidates95041`) are excluded from normal snapshots.
+
+## 3. Exact live-versus-synthetic boundary of the current reader
+
+To keep public claims precise, the verification status of the current integrated codebase is:
+
+### Live-observed (read-only) on build 95041
+
+- **Core v1 surfaces (earlier `d2rradar` live checks):** daemon startup, `/health` attach/stale behavior, `/api/v1/profile`, `/api/v1/catalog`, `/api/v1/openapi.json`, main-player identity (`name`, `UnitID`, area/coordinates, HP/MP/vitals), and monster unit records were exercised against a live 95041 client via HTTP GET, along with non-loopback `Host` rejection (`403 forbidden_host`) and non-`GET`/`HEAD` method rejection (`405 method_not_allowed`). No game input was sent. Lifecycle failure, stale retention, and retry cases are additionally covered by automated worker tests.
+- **Current expanded reader surfaces:** live observation of the current reader's expanded work was limited to **lobby/client `hotbar` and `keyBindings` reads** (`client.hotbar` active-bank slot decoding and `client.keyBindings` action-table decoding observed against the live client in lobby/client context). The native HTTP route family (`/api/v1/player*`, `activeOnly`/`corpses` filters, ETag/`304`, gzip, SSE `/api/v1/events`) is implemented in the integrated server and covered by automated `httptest`/SSE tests.
+
+### Static + synthetic proof only (not yet live-proven in-game end-to-end by this reader)
+
+The following reader outputs have static layout evidence and pass synthetic-arena unit/integration tests, but the **current reader has not yet completed live in-game verification of these expanded surfaces**:
+
+- `mainPlayer.inventory` and `mainPlayer.equippedItems` on a live in-game character, including real `location`/`owner`/`ownerNpc`/`page` combinations, RoTW category tabs (`gems_tab`, `materials_tab`, `runes_tab`), `stackQuantity`, `bodyLocation` values, shared-stash pseudo-player page mapping, and `sockets` parent/child linking on live items.
+- `mainPlayer.corpse` and `mercenary.unit` matching (including ambiguous-match omission) in real combat/town/death scenarios (note `mercenary.hasMerc` and `mercenary.equipped` share the same overall in-game-unverified boundary for current-reader HTTP output).
+- `mainPlayer.quests` live 96-byte quest-flag block values (`QuestInfo` double-pointer chain on a loaded character), `mainPlayer.waypoints` unlocked mask values, and `mainPlayer.roster` live party linked-list entries and name-merged coordinates.
+- `mainPlayer.mapSeed` reverse-hash result verified against an externally known in-game seed.
+
+When consuming these fields: check `warnings` for the specific chain/read warning strings, treat omitted fields as "not available in this capture" (never as proof of "no items / no quests / no seed"), and check `stale:false` before treating a value as current.
+
+## 4. Known build-95041 inherited inconsistencies (documented as warnings/caveats)
+
+- The build reports PE `StringFileInfo` `FileVersion` `3.4.95041`; stale `3.3.95041` text comments associated with the same build number are wrong. Live `internal/reader` attach enforces Toolhelp `SizeOfImage` equality (and `processName`/`pid` selection) rather than reading the PE version resource at runtime; `d2rradar-recover` enforces `StringFileInfo` `FileVersion` equality on offline PE files. `VS_FIXEDFILEINFO` truncates the build number (for example to `28251`) and is not used for identity matching.
+- Active key-action records are **`138 × 0x0A` bytes** (`blobRva` `0x19E85E4`, `0x560` bytes read). Stale `69 × 0x14` layout assumptions are wrong for build 95041.
+- Item `txtFileNo` is a **native item row ID**, not a legacy numeric item ID: the Reign of the Warlock item-table insertion shifted 151 IDs by 15 rows (for example canonical `hpo` is canonical ID `524`). Use versioned profile display codes/names (`itemCode`/`itemName`, `Item.code`/`Item.name`) or map through versioned tables rather than hardcoding legacy numeric row IDs. Retail canonical IDs span `0..691`; entries outside that range in table constants are not standard retail items.
+- Stat IDs: `Life = 6`, `MaxLife = 7` (an inherited comment claiming `7 = Life` is off by one). Shared-stash state is `186` (`Sharedstash`, word `5`, bit `26`, mask `0x04000000`), **not** `187` (`Hidedead`).
+- `Client.menus` `false` values are ambiguous on read failure: all menu keys initialize to `false` before reading the buffer, so a failed menu-buffer read leaves every key `false` and adds a warning. Likewise `[0,0]` key bytes in `keyBindings`/`hotbar` represent unbound or invalid-first-consumed bindings (and zero-initialized state when absent).
+- Error labels in historical notes such as `3.3.95041` or comments tying values to other builds are not runtime fallbacks: environment-controlled raw RVA overrides and cross-build fallback profiles are deliberately rejected.
+
+## 5. Client-versus-world scope and publication boundary
+
+- **Included:** client-side memory layouts, unit/stat/path/skill/item structures, UI byte flags, client-observed quest flags, waypoints, roster nodes, key bindings, hotbar skill banks, and versioned engine global/function/site anchors. `engineAddressCatalog` stores each canonical RVA once (123 unique RVAs: 31 globals, 79 function anchors, 13 site anchors) and maps 118 alternate names through RFC 6901 JSON Pointer `aliases` (`~1` for `/`, `~0` for `~`). `sharedEngineStructures` documents data-table row layouts without repeating addresses.
+- **Runtime boundary:** the live reader consumes only the validated compact runtime profile (`95041.runtime.json` or a profile passed with `-profile`). Catalog function and instruction-site anchors are documentation only and are never called, hooked, patched, or written. Client observations are not authoritative server state.
+- **Recovery boundary:** `d2rradar-recover` operates solely on offline disk PE files (see [RECOVERY.md](RECOVERY.md)), reports byte-location recovery status (`resolved`, `zero_hit`, `ambiguous`, etc.), and never promotes AOB byte matches to semantic or live verification (`semanticVerified` is always `false`).
+- **No private infrastructure or personal data:** private hostnames/endpoints, deployment topology, account tokens, passwords, certificates, service credentials, deployment manifests, personal configuration files, local user-profile and home-directory paths, and private capture fixtures are excluded from tracked files and from HTTP error responses.
+- **Related commands and scripts:** packaging and live-acceptance harness behavior is documented in [scripts/README.md](../scripts/README.md) (note: inside a release zip only `docs/*.md`, `profiles/`, and `LICENSE` are copied alongside `d2rradar.exe`, so repository-root links outside the package are not packaged).
+
+## 6. License summary
+
+`d2rradar` original source code, profiles metadata authored for this project, and documentation are licensed under the **MIT License**, Copyright (c) 2026 `d2rradar` contributors — see [`LICENSE`](../LICENSE). Game names and trademarks belong to their respective owners; this project is independent and unaffiliated.
