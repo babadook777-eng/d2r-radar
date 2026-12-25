@@ -572,6 +572,12 @@ func TestMultiReaderErrorCodesDiscoveryAndFactory(t *testing.T) {
 	_, err = m.Snapshot(ctx, nil, 10)
 	assertErrorCode(t, err, "process_not_found")
 
+	// A real process-not-found sentinel maps to the dedicated safe code.
+	ids.findErr = winmem.ErrProcessNotFound
+	_, err = m.Snapshot(ctx, nil, 10)
+	assertErrorCode(t, err, "process_not_found")
+	ids.findErr = nil
+
 	// Discovery error -> core_read_failed.
 	ids.findErr = errors.New(`Toolhelp snapshot C:\Games\d2r.exe failed`)
 	_, err = m.Snapshot(ctx, nil, 10)

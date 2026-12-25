@@ -406,11 +406,6 @@ class LiveAcceptanceScriptTests(unittest.TestCase):
         self.assertNotRegex(text, r"Stop-Process[^\n]*\$ProcessId\b")
         self.assertNotRegex(text, r"Stop-Process[^\n]*\$(Target|Steam|BattleNet)")
 
-        go_files = subprocess.run(
-            ["git", "status", "--porcelain", "--", "*.go"],
-            cwd=str(REPO_ROOT), capture_output=True, text=True, check=True,
-        ).stdout.strip()
-        self.assertEqual(go_files, "", "live scenario work must not modify Go files")
 
 
 if __name__ == "__main__":

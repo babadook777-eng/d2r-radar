@@ -14,6 +14,9 @@ import (
 // plus limited query. Never add PROCESS_VM_WRITE, PROCESS_VM_OPERATION or terminate rights.
 const ProcessAccess = windows.PROCESS_VM_READ | windows.PROCESS_QUERY_LIMITED_INFORMATION
 
+// ErrProcessNotFound is returned when no running process matches the requested name.
+var ErrProcessNotFound = errors.New("process not found")
+
 // Process is a read-only handle to a target process and its main module.
 type Process struct {
 	mu     sync.Mutex
@@ -50,7 +53,7 @@ func FindPID(processName string) (uint32, error) {
 			break
 		}
 	}
-	return 0, fmt.Errorf("process %q not found", processName)
+	return 0, fmt.Errorf("%w: %q", ErrProcessNotFound, processName)
 }
 
 // FindPIDs returns the PIDs of all running processes whose executable name
@@ -79,7 +82,7 @@ func FindPIDs(processName string) ([]uint32, error) {
 	}
 	pids := matchProcessPIDs(entries, processName)
 	if len(pids) == 0 {
-		return nil, fmt.Errorf("process %q not found", processName)
+		return nil, fmt.Errorf("%w: %q", ErrProcessNotFound, processName)
 	}
 	return pids, nil
 }

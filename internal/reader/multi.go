@@ -241,7 +241,7 @@ func (m *MultiReader) Snapshot(ctx context.Context, types []uint32, limit int) (
 	}
 
 	if discErr != nil {
-		if m.pid != 0 {
+		if m.pid != 0 || errors.Is(discErr, winmem.ErrProcessNotFound) {
 			m.closeAllReadersLocked()
 			m.clearPublicationLocked()
 			return Snapshot{}, &multiReadError{code: codeProcessNotFound, cause: discErr}

@@ -2,6 +2,7 @@ package winmem
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -177,6 +178,16 @@ func TestMatchProcessPIDsHelper(t *testing.T) {
 	}
 	if got := matchProcessPIDs(nil, "D2R.exe"); len(got) != 0 {
 		t.Fatalf("expected nil entries to yield no matches, got %v", got)
+	}
+}
+
+func TestMissingProcessErrorsAreSentinel(t *testing.T) {
+	const missing = "definitely-not-a-real-d2rradar-proc.exe"
+	if _, err := FindPID(missing); !errors.Is(err, ErrProcessNotFound) {
+		t.Fatalf("FindPID error = %v, want ErrProcessNotFound", err)
+	}
+	if _, err := FindPIDs(missing); !errors.Is(err, ErrProcessNotFound) {
+		t.Fatalf("FindPIDs error = %v, want ErrProcessNotFound", err)
 	}
 }
 
