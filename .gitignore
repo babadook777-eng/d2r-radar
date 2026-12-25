@@ -25,5 +25,9 @@ Thumbs.db
 *.d2i
 /saves/
 
+# Python test caches
+__pycache__/
+*.py[cod]
+
 # Go Windows build leftovers
 *.exe~
