@@ -143,6 +143,16 @@ func setupCLIFixture(t *testing.T, ver string, sizeOfImage uint32, text []byte, 
 	for k, v := range extraGlobals {
 		c.Globals[k] = v
 	}
+	// Reduced synthetic globals must satisfy section global references.
+	p.Quests.Global = "UnitTable"
+	p.Waypoints.Global = "UnitTable"
+	p.Roster.Global = "UnitTable"
+	p.Hotbar.PersistedBaseGlobal = "UnitTable"
+	p.Hotbar.SelectorGlobal = "UnitTable"
+	c.Quests = p.Quests
+	c.Waypoints = p.Waypoints
+	c.Roster = p.Roster
+	c.Hotbar = p.Hotbar
 	profBytes, _ := json.Marshal(c)
 	catBytes, _ := json.Marshal(map[string]any{
 		"aobSignatures": []map[string]any{
@@ -326,5 +336,61 @@ func TestCLIForceAndSectionFlag(t *testing.T) {
 	unknown := append(f.args(), "-force", "-section", ".does_not_exist")
 	if rc := run(unknown, &bytes.Buffer{}); rc != 1 {
 		t.Fatalf("expected unknown -section to exit 1, got %d", rc)
+	}
+}
+
+func TestCLIDisabledQuestSurfaceExitTwoSchemaValidAndReported(t *testing.T) {
+	text := make([]byte, 0x200)
+	copy(text[0x20:], []byte{0x48, 0x03, 0xC7, 0x49, 0x8B, 0x8C, 0xC6})
+	putU32(text, 0x20+7, 0x9100)
+	f := setupCLIFixture(t, "3.4.95041", 0x10000, text, map[string]profile.Global{
+		"MissingQuestGlobal": {RVA: 0x7777, Access: "doublePointer", ValueType: "questRecord96", Description: "q", Evidence: "old"},
+	})
+	f.baseProf.Quests.Global = "MissingQuestGlobal"
+	profBytes, err := json.Marshal(f.baseProf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f.prof, profBytes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var stderr bytes.Buffer
+	if rc := run(f.args(), &stderr); rc != 2 {
+		t.Fatalf("expected exit 2, got %d stderr=%s", rc, stderr.String())
+	}
+	cand, err := profile.Load(f.out)
+	if err != nil {
+		t.Fatalf("partial candidate must pass strict profile.Load: %v", err)
+	}
+	if cand.Quests.Global != "RecoveryDisabledGlobal" {
+		t.Fatalf("quests.global = %q, want disabled sink", cand.Quests.Global)
+	}
+	if g := cand.Globals["MissingQuestGlobal"]; g.Access != "unavailable" || g.RVA != 0 {
+		t.Fatalf("unresolved quest global retained stale RVA: %+v", g)
+	}
+	rb, err := os.ReadFile(f.report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rep recovery.Report
+	if err := json.Unmarshal(rb, &rep); err != nil {
+		t.Fatal(err)
+	}
+	if !rep.Candidate.SchemaValid || rep.Candidate.Complete {
+		t.Fatalf("unexpected candidate report flags: %+v", rep.Candidate)
+	}
+	found := false
+	for _, ds := range rep.Candidate.DisabledSurfaces {
+		if ds.Surface == "quests" && len(ds.Dependencies) == 1 && ds.Dependencies[0] == "MissingQuestGlobal" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("quests disabled surface missing from report: %+v", rep.Candidate)
+	}
+	afterProf, _ := os.ReadFile(f.prof)
+	if !bytes.Equal(afterProf, profBytes) {
+		t.Fatal("base profile input file modified")
 	}
 }

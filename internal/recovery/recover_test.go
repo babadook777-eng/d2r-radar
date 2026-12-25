@@ -32,6 +32,19 @@ func synthProfileJSON(t *testing.T, sizeOfImage uint32, globals map[string]profi
 			Description: "unit table", Evidence: "synthetic",
 		}
 	}
+	// Sections in a reduced synthetic global map must only reference globals
+	// present (and available) in that map so the base profile passes Parse.
+	availName := func(name string) string {
+		if g, ok := globals[name]; ok && g.Available() {
+			return name
+		}
+		return p.UnitTable.Global
+	}
+	p.Quests.Global = availName(p.Quests.Global)
+	p.Waypoints.Global = availName(p.Waypoints.Global)
+	p.Roster.Global = availName(p.Roster.Global)
+	p.Hotbar.PersistedBaseGlobal = availName(p.Hotbar.PersistedBaseGlobal)
+	p.Hotbar.SelectorGlobal = availName(p.Hotbar.SelectorGlobal)
 	b, err := json.Marshal(p)
 	if err != nil {
 		t.Fatal(err)

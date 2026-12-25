@@ -13,6 +13,14 @@ import (
 
 const VerificationNotice = "Offline AOB and RIP-relative byte matching locates byte sequences only. It is NOT semantic, instruction-meaning, or live-runtime verification. Candidate profiles require independent review and runtime verification before use; never auto-apply."
 
+// DisabledGlobalName is the candidate-only sink global used in place of a
+// section's unavailable dependency. Its max-uint64 direct RVA always overflows
+// module-base addition (base-1 < base), which production globalAddr rejects before
+// any process-memory read. Keeping section globals non-empty and pointing at a
+// validator-accepted entry satisfies existing profile validation without stale
+// RVAs or reusing an unrelated live global's address.
+const DisabledGlobalName = "RecoveryDisabledGlobal"
+
 // Options controls an offline recovery run.
 type Options struct {
 	Sections      []string // explicit section names; empty scans executable sections
@@ -80,13 +88,20 @@ type AliasEntry struct {
 	Reason        string `json:"reason,omitempty"`
 }
 
+type DisabledSurface struct {
+	Surface      string   `json:"surface"`
+	Dependencies []string `json:"dependencies"`
+}
+
 type CandidateInfo struct {
-	AppliedGlobals         []string `json:"appliedGlobals"`
-	UnresolvedGlobals      []string `json:"unresolvedGlobals"`
-	KeptUnavailableGlobals []string `json:"keptUnavailableGlobals,omitempty"`
-	SchemaValid            bool     `json:"schemaValid"`
-	ValidationError        string   `json:"validationError,omitempty"`
-	Complete               bool     `json:"complete"`
+	AppliedGlobals         []string          `json:"appliedGlobals"`
+	UnresolvedGlobals      []string          `json:"unresolvedGlobals"`
+	KeptUnavailableGlobals []string          `json:"keptUnavailableGlobals,omitempty"`
+	DisabledSurfaces       []DisabledSurface `json:"disabledSurfaces,omitempty"`
+	DisabledGlobal         string            `json:"disabledGlobal,omitempty"`
+	SchemaValid            bool              `json:"schemaValid"`
+	ValidationError        string            `json:"validationError,omitempty"`
+	Complete               bool              `json:"complete"`
 }
 
 // Report is the machine-readable recovery report.
@@ -374,6 +389,11 @@ func Recover(exeData, profileData, catalogData []byte, opts Options) (*Report, [
 	sort.Strings(ci.UnresolvedGlobals)
 	sort.Strings(ci.KeptUnavailableGlobals)
 
+	ci.DisabledSurfaces = disableUnavailableDependencies(cand)
+	if len(ci.DisabledSurfaces) > 0 {
+		ci.DisabledGlobal = DisabledGlobalName
+	}
+
 	candBytes, err := json.MarshalIndent(cand, "", "  ")
 	if err != nil {
 		return rep, nil, fmt.Errorf("marshal candidate profile: %w", err)
@@ -441,4 +461,61 @@ func Recover(exeData, profileData, catalogData []byte, opts Options) (*Report, [
 	}
 
 	return rep, candBytes, nil
+}
+
+// disableUnavailableDependencies rebinds only section global references whose
+// candidate global is unavailable or absent. Unresolved globals themselves remain
+// access="unavailable", rva="0x0" and are never pointed at stale or borrowed RVAs.
+func disableUnavailableDependencies(cand *profile.Profile) []DisabledSurface {
+	unavailable := func(name string) bool {
+		g, ok := cand.Globals[name]
+		return !ok || !g.Available()
+	}
+	used := false
+	rebind := func(name *string) (string, bool) {
+		if !unavailable(*name) {
+			return "", false
+		}
+		dep := *name
+		*name = DisabledGlobalName
+		used = true
+		return dep, true
+	}
+
+	var disabled []DisabledSurface
+	if dep, ok := rebind(&cand.UnitTable.Global); ok {
+		disabled = append(disabled, DisabledSurface{Surface: "unitTable", Dependencies: []string{dep}})
+	}
+	if dep, ok := rebind(&cand.Quests.Global); ok {
+		disabled = append(disabled, DisabledSurface{Surface: "quests", Dependencies: []string{dep}})
+	}
+	if dep, ok := rebind(&cand.Waypoints.Global); ok {
+		disabled = append(disabled, DisabledSurface{Surface: "waypoints", Dependencies: []string{dep}})
+	}
+	if dep, ok := rebind(&cand.Roster.Global); ok {
+		disabled = append(disabled, DisabledSurface{Surface: "roster", Dependencies: []string{dep}})
+	}
+	var hotbarDeps []string
+	if dep, ok := rebind(&cand.Hotbar.PersistedBaseGlobal); ok {
+		hotbarDeps = append(hotbarDeps, dep)
+	}
+	if dep, ok := rebind(&cand.Hotbar.SelectorGlobal); ok && (len(hotbarDeps) == 0 || hotbarDeps[0] != dep) {
+		hotbarDeps = append(hotbarDeps, dep)
+	}
+	if len(hotbarDeps) > 0 {
+		sort.Strings(hotbarDeps)
+		disabled = append(disabled, DisabledSurface{Surface: "hotbar", Dependencies: hotbarDeps})
+	}
+	if !used {
+		return nil
+	}
+	cand.Globals[DisabledGlobalName] = profile.Global{
+		RVA:         profile.Hex(^uint64(0)),
+		Access:      "direct",
+		ValueType:   "unavailable",
+		Description: "Recovery disabled-surface sink; address resolution always overflows and never reads memory",
+		Evidence:    "recovery_fail_closed_dependency_sink; not_a_real_global",
+	}
+	sort.Slice(disabled, func(i, j int) bool { return disabled[i].Surface < disabled[j].Surface })
+	return disabled
 }
