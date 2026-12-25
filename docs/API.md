@@ -186,7 +186,7 @@ Example (healthy attached worker; diagnostic values change over time):
 ```json
 {
   "attached": true,
-  "build": 95041,
+  "build": "3.4.95041",
   "fileVersion": "3.4.95041",
   "lastError": null,
   "lastPollDurationMs": 18,
@@ -205,7 +205,7 @@ Example (healthy attached worker; diagnostic values change over time):
 | Field | JSON type | Nullable / presence | Description |
 | --- | --- | --- | --- |
 | `status` | string | Always present | `"ok"` when `attached && !stale`; otherwise `"degraded"`. Never HTTP `503` for degraded game state. |
-| `build` | integer | Always present | Numeric game build from the active runtime profile (`95041` for the bundled profile). |
+| `build` | string | Always present | Full game version from the active runtime profile (`"3.4.95041"` for the bundled profile). |
 | `fileVersion` | string | Always present | Expected PE `StringFileInfo` `FileVersion` (`"3.4.95041"`). |
 | `attached` | boolean | Always present | `true` when the latest polling cycle succeeded. Set to `false` after any failed poll, even when an older snapshot is retained. |
 | `lastSuccess` | string (RFC3339Nano, UTC) | `null` until first success | Timestamp when the worker last completed a successful snapshot publication. Retained (not cleared) after later failures. |
@@ -230,7 +230,7 @@ Example:
 {
   "schemaVersion": 1,
   "kind": "d2rradar.runtimeProfile",
-  "build": 95041,
+  "build": "3.4.95041",
   "fileVersion": "3.4.95041",
   "processName": "d2r.exe",
   "moduleName": "D2R.exe",
@@ -244,7 +244,7 @@ Example:
 | --- | --- | --- |
 | `schemaVersion` | integer | Runtime profile schema version (`1`). |
 | `kind` | string | Profile document kind discriminator, `"d2rradar.runtimeProfile"`. |
-| `build` | integer | Numeric game build used for identity validation (`95041`). |
+| `build` | string | Full game version used for identity validation (`"3.4.95041"`). |
 | `fileVersion` | string | Required PE `StringFileInfo` `FileVersion` (`"3.4.95041"`). |
 | `processName` | string | Process executable name used for automatic attachment by name (`"d2r.exe"`). |
 | `moduleName` | string | Module name whose image size is validated (`"D2R.exe"`). |
@@ -323,7 +323,7 @@ Host: 127.0.0.1:8765
 | --- | --- | --- | --- |
 | `snapshotId` | integer (`uint64`) | Always present | Monotonically increasing local snapshot counter per daemon run (starts at `1`, increments per capture in the reader, resets on daemon restart). Not a game-server tick or cross-process ID. |
 | `capturedAt` | string | Always present | RFC3339/RFC3339Nano UTC timestamp of capture start. Observation time only — memory is not read transactionally. |
-| `build` | integer | Always present | Game build from the profile used for this capture (`95041`). |
+| `build` | string | Always present | Full game version from the profile used for this capture (`"3.4.95041"`). |
 | `client` | `Client` object | Always an object (never `null`) | Client-wide state captured with this snapshot, including `hotbar`/`keyBindings` when available. See [`Client`](#client). |
 | `mainPlayer` | `Unit` object | **`null`** when no main player selected | Selected main player with `isMain: true` and player-scoped enrichment fields when non-empty. `isMain: true` can coexist with `client.inGame: false` if `x <= 0`, `y <= 0`, or `area == 0`. |
 | `units` | array of `Unit` | Always an array (`[]` when none match) | Units retained after type/`activeOnly`/`corpses` filters and `limit` truncation, in stored capture order. Includes inactive native records and player-category pseudo-units. |
@@ -448,7 +448,7 @@ Streams stored snapshots from the service store over SSE. Handlers never touch g
 ```text
 event: snapshot
 id: 42
-data: {"snapshotId":42,"capturedAt":"2026-12-25T12:34:56.1234567Z","build":95041,"client":{...},"mainPlayer":{...},"units":[],"warnings":[],"stale":false}
+data: {"snapshotId":42,"capturedAt":"2026-12-25T12:34:56.1234567Z","build":"3.4.95041","client":{...},"mainPlayer":{...},"units":[],"warnings":[],"stale":false}
 
 ```
 

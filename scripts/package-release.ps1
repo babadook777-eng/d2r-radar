@@ -130,7 +130,7 @@ try {
         goos          = 'windows'
         goarch        = 'amd64'
         goVersion     = $goVersion
-        profileBuild  = [int]$profileJson.build
+        profileBuild  = [string]$profileJson.build
         profiles      = [ordered]@{
             runtime = 'profiles/95041.runtime.json'
             catalog = 'profiles/95041.catalog.json'

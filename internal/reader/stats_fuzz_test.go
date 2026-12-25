@@ -251,7 +251,7 @@ func FuzzSnapshotTraversalOverFuzzedMemory(f *testing.F) {
 			t.Fatalf("warnings not capped/deduped: %d", len(snap.Warnings))
 		}
 		if snap.Build != p.Build {
-			t.Fatalf("snapshot build changed: %d", snap.Build)
+			t.Fatalf("snapshot build changed: %s", snap.Build)
 		}
 	})
 }

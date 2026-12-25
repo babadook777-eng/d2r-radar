@@ -1,6 +1,9 @@
 package profile
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // fitsSpan reports whether [offset, offset+width) lies within limit without
 // performing the potentially overflowing addition.
@@ -22,8 +25,8 @@ func (p *Profile) Validate() error {
 	if p.Kind != "d2rradar.runtimeProfile" {
 		return fmt.Errorf("unexpected profile kind %q", p.Kind)
 	}
-	if p.Build < 1 {
-		return fmt.Errorf("build must be >= 1, got %d", p.Build)
+	if strings.TrimSpace(p.Build) == "" {
+		return fmt.Errorf("build version must not be empty")
 	}
 	if p.FileVersion == "" || p.ProcessName == "" || p.ModuleName == "" {
 		return fmt.Errorf("fileVersion, processName and moduleName are required")

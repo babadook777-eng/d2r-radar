@@ -56,7 +56,7 @@ class FakeAPI:
 def snap_step(stale, snap_id=1, main=None):
     body = {
         "snapshotId": snap_id,
-        "build": 95041,
+        "build": "3.4.95041",
         "stale": stale,
         "mainPlayer": main,
         "units": [{"unitType": 0, "unitId": 99, "name": "InactiveHero"}],

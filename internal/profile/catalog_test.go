@@ -16,7 +16,7 @@ type catalogEntry struct {
 
 type catalogDocument struct {
 	ModuleIdentity struct {
-		Build               int    `json:"build"`
+		Build               string `json:"build"`
 		ClientVersionString string `json:"clientVersionString"`
 		SizeOfImage         string `json:"sizeOfImage"`
 	} `json:"moduleIdentity"`
@@ -77,7 +77,7 @@ func TestRuntimeMatchesPublicCatalog(t *testing.T) {
 	}
 	catalog := loadCatalogForTest(t)
 	if catalog.ModuleIdentity.Build != runtime.Build || catalog.ModuleIdentity.ClientVersionString != runtime.FileVersion {
-		t.Fatalf("build identity mismatch: catalog=%+v runtime=%d/%s", catalog.ModuleIdentity, runtime.Build, runtime.FileVersion)
+		t.Fatalf("build identity mismatch: catalog=%+v runtime=%s/%s", catalog.ModuleIdentity, runtime.Build, runtime.FileVersion)
 	}
 	requireHexEqual(t, "SizeOfImage", catalog.ModuleIdentity.SizeOfImage, uint64(runtime.SizeOfImage))
 
@@ -246,7 +246,7 @@ func TestEngineAddressCatalogDeduplicated(t *testing.T) {
 		resolveCatalogPointer(t, root, pointer)
 	}
 	if canonicalCount != 123 || len(aliases) != 118 {
-		t.Fatalf("unexpected 95041 engine catalog counts: canonical=%d aliases=%d", canonicalCount, len(aliases))
+		t.Fatalf("unexpected 3.4.95041 engine catalog counts: canonical=%d aliases=%d", canonicalCount, len(aliases))
 	}
 }
 

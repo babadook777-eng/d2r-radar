@@ -211,7 +211,7 @@ func TestHealthAlways200Sanitized(t *testing.T) {
 			t.Errorf("health missing key %q: %v", k, m)
 		}
 	}
-	if m["build"].(float64) != 95041 {
+	if m["build"].(string) != "3.4.95041" {
 		t.Errorf("build = %v", m["build"])
 	}
 	if m["stale"] != true || m["attached"] != false {
@@ -251,7 +251,7 @@ func TestProfileAndCatalog(t *testing.T) {
 	}
 	body := rec.Body.String()
 	m := decodeMap(t, rec.Body.Bytes())
-	if m["build"].(float64) != 95041 || m["fileVersion"] != "3.4.95041" {
+	if m["build"].(string) != "3.4.95041" || m["fileVersion"] != "3.4.95041" {
 		t.Errorf("profile identity = %v", m)
 	}
 	if strings.Contains(body, "UnitTable") || strings.Contains(body, "rva") {
@@ -273,7 +273,7 @@ func sampleSnapshot() *reader.Snapshot {
 	return &reader.Snapshot{
 		SnapshotID: 42,
 		CapturedAt: now,
-		Build:      95041,
+		Build:      "3.4.95041",
 		Client:     reader.Client{InGame: true},
 		MainPlayer: &reader.Unit{UnitType: 0, UnitID: 99, Name: "Hero"},
 		Units: []reader.Unit{

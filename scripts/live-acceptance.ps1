@@ -111,7 +111,7 @@ try {
     $profInfo = Invoke-RestMethod -Uri "$baseUrl/api/v1/profile" -Method Get -TimeoutSec 5
     $snap = Invoke-RestMethod -Uri "$baseUrl/api/v1/snapshot" -Method Get -TimeoutSec 5
     $expectedBuild = (Get-Content -LiteralPath $ProfilePath -Raw | ConvertFrom-Json).build
-    if ([int]$profInfo.build -ne [int]$expectedBuild -or [int]$snap.build -ne [int]$expectedBuild) {
+    if ([string]$profInfo.build -ne [string]$expectedBuild -or [string]$snap.build -ne [string]$expectedBuild) {
         throw "Build identity mismatch in /profile or /snapshot."
     }
     if ($snap.stale -ne $false) { throw "Snapshot is unexpectedly stale." }

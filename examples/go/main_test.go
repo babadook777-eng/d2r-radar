@@ -24,13 +24,13 @@ func TestClientSnapshot503StaleAndPlayer(t *testing.T) {
 			_, _ = w.Write([]byte(`{"error":{"code":"snapshot_unavailable","message":"no snapshot available yet"}}`))
 		case 1:
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"snapshotId": 1, "build": 95041, "stale": true,
+				"snapshotId": 1, "build": "3.4.95041", "stale": true,
 				"mainPlayer": map[string]any{"name": "Hero", "level": 10},
 				"units":      []any{map[string]any{"unitType": 0, "name": "Decoy"}},
 			})
 		default:
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"snapshotId": 2, "build": 95041, "stale": false,
+				"snapshotId": 2, "build": "3.4.95041", "stale": false,
 				"mainPlayer": nil,
 				"units":      []any{map[string]any{"unitType": 0, "name": "Decoy"}},
 			})
@@ -269,7 +269,7 @@ func TestParseSSERejectsOversizedNoNewlineIncrementally(t *testing.T) {
 }
 
 func TestSnapshotPreservesCapturedAtClientAndUnknownFields(t *testing.T) {
-	raw := `{"snapshotId":7,"build":95041,"stale":true,"capturedAt":"2026-12-25T01:02:03Z","client":{"pid":4242,"name":"D2R"},"futureField":{"nested":[1,2]},"mainPlayer":null,"units":[]}`
+	raw := `{"snapshotId":7,"build":"3.4.95041","stale":true,"capturedAt":"2026-12-25T01:02:03Z","client":{"pid":4242,"name":"D2R"},"futureField":{"nested":[1,2]},"mainPlayer":null,"units":[]}`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, raw)

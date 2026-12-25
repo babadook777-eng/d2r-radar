@@ -80,12 +80,12 @@ func mustProfile(t *testing.T) *profile.Profile {
 	return p
 }
 
-// customProfile shifts offsets away from canonical 95041 values so tests catch
+// customProfile shifts offsets away from canonical 3.4.95041 values so tests catch
 // any hardcoded offset or version address in the reader.
 func customProfile(t *testing.T) *profile.Profile {
 	t.Helper()
 	p := mustProfile(t).Clone()
-	p.Build = 77777
+	p.Build = "7.7.77777"
 	p.Unit.ReadSize = 0x400
 	for name, f := range p.Unit.Fields {
 		f.Offset += 0x40
@@ -192,7 +192,7 @@ func (w *worldBuilder) setPath(unitAddr uint64, x, y uint16, area uint32) uint64
 	path := pathSeq
 	ps := w.p.Paths
 	w.m.zeros(path, 0x5000)
-	// Decoys at canonical 95041 offsets (0x02/0x06) to prove configured offsets win.
+	// Decoys at canonical 3.4.95041 offsets (0x02/0x06) to prove configured offsets win.
 	w.m.u16(path+0x02, 999)
 	w.m.u16(path+0x06, 999)
 	w.m.u16(path+uint64(ps.DynamicX), x)
@@ -422,7 +422,7 @@ func TestSnapshotUsesCustomOffsetsAndClient(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
-	if snap.Build != 77777 || snap.SnapshotID == 0 || snap.CapturedAt.IsZero() {
+	if snap.Build != "7.7.77777" || snap.SnapshotID == 0 || snap.CapturedAt.IsZero() {
 		t.Fatalf("snapshot metadata wrong: %+v", snap)
 	}
 	if snap.MainPlayer == nil || snap.MainPlayer.Name != "HeroOne" || !snap.MainPlayer.IsMain {
@@ -646,7 +646,7 @@ func TestNewLazyAttachValidationAndClose(t *testing.T) {
 		t.Fatal("New(nil) must error")
 	}
 	p := mustProfile(t)
-	p.Build = 0
+	p.Build = ""
 	if _, err := New(p, "x", 1); err == nil {
 		t.Fatal("New must reject invalid profile")
 	}

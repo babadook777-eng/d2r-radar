@@ -48,7 +48,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 type snapshotResponse struct {
 	SnapshotID uint64    `json:"snapshotId"`
 	CapturedAt time.Time `json:"capturedAt"`
-	Build      int       `json:"build"`
+	Build      string    `json:"build"`
 	Client     any       `json:"client"`
 	MainPlayer any       `json:"mainPlayer"`
 	Units      any       `json:"units"`

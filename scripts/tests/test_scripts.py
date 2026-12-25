@@ -160,7 +160,7 @@ class PackageReleaseTests(unittest.TestCase):
                         if time.time() > deadline:
                             raise
                         time.sleep(0.1)
-                self.assertEqual(health["build"], 95041)
+                self.assertEqual(health["build"], "3.4.95041")
                 self.assertEqual(health["status"], "degraded")
                 with self.assertRaises(urllib.error.HTTPError) as cm:
                     urllib.request.urlopen(base_url + "/api/v1/snapshot", timeout=2)

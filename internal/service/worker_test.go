@@ -73,7 +73,7 @@ func TestNewWorkerDefaultsInterval(t *testing.T) {
 
 func TestWorkerImmediatePollAndPublish(t *testing.T) {
 	f := &fakeSnapshotter{
-		behaviors: []fakeResult{{snap: reader.Snapshot{SnapshotID: 7, Build: 95041}}},
+		behaviors: []fakeResult{{snap: reader.Snapshot{SnapshotID: 7, Build: "3.4.95041"}}},
 		notify:    make(chan struct{}, 4),
 	}
 	w := NewWorker(f, time.Hour)

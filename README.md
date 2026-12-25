@@ -130,7 +130,7 @@ Abbreviated response example:
 ```json
 {
   "snapshotId": 197,
-  "build": 95041,
+  "build": "3.4.95041",
   "stale": false,
   "mainPlayer": {
     "name": "Hero",

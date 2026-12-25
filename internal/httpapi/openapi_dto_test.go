@@ -52,7 +52,7 @@ func richDTOSnapshot() *reader.Snapshot {
 	return &reader.Snapshot{
 		SnapshotID: 77,
 		CapturedAt: now,
-		Build:      95041,
+		Build:      "3.4.95041",
 		Client: reader.Client{
 			InGame: true, Ping: &ping, FPS: &fps, Expansion: &exp, LegacyGraphics: &legacy,
 			Menus: map[string]bool{"inventory": true},

@@ -16,7 +16,7 @@
     "verificationSummary": "All 15 AOB patterns, RIP targets, and hardcoded instruction-site byte sequences were verified against the hashed offline artifacts listed in provenance.binaryArtifacts on 2026-12-25."
   },
   "moduleIdentity": {
-    "build": 95041,
+    "build": "3.4.95041",
     "clientVersionString": "3.4.95041",
     "clientVersionNote": "Exact PE StringFileInfo FileVersion expected by this profile.",
     "imageBase": "0x140000000",
@@ -736,7 +736,7 @@
         "0x0C": "RightArmSecondary"
       },
       "locationRulesOrder": [
-        "1. RoTW category item: build==95041, !legacyGraphics, itemLoc==0, ownerNPC==0xFFFFFFFF, (flags&0x2000)==0, invPage==4, and native item code in the 91 RoTW category codes -> Gems/Materials/Runes tab (reported location page 0).",
+        "1. RoTW category item: build==\"3.4.95041\", !legacyGraphics, itemLoc==0, ownerNPC==0xFFFFFFFF, (flags&0x2000)==0, invPage==4, and native item code in the 91 RoTW category codes -> Gems/Materials/Runes tab (reported location page 0).",
         "2. Shared stash: itemLoc==0 and ownerNPC in 2..(maxPages+1), where maxPages=5 for 3.4.95041 HD and 3 otherwise -> page ownerNPC-1. Otherwise find Sharedstash pseudo-player UnitIDs ordered by unit+0xD8 and use index+1, limited to maxPages.",
         "3. Vendor item: itemLoc==0, (flags&0x2000)!=0, and ownerNPC==0xFFFFFFFF.",
         "4. Main-player owned: when itemLoc==0, invPage 0 means Inventory, invPage 3 means Cube (reported page 0), and any other invPage means Stash (reported page 0).",

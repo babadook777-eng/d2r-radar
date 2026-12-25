@@ -7,7 +7,7 @@ import "time"
 type Snapshot struct {
 	SnapshotID uint64    `json:"snapshotId"`
 	CapturedAt time.Time `json:"capturedAt"`
-	Build      int       `json:"build"`
+	Build      string    `json:"build"`
 	Client     Client    `json:"client"`
 	MainPlayer *Unit     `json:"mainPlayer"`
 	Units      []Unit    `json:"units"`

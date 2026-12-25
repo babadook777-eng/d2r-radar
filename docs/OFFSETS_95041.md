@@ -4,9 +4,9 @@
 
 ## Module identity and RVA convention
 
-- Target client: **D2R 3.4.95041** (Windows PE `FileVersion` string). Some inherited historical comments say `3.3.95041`; that label is stale for the same build number `95041`.
+- Target client: **D2R 3.4.95041** (Windows PE `FileVersion` string). Historical `3.3.x` labels are stale for this build.
 - `SizeOfImage`: **0x279B000**. Preferred static `ImageBase`: **0x140000000**, but at runtime always compute `VA = actualModuleBase + rva`. Never hardcode `0x140000000` into live reads.
-- Fail closed on identity mismatch. Live runtime attach checks Toolhelp `SizeOfImage` (`0x279B000`) fail-closed after selecting the process by PID or name. Do **not** fall back silently to another build number, and do not rely solely on PE `VS_FIXEDFILEINFO` (it truncates the build to 16 bits, e.g. `95041 -> 28251`; the versioned profile records the full `StringFileInfo` `FileVersion` label instead). Environment-variable build or raw RVA overrides (an old research mechanism) are **not** supported: the runtime reader only uses the validated profile JSON.
+- Fail closed on identity mismatch. Live runtime attach checks Toolhelp `SizeOfImage` (`0x279B000`) fail-closed after selecting the process by PID or name. Do **not** fall back silently to another build number, and do not rely solely on PE `VS_FIXEDFILEINFO` (it truncates the numeric build to 16 bits; the versioned profile records the full `StringFileInfo` `FileVersion` label instead). Environment-variable build or raw RVA overrides (an old research mechanism) are **not** supported: the runtime reader only uses the validated profile JSON.
 - Addresses marked `usableAsRva: false` (or `rva: "0x0"` for unavailable fields) are **not valid module RVAs**. In particular, `Quests` (`0x1EDA029`) is an instruction displacement artifact (`disp32 + 1`), not a memory address.
 
 ### Sections

@@ -156,7 +156,7 @@ type ClientConfig struct {
 type Profile struct {
 	SchemaVersion int               `json:"schemaVersion"`
 	Kind          string            `json:"kind"`
-	Build         int               `json:"build"`
+	Build         string            `json:"build"`
 	FileVersion   string            `json:"fileVersion"`
 	ProcessName   string            `json:"processName"`
 	ModuleName    string            `json:"moduleName"`

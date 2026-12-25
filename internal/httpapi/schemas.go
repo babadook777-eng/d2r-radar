@@ -232,7 +232,7 @@ func openAPISchemas() map[string]any {
 		"ProfileInfo": schemaObject("Sanitized active profile identity. No module base address or process handle is exposed.", map[string]any{
 			"schemaVersion": integer("Runtime profile schema version."),
 			"kind":          text("Profile document kind, d2rradar.runtimeProfile."),
-			"build":         integer("Numeric game build used for identity validation."),
+			"build":         text("Full game version used for identity validation (for example 3.4.95041)."),
 			"fileVersion":   text("Required PE StringFileInfo FileVersion."),
 			"processName":   text("Process executable name used for automatic attachment."),
 			"moduleName":    text("Module whose base and SizeOfImage are validated."),
@@ -241,7 +241,7 @@ func openAPISchemas() map[string]any {
 		"SnapshotResponse": schemaObject("Latest immutable worker snapshot plus HTTP stale metadata. Filtering affects only this response.", map[string]any{
 			"snapshotId": integer("Monotonically increasing local snapshot identifier."),
 			"capturedAt": text("RFC3339 capture timestamp. It defines observation time; memory is not transactional."),
-			"build":      integer("Game build used for this capture."),
+			"build":      text("Full game version used for this capture."),
 			"client":     withDesc(refSchema("Client"), "Client-wide state (menus, hover, network counters, hotbar and key bindings) at capture time."),
 			"mainPlayer": withDesc(schemaNullable(refSchema("Unit")), "Selected main player unit, or null when no main player is currently resolved. Never inferred from same-name units."),
 			"units":      schemaArray("Units retained after optional response filtering. Includes inactive native records; use isMain or coordinates as appropriate.", refSchema("Unit")),
@@ -297,7 +297,7 @@ func openAPISchemas() map[string]any {
 	// The four worker counters are always emitted; processId is omitted when zero.
 	healthProps, _ := reflector.structFields(reflect.TypeOf(service.Status{}), "Health")
 	healthProps["status"] = text("ok when a fresh snapshot is attached; degraded when no fresh game data is available.")
-	healthProps["build"] = integer("Numeric build identifier from the selected runtime profile. The full game version is exposed separately as fileVersion.")
+	healthProps["build"] = text("Full game version from the selected runtime profile (for example 3.4.95041).")
 	healthProps["fileVersion"] = text("Expected PE StringFileInfo version, currently 3.4.95041.")
 	healthProps["serviceVersion"] = text("Optional service build/version label supplied by the embedding application; omitted when empty.")
 	healthProps["lastSuccess"] = schemaNullable(text("RFC3339 timestamp of the last successful snapshot; null before first success."))

@@ -55,7 +55,7 @@ func TestLiveReadOnlyCharacterSnapshot(t *testing.T) {
 		t.Fatalf("live read-only snapshot failed for PID %d: %v", pid64, err)
 	}
 	if snap.Build != p.Build {
-		t.Fatalf("snapshot build = %d, profile build = %d", snap.Build, p.Build)
+		t.Fatalf("snapshot build = %s, profile build = %s", snap.Build, p.Build)
 	}
 	if snap.MainPlayer == nil {
 		t.Fatalf("mainPlayer is nil; expected character %q (warnings: %v)", character, snap.Warnings)

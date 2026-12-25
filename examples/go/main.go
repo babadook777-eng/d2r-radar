@@ -53,7 +53,7 @@ func (e *UnavailableError) Error() string {
 // and any other server fields for lossless snapshot output.
 type SnapshotResponse struct {
 	SnapshotID uint64           `json:"snapshotId"`
-	Build      int              `json:"build"`
+	Build      string           `json:"build"`
 	Stale      bool             `json:"stale"`
 	MainPlayer map[string]any   `json:"mainPlayer"`
 	Units      []map[string]any `json:"units"`

@@ -35,7 +35,7 @@ const sendJSON = (res, code, obj) => {
   res.end(JSON.stringify(obj));
 };
 const snap = (stale, id, main = null) => ({
-  snapshotId: id, build: 95041, stale,
+  snapshotId: id, build: "3.4.95041", stale,
   mainPlayer: main, units: [{ unitType: 0, unitId: 5, name: 'Decoy' }], warnings: [],
 });
 

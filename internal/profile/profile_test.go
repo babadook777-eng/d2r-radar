@@ -11,7 +11,7 @@ func TestLoadShippedRuntimeProfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load shipped: %v", err)
 	}
-	if p.Build != 95041 || p.SchemaVersion != 1 || p.Kind != "d2rradar.runtimeProfile" {
+	if p.Build != "3.4.95041" || p.SchemaVersion != 1 || p.Kind != "d2rradar.runtimeProfile" {
 		t.Fatalf("unexpected identity: %+v", p)
 	}
 	if uint64(p.SizeOfImage) != 0x279B000 {

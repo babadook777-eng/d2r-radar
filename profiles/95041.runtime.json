@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "d2rradar.runtimeProfile",
-  "build": 95041,
+  "build": "3.4.95041",
   "fileVersion": "3.4.95041",
   "processName": "d2r.exe",
   "moduleName": "D2R.exe",
