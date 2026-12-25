@@ -42,6 +42,14 @@ var (
 // snapshotDTOTypes resolves reader DTO reflect.Types through the service.Store
 // interface signature. This keeps internal/httpapi free of a direct internal/reader
 // import (architecture gate) while still deriving schemas from real DTO tags/types.
+func sessionSnapshotDTOType() reflect.Type {
+	method, ok := reflect.TypeOf((*service.SessionsProvider)(nil)).Elem().MethodByName("Sessions")
+	if !ok || method.Type.NumOut() != 1 || method.Type.Out(0).Kind() != reflect.Slice {
+		panic("service.SessionsProvider must expose Sessions() slice")
+	}
+	return method.Type.Out(0).Elem()
+}
+
 func snapshotDTOTypes() (clientType, unitType reflect.Type) {
 	method, ok := storeReflectType.MethodByName("Snapshot")
 	if !ok || method.Type.NumOut() != 1 {
@@ -223,7 +231,7 @@ func openAPISchemas() map[string]any {
 
 	schemas := map[string]any{
 		"Error": schemaObject("Safe public error without local paths, handles or memory addresses.", map[string]any{
-			"code":    text("Stable emitted code: forbidden_host, method_not_allowed, not_found, invalid_limit, invalid_types, invalid_type, invalid_active_only, invalid_corpses, snapshot_unavailable, player_not_found, sse_client_limit (429 concurrent SSE cap), stream_unsupported (500 writer cannot stream), or encode_error (500 JSON encoding failure)."),
+			"code":    text("Stable emitted code: forbidden_host, method_not_allowed, not_found, invalid_limit, invalid_types, invalid_type, invalid_active_only, invalid_corpses, snapshot_unavailable, sessions_unavailable, player_not_found, sse_client_limit (429 concurrent SSE cap), stream_unsupported (500 writer cannot stream), or encode_error (500 JSON encoding failure)."),
 			"message": text("Short human-readable explanation safe for API consumers."),
 		}),
 		"ErrorResponse": schemaObject("Uniform error envelope used by non-2xx responses.", map[string]any{
@@ -285,6 +293,10 @@ func openAPISchemas() map[string]any {
 			},
 			"skillList": schemaArray("Skills sorted numerically by native ID for UI rendering.", refSchema("Skill")),
 		}),
+		"SessionsResponse": schemaObject("Immutable per-process session snapshots with build, PID, fileVersion, primary flag and full snapshot, plus worker stale metadata. Returns 503 sessions_unavailable when no sessions exist or the store has no multi-session support.", map[string]any{
+			"sessions": schemaArray("Per-process session snapshots in MultiReader publication order; primary session is unchanged by /api/v1/snapshot consumers.", refSchema("SessionSnapshot")),
+			"stale":    boolean("True when the worker currently marks retained data stale after a polling failure."),
+		}),
 	}
 
 	reflector := &dtoSchemaReflector{components: schemas, building: map[reflect.Type]bool{}}
@@ -292,6 +304,21 @@ func openAPISchemas() map[string]any {
 	reflector.registerStruct(clientType)
 	reflector.registerStruct(unitType)
 	reflector.registerStruct(reflect.TypeOf(service.Status{}))
+	if sessions := reflector.components["SessionsResponse"].(map[string]any); sessions != nil {
+		sessions["required"] = []string{"sessions", "stale"}
+	}
+	sessionSnapType := sessionSnapshotDTOType()
+	reflector.registerStruct(sessionSnapType)
+	var snapType reflect.Type
+	for i := 0; i < sessionSnapType.NumField(); i++ {
+		if sessionSnapType.Field(i).Name == "Snapshot" {
+			snapType = sessionSnapType.Field(i).Type
+		}
+	}
+	if snapType == nil {
+		panic("reader SessionSnapshot must expose Snapshot field")
+	}
+	reflector.registerStruct(snapType)
 
 	// Health combines service.Status JSON fields with presentation fields.
 	// The four worker counters are always emitted; processId is omitted when zero.
@@ -313,23 +340,25 @@ func openAPISchemas() map[string]any {
 }
 
 var dtoComponentDescriptions = map[string]string{
-	"Unit":          "Logical game unit without process addresses or pointers, flattened with display metadata, inventory, mercenary, quest, waypoint and party observations. Snapshot reads are observational, not authoritative server state.",
-	"Client":        "Client-wide state associated with a snapshot, including UI menus, hover, hotbar and key bindings. It is not proof of server authority.",
-	"Hover":         "Native hover record from the stored snapshot.",
-	"Stat":          "One native 8-byte stat record after decoding. Multiple records may share an ID with different layers.",
-	"Skill":         "One native skill entry. Charged duplicates do not hide the base skill level.",
-	"StateInfo":     "Active native state ID paired with its readable profile display name.",
-	"SkillRef":      "Reference to a skill bound to a mouse button (native skill ID and display name).",
-	"Item":          "Observed game item with table identity, quality, location flags, stack quantity and recursively nested socketed items.",
-	"CorpseInfo":    "Observed player corpse location, area, hover state and active state IDs.",
-	"MercenaryInfo": "Player mercenary summary: hired flag, equipped items and resolved mercenary unit.",
-	"MercUnitInfo":  "Core identity and position fields of the resolved mercenary unit.",
-	"QuestState":    "Decoded quest flag word and completion state for one quest.",
-	"WaypointData":  "Waypoint unlock bitmask with ordered area IDs and readable waypoint names.",
-	"RosterMember":  "Party roster member observation (name, position, area and main-player flag).",
-	"KeyBinding":    "Primary and secondary key binding byte pairs [virtual-key, scan-code].",
-	"HotbarSlot":    "One hotbar slot binding a skill ID and optional display name with primary/secondary hotkeys.",
-	"Status":        "Observable worker status (service.Status) including attach state, timestamps and polling diagnostics.",
+	"Unit":            "Logical game unit without process addresses or pointers, flattened with display metadata, inventory, mercenary, quest, waypoint and party observations. Snapshot reads are observational, not authoritative server state.",
+	"Client":          "Client-wide state associated with a snapshot, including UI menus, hover, hotbar and key bindings. It is not proof of server authority.",
+	"Hover":           "Native hover record from the stored snapshot.",
+	"Stat":            "One native 8-byte stat record after decoding. Multiple records may share an ID with different layers.",
+	"Skill":           "One native skill entry. Charged duplicates do not hide the base skill level.",
+	"StateInfo":       "Active native state ID paired with its readable profile display name.",
+	"SkillRef":        "Reference to a skill bound to a mouse button (native skill ID and display name).",
+	"Item":            "Observed game item with table identity, quality, location flags, stack quantity and recursively nested socketed items.",
+	"CorpseInfo":      "Observed player corpse location, area, hover state and active state IDs.",
+	"MercenaryInfo":   "Player mercenary summary: hired flag, equipped items and resolved mercenary unit.",
+	"MercUnitInfo":    "Core identity and position fields of the resolved mercenary unit.",
+	"QuestState":      "Decoded quest flag word and completion state for one quest.",
+	"WaypointData":    "Waypoint unlock bitmask with ordered area IDs and readable waypoint names.",
+	"RosterMember":    "Party roster member observation (name, position, area and main-player flag).",
+	"KeyBinding":      "Primary and secondary key binding byte pairs [virtual-key, scan-code].",
+	"HotbarSlot":      "One hotbar slot binding a skill ID and optional display name with primary/secondary hotkeys.",
+	"Status":          "Observable worker status (service.Status) including attach state, timestamps and polling diagnostics.",
+	"Snapshot":        "One immutable per-process point-in-time game observation (client, mainPlayer, units, warnings and capture metadata) nested inside a SessionSnapshot.",
+	"SessionSnapshot": "Immutable per-process observation pairing process identity and primary selection with the full game Snapshot captured for that process.",
 }
 
 var dtoFieldDescriptions = map[string]string{
@@ -463,15 +492,29 @@ var dtoFieldDescriptions = map[string]string{
 	"HotbarSlot.key1":      "Primary hotkey encoded as a two-element array [virtual-key, scan-code].",
 	"HotbarSlot.key2":      "Secondary hotkey encoded as a two-element array [virtual-key, scan-code].",
 	// Health / service.Status fields
-	"Health.attached":           "True when the latest polling cycle successfully read game data.",
-	"Health.lastSuccess":        "RFC3339 timestamp of the last successful snapshot; null before first success.",
-	"Health.lastError":          "Sanitized last polling error state; null after success.",
-	"Health.stale":              "True when no fresh data is available. A retained snapshot remains explicitly stale after a later failure.",
-	"Health.processId":          "Current target D2R process ID; omitted when zero or unattached.",
-	"Health.pollsTotal":         "Total completed polling cycles executed by the background worker; always present.",
-	"Health.pollFailuresTotal":  "Total failed polling cycles recorded by the background worker; always present.",
-	"Health.reattachesTotal":    "Total automatic reattachment cycles performed by the background worker; always present.",
-	"Health.lastPollDurationMs": "Duration in milliseconds of the most recent polling cycle; always present.",
+	"Health.attached":             "True when the latest polling cycle successfully read game data.",
+	"Health.lastSuccess":          "RFC3339 timestamp of the last successful snapshot; null before first success.",
+	"Health.lastError":            "Sanitized last polling error state; null after success.",
+	"Health.lastErrorCode":        "Stable machine-readable worker error code (for example process_not_found, unsupported_version, module_identity_mismatch, core_read_failed, no_main_player); omitted when empty.",
+	"Status.lastErrorCode":        "Stable machine-readable worker error code or no_main_player on a fresh lobby snapshot; omitted when empty.",
+	"SessionSnapshot.processId":   "OS process ID of the D2R client process observed for this session.",
+	"SessionSnapshot.build":       "Full game build string selected for this session's profile.",
+	"SessionSnapshot.fileVersion": "PE StringFileInfo FileVersion of the session executable/profile.",
+	"SessionSnapshot.primary":     "True when this session is the primary session returned by /api/v1/snapshot.",
+	"SessionSnapshot.snapshot":    "Latest full Snapshot captured for this specific process; mainPlayer may be null while in lobby.",
+	"Snapshot.snapshotId":         "Monotonically increasing local snapshot identifier within this session.",
+	"Snapshot.capturedAt":         "RFC3339 capture timestamp; observation time of a non-transactional memory read.",
+	"Snapshot.build":              "Full game version used for this capture.",
+	"Snapshot.client":             "Client-wide state (menus, hover, network counters, hotbar and key bindings) at capture time.",
+	"Snapshot.mainPlayer":         "Selected main player unit, or null when in lobby or unresolved.",
+	"Snapshot.units":              "Captured game units up to the worker capture limit.",
+	"Snapshot.warnings":           "Sanitized partial-read warnings recorded during capture; empty array when none.",
+	"Health.stale":                "True when no fresh data is available. A retained snapshot remains explicitly stale after a later failure.",
+	"Health.processId":            "Current target D2R process ID; omitted when zero or unattached.",
+	"Health.pollsTotal":           "Total completed polling cycles executed by the background worker; always present.",
+	"Health.pollFailuresTotal":    "Total failed polling cycles recorded by the background worker; always present.",
+	"Health.reattachesTotal":      "Total automatic reattachment cycles performed by the background worker; always present.",
+	"Health.lastPollDurationMs":   "Duration in milliseconds of the most recent polling cycle; always present.",
 	// Status (service.Status) fields
 	"Status.attached":           "True when the latest polling cycle successfully read game data.",
 	"Status.lastSuccess":        "RFC3339 timestamp of the last successful snapshot; null before first success.",

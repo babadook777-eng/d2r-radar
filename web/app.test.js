@@ -299,12 +299,14 @@ test('startApp integration: extras track snapshot, clear on 404 and never render
   const db = {
     health: { ok: true, status: 200, body: { attached: true, stale: false } },
     snapshot: { ok: true, status: 200, body: { snapshotId: 1, stale: false, mainPlayer: { unitId: 7, name: 'Alpha', life: 400, statValues: { strength: 20 } }, units: [], warnings: [] } },
+    sessions: { ok: true, status: 200, body: { sessions: [], stale: false } },
     player: { ok: true, status: 200, body: { snapshotId: 1, mainPlayer: { unitId: 7, name: 'Alpha', life: 420 } } },
     stats: { ok: true, status: 200, body: { snapshotId: 1, statValues: { strength: 50 } } },
     skills: { ok: false, status: 404, body: { error: { code: 'player_not_found', message: 'none' } } }
   };
   function routeOf(path) {
     if (path.startsWith('/health')) return 'health';
+    if (path.startsWith('/api/v1/sessions')) return 'sessions';
     if (path.startsWith('/api/v1/snapshot')) return 'snapshot';
     if (path.startsWith('/api/v1/player/stats')) return 'stats';
     if (path.startsWith('/api/v1/player/skills')) return 'skills';
@@ -378,4 +380,152 @@ test('startApp integration: extras track snapshot, clear on 404 and never render
   await clickRefresh();
   assert.equal(sourceEl.textContent, 'source: no data');
   assert.match(textOf(bodyEl), /mainPlayer = null/);
+});
+
+test('sessionSummaries normalizes game, lobby and malformed sessions safely', () => {
+  const rows = dashboard.sessionSummaries([
+    {
+      processId: 1111, build: '3.4.95041', fileVersion: '3.4.95041', primary: true,
+      snapshot: {
+        mainPlayer: { name: 'PaladinOne', area: 1, areaName: 'Rogue Encampment', life: 450, maxLife: 500 },
+        warnings: ['w1', 'w2']
+      }
+    },
+    {
+      processId: 2222, build: '3.4.95032', primary: false,
+      snapshot: { mainPlayer: null, warnings: ['lobby warn'] }
+    },
+    {
+      processId: 3333, build: '3.4.95041', primary: false,
+      snapshot: { mainPlayer: { unitId: 42, name: '<img src=x onerror=alert(1)>', area: 40, life: 10 }, warnings: 'not-array' }
+    },
+    null
+  ]);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].processId, 1111);
+  assert.equal(rows[0].build, '3.4.95041');
+  assert.equal(rows[0].primary, true);
+  assert.equal(rows[0].character, 'PaladinOne');
+  assert.match(rows[0].area, /Rogue Encampment/);
+  assert.match(rows[0].lifeText, /450/);
+  assert.match(rows[0].lifeText, /500/);
+  assert.equal(rows[0].warningCount, 2);
+
+  assert.equal(rows[1].inLobby, true);
+  assert.match(rows[1].character, /Lobby/i);
+  assert.equal(rows[1].warningCount, 1);
+
+  assert.equal(rows[2].character, '<img src=x onerror=alert(1)>');
+  assert.equal(rows[2].warningCount, 0);
+  assert.deepEqual(dashboard.sessionSummaries(null), []);
+  assert.deepEqual(dashboard.sessionSummaries('bad'), []);
+});
+
+test('startApp sessions panel polls /api/v1/sessions, renders safely via textContent, and clears on 503', async () => {
+  function makeNode(tag) {
+    return {
+      tag: tag || 'div', className: '', textContent: '', value: '', checked: false,
+      children: [], attrs: {}, handlers: {},
+      appendChild(c) { this.children.push(c); return c; },
+      replaceChildren(...cs) { this.children = cs; },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      addEventListener(type, fn) { (this.handlers[type] = this.handlers[type] || []).push(fn); }
+    };
+  }
+  function textOf(n) {
+    if (!n) return '';
+    return String(n.textContent || '') + (n.children || []).map(textOf).join(' ');
+  }
+  function tagsOf(n, acc) {
+    acc = acc || [];
+    if (!n) return acc;
+    acc.push(n.tag);
+    for (const c of (n.children || [])) tagsOf(c, acc);
+    return acc;
+  }
+  const byId = new Map();
+  const timers = new Map();
+  let nextTimerId = 1;
+  class FakeES {
+    constructor() { this.readyState = 0; this.listeners = {}; }
+    addEventListener(type, fn) { this.listeners[type] = fn; }
+    close() { this.readyState = 2; }
+  }
+
+  const sessionPayload = {
+    stale: false,
+    sessions: [
+      {
+        processId: 4242, build: '3.4.95041', primary: true,
+        snapshot: {
+          mainPlayer: { name: '<script>evil</script>', areaName: 'Blood Moor', area: 2, life: 320, maxLife: 400 },
+          warnings: ['warn-a']
+        }
+      },
+      {
+        processId: 4343, build: '3.4.95032', primary: false,
+        snapshot: { mainPlayer: null, warnings: [] }
+      }
+    ]
+  };
+  const db = {
+    health: { ok: true, status: 200, body: { attached: true, stale: false } },
+    snapshot: { ok: true, status: 200, body: { snapshotId: 1, stale: false, mainPlayer: null, units: [], warnings: [] } },
+    sessions: { ok: true, status: 200, body: sessionPayload },
+    player: { ok: false, status: 404, body: { error: { code: 'player_not_found', message: 'none' } } },
+    stats: { ok: false, status: 404, body: { error: { code: 'player_not_found', message: 'none' } } },
+    skills: { ok: false, status: 404, body: { error: { code: 'player_not_found', message: 'none' } } }
+  };
+  function routeOf(path) {
+    if (path.startsWith('/health')) return 'health';
+    if (path.startsWith('/api/v1/sessions')) return 'sessions';
+    if (path.startsWith('/api/v1/snapshot')) return 'snapshot';
+    if (path.startsWith('/api/v1/player/stats')) return 'stats';
+    if (path.startsWith('/api/v1/player/skills')) return 'skills';
+    if (path.startsWith('/api/v1/player')) return 'player';
+    throw new Error('unexpected fetch ' + path);
+  }
+  const win = {
+    document: {
+      getElementById(id) { if (!byId.has(id)) byId.set(id, makeNode()); return byId.get(id); },
+      createElement(t) { return makeNode(t); },
+      createDocumentFragment() { return makeNode('fragment'); },
+      addEventListener() {},
+      visibilityState: 'visible'
+    },
+    fetch(path) {
+      const cfg = db[routeOf(path)];
+      return Promise.resolve({ ok: cfg.ok, status: cfg.status, text: () => Promise.resolve(JSON.stringify(cfg.body)) });
+    },
+    AbortController,
+    EventSource: FakeES,
+    setTimeout(fn, ms) { const id = nextTimerId++; timers.set(id, { fn, ms }); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    setInterval() { return 0; },
+    clearInterval() {}
+  };
+  const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
+
+  dashboard.startApp(win);
+  await settle();
+
+  const bodyEl = byId.get('sessions-body');
+  assert.ok(bodyEl, 'sessions-body element must be referenced by startApp');
+  const rendered = textOf(bodyEl);
+  assert.ok(rendered.includes('4242') && rendered.includes('4343'), 'PIDs rendered: ' + rendered);
+  assert.ok(rendered.includes('3.4.95041') && rendered.includes('3.4.95032'), 'builds rendered');
+  assert.ok(rendered.includes('Blood Moor'), 'area rendered');
+  assert.ok(/320/.test(rendered) && /400/.test(rendered), 'life/maxLife rendered');
+  assert.ok(rendered.includes('<script>evil</script>'), 'game string rendered literally as text');
+  assert.ok(!tagsOf(bodyEl).includes('script') && !tagsOf(bodyEl).includes('img'), 'no elements parsed from game strings');
+  assert.ok(/Lobby/i.test(rendered), 'lobby state rendered for mainPlayer null');
+  assert.match(textOf(byId.get('sessions-count')), /2/);
+
+  db.sessions = { ok: false, status: 503, body: { error: { code: 'sessions_unavailable', message: 'no sessions' } } };
+  for (const fn of (byId.get('btn-refresh').handlers.click || [])) fn();
+  await settle();
+  const after503 = textOf(byId.get('sessions-body'));
+  assert.ok(!after503.includes('Blood Moor') && !after503.includes('4242'), 'stale sessions must be cleared on 503: ' + after503);
+  assert.match(after503, /503|unavailable|No sessions/i);
+  assert.equal(textOf(byId.get('sessions-count')), '0');
 });

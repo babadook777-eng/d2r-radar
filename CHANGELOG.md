@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file.
 
 - Made Windows race-detector CI blocking with an explicit MinGW gcc toolchain instead of silently skipping when gcc is unavailable.
 
+### Added — multi-session HTTP and dashboard surface
+
+- `reader.SessionSnapshot` (`{processId, build, fileVersion, primary, snapshot}`) and optional `service.Worker.Sessions()` forwarding to snapshotters implementing `Sessions() []reader.SessionSnapshot` (`nil` otherwise).
+- `service.Status.lastErrorCode` (`omitempty`), surfaced on `/health` when non-empty: uses an error's safe `ErrorCode() string` on poll failure (fallback `core_read_failed`), clears on healthy success, and sets `no_main_player` on a fresh (`attached:true`, `stale:false`) snapshot with `mainPlayer:null`. `LastError` remains generic.
+- `GET`/`HEAD /api/v1/sessions` returning `{sessions, stale}` with weak ETag / `304` support, or `503 sessions_unavailable` before any sessions exist or when the store lacks `Sessions()` support; documented in OpenAPI (`SessionsResponse`, `SessionSnapshot`, `Snapshot` schemas) and `docs/API.md`.
+- Embedded dashboard Sessions panel polling `/api/v1/sessions` and rendering build, PID, primary badge, character (or lobby), area, life/maxLife, and per-session warning count via `textContent` only; `503` clears displayed session rows while primary dashboard views are unchanged.
+
 ## [1.1.1] — 2026-12-25
 
 ### Changed — complete Battle.net address catalog

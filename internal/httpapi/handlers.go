@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"d2rradar/internal/service"
 )
 
 // Note: this package intentionally never imports internal/reader or winmem.
@@ -39,6 +41,9 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	}
 	if st.ProcessID != 0 {
 		resp["processId"] = st.ProcessID
+	}
+	if st.LastErrorCode != "" {
+		resp["lastErrorCode"] = st.LastErrorCode
 	}
 	if s.build != "" {
 		resp["serviceVersion"] = s.build
@@ -111,6 +116,24 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 		Warnings:   snap.Warnings,
 		Stale:      st.Stale,
 	})
+}
+
+func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
+	sp, ok := s.store.(service.SessionsProvider)
+	if !ok {
+		writeError(w, http.StatusServiceUnavailable, "sessions_unavailable", "per-process sessions are not supported by this store")
+		return
+	}
+	sessions := sp.Sessions()
+	if len(sessions) == 0 {
+		writeError(w, http.StatusServiceUnavailable, "sessions_unavailable", "no session snapshots available yet")
+		return
+	}
+	st := s.store.Status()
+	writeJSONWithETag(w, r, http.StatusOK, struct {
+		Sessions any  `json:"sessions"`
+		Stale    bool `json:"stale"`
+	}{Sessions: sessions, Stale: st.Stale})
 }
 
 func (s *Server) handleUnits(w http.ResponseWriter, r *http.Request) {

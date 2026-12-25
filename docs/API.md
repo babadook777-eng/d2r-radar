@@ -91,9 +91,9 @@ Checks run in a fixed order on native routes, which determines which error wins 
 1. `Cache-Control` and `X-Content-Type-Options` are set; `HEAD` body suppression is enabled.
 2. **Host allowlist** → `403 forbidden_host`.
 3. **Method check** (`GET` or `HEAD`) → `405 method_not_allowed` (so `POST` to an unknown API path returns `405`, not `404`).
-4. **Route match** inside the native router → `404 not_found` for any path not in the ten native routes below (`/health/` or `/api/v1` return `404`).
+4. **Route match** inside the native router → `404 not_found` for any path not in the eleven native routes below (`/health/` or `/api/v1` return `404`).
 5. **Query parameter validation** on `/api/v1/snapshot` and `/api/v1/units` → `400` before checking whether a snapshot exists (an invalid `limit`, `types`, `type`, `activeOnly`, or `corpses` returns `400` even before game attach). Player endpoints, `/health`, `/api/v1/profile`, `/api/v1/catalog`, `/api/v1/events`, and `/api/v1/openapi.json` ignore unknown query parameters and do not validate filter parameters.
-6. **Snapshot availability** on `/api/v1/snapshot`, `/api/v1/units`, and `/api/v1/player*` → `503 snapshot_unavailable` if no snapshot has ever been published.
+6. **Snapshot availability** on `/api/v1/snapshot`, `/api/v1/units`, and `/api/v1/player*` → `503 snapshot_unavailable` if no snapshot has ever been published; on `/api/v1/sessions` → `503 sessions_unavailable` when no sessions exist or the store has no multi-session support.
 7. **Main-player presence** on `/api/v1/player*` (after snapshot availability) → `404 player_not_found` if the stored snapshot's `mainPlayer` is `null`.
 
 On `/api/v1/events`, SSE stream admission additionally enforces the concurrent stream cap (default **8** concurrent streaming clients) and returns `429 sse_client_limit` when exceeded.
@@ -106,7 +106,7 @@ Endpoints **with** weak ETag support:
 
 - `/api/v1/profile` (ETag precomputed once per configured profile at server construction)
 - `/api/v1/catalog` (ETag precomputed once per configured catalog over the compacted identity JSON bytes)
-- `/api/v1/snapshot`, `/api/v1/units`, `/api/v1/player`, `/api/v1/player/stats`, `/api/v1/player/skills` (ETag computed over the exact serialized response bytes for the current request, including active filters and `stale` status at request time)
+- `/api/v1/snapshot`, `/api/v1/sessions`, `/api/v1/units`, `/api/v1/player`, `/api/v1/player/stats`, `/api/v1/player/skills` (ETag computed over the exact serialized response bytes for the current request, including active filters and `stale` status at request time)
 
 Endpoints **without** ETag support: `/health`, `/api/v1/events`, and `/api/v1/openapi.json` (sending `If-None-Match` to them is ignored and they return `200` normally).
 
@@ -160,7 +160,7 @@ Additional lifecycle rules:
 
 - `/health`, `/api/v1/profile`, `/api/v1/catalog`, `/api/v1/openapi.json`, and `/api/v1/events` return `200` independently of game attachment (`/health` `status` is `"ok"` iff `attached && !stale`, else `"degraded"`). `/health` staying HTTP `200` with `"degraded"` means the HTTP daemon is up, not that game data is fresh.
 - On a failed poll, the reader's process handle is closed and `lastSuccess` is not advanced, so the next poll reattaches from scratch and verifies module identity fail-closed via Toolhelp `SizeOfImage` (`module SizeOfImage mismatch` on mismatch, after process-name or `-pid` selection). Every poll performs a core UnitTable read preflight so an unreadable stale handle cannot publish an empty `stale:false` snapshot.
-- Raw worker/attach errors are never returned over HTTP. `/health.lastError` is always either `null` or the fixed string `"game data unavailable"`.
+- Raw worker/attach errors are never returned over HTTP. `/health.lastError` is always either `null` or the fixed string `"game data unavailable"`. `/health.lastErrorCode` (omitted when empty) carries only a stable machine code: a non-empty `ErrorCode() string` from a coded worker error, `core_read_failed` on uncoded failures, or `no_main_player` when a poll succeeded (`attached:true`, `stale:false`, `lastError:""`) with `mainPlayer:null`; it clears on a healthy in-game poll.
 - `stale:true` on HTTP responses is copied from the current worker status **at request time** (it is not stored inside the immutable snapshot itself). Consumers must treat stale snapshots as historical observations and never as live truth.
 
 ## Endpoints overview
@@ -171,6 +171,7 @@ Additional lifecycle rules:
 | `GET`/`HEAD /api/v1/profile` | None (unknown ignored) | `ProfileInfo` | `304`, `403`, `405` | Weak |
 | `GET`/`HEAD /api/v1/catalog` | None (headers `Accept-Encoding`, `If-None-Match`) | Catalog JSON object (identity or gzip) | `304`, `403`, `405` | Weak |
 | `GET`/`HEAD /api/v1/snapshot` | `types`, `limit`, `activeOnly`, `corpses` | `SnapshotResponse` | `304`, `400`, `403`, `405`, `503` | Weak |
+| `GET`/`HEAD /api/v1/sessions` | None (unknown ignored) | `SessionsResponse` | `304`, `403`, `405`, `503` (`sessions_unavailable`) | Weak |
 | `GET`/`HEAD /api/v1/units` | `type` (**required**), `limit`, `activeOnly`, `corpses` | `UnitsResponse` | `304`, `400`, `403`, `405`, `503` | Weak |
 | `GET`/`HEAD /api/v1/player` | None (unknown ignored) | `PlayerResponse` | `304`, `403`, `404`, `405`, `503` | Weak |
 | `GET`/`HEAD /api/v1/player/stats` | None (unknown ignored) | `PlayerStatsResponse` | `304`, `403`, `404`, `405`, `503` | Weak |
@@ -214,6 +215,7 @@ Example (healthy attached worker; diagnostic values change over time):
 | `lastSuccess` | string (RFC3339Nano, UTC) | `null` until first success | Timestamp when the worker last completed a successful snapshot publication. Retained (not cleared) after later failures. |
 | `stale` | boolean | Always present | `true` when no fresh game data is available: initially `true`, `false` after a successful poll, and back to `true` after a failed poll. |
 | `lastError` | string | `null` or string | `null` at initial startup and after a successful poll; `"game data unavailable"` after a failed poll. Never contains file paths, handles, or raw OS errors. |
+| `lastErrorCode` | string | **Omitted** when empty (`omitempty`) | Safe coded status: non-empty `ErrorCode()` of a failed poll, `core_read_failed` otherwise on poll failure, or `no_main_player` on a successful poll with `mainPlayer:null`. |
 | `pollsTotal` | integer (`uint64`) | Always present (non-null) | Total completed poll attempts recorded by this worker (increments on both success and failure, starting from 0 at daemon start; attempts canceled by shutdown or finishing after close are not counted). |
 | `pollFailuresTotal` | integer (`uint64`) | Always present (non-null) | Number of poll attempts in `pollsTotal` that returned an error. Equals `pollsTotal` minus successful polls. |
 | `reattachesTotal` | integer (`uint64`) | Always present (non-null) | Successful reattachments **after** an earlier attach: increments when a poll succeeds while previously `everAttached` and either previous `attached` was `false` (reattach after failure) or the reported target PID changed to a different nonzero PID while continuously attached. Initial successful attach does not increment this counter. |
@@ -393,6 +395,25 @@ Example response (type `1` with no matching non-corpse monsters):
 | `stale` | boolean | Worker `stale` flag at request time. |
 | `units` | array of `Unit` | Matching units sorted by `unitId`, `x`, `y`, `name`, truncated to `limit`. Always an array (`[]` when `returned` is `0`). |
 
+### `GET /api/v1/sessions` — `SessionsResponse`
+
+Returns the immutable per-process `SessionSnapshot` list published by a multi-session store (`MultiReader` / `Worker.Sessions()`), alongside the worker's current `stale` flag. It supports weak `ETag` + `If-None-Match`/`304` and `GET`/`HEAD` (`HEAD` returns the same headers/status with an empty body) and never triggers game memory reads itself.
+
+- Returns `503` with code `sessions_unavailable` when the store does **not** implement `Sessions()`, or when `Sessions()` is currently empty (no session snapshots yet). Unlike `/api/v1/snapshot`, no earlier retained snapshot is substituted.
+- `SessionsProvider` is an optional interface; plain single-snapshot stores and stores without session support are handled safely and return `503` rather than erroring or returning `null`.
+
+`SessionsResponse` fields: `sessions` (non-null array of `SessionSnapshot`) and `stale` (boolean, current worker stale state at request time). Each `SessionSnapshot` contains:
+
+| Field | JSON type | Description |
+| --- | --- | --- |
+| `processId` | integer (`uint32`) | OS process ID of this session's D2R client. |
+| `build` | string | Full game build string selected for this session. |
+| `fileVersion` | string | PE `StringFileInfo` `FileVersion` for this session's profile. |
+| `primary` | boolean | `true` for the primary session that backs `/api/v1/snapshot`; unchanged by this endpoint. |
+| `snapshot` | `Snapshot` object | Full nested snapshot for this process (`snapshotId`, `capturedAt`, `build`, `client`, `mainPlayer` (`null` in lobby), `units`, `warnings`); `snapshot.warnings.length` is the per-session warning count. |
+
+The dashboard polls `/api/v1/sessions` alongside `/health` and renders a responsive Sessions panel (PID, build, primary badge, character name or Lobby, area, life/maxLife, per-session warning count). Game strings are inserted with `textContent` only (never HTML-parsed), and a `503` response clears previously displayed session rows.
+
 ### Player endpoints: `GET /api/v1/player`, `/api/v1/player/stats`, `/api/v1/player/skills`
 
 All three return focused views of the current `mainPlayer` from the latest stored snapshot. They never trigger a memory read, never accept filter parameters (unknown query parameters are ignored), and support weak ETag + `If-None-Match`/`304` on `200` responses.
@@ -467,9 +488,9 @@ Returns the OpenAPI **3.0.3** specification (`200 OK`, `Content-Type: applicatio
 Key facts about the served document:
 
 - `info.title` is `"d2rradar local read-only API"`, `info.version` is `"1.2.0"`, and `servers` contains `[{"url": "/"}]`.
-- Native paths in `paths`: `/health`, `/api/v1/profile`, `/api/v1/catalog`, `/api/v1/snapshot`, `/api/v1/units`, `/api/v1/player`, `/api/v1/player/stats`, `/api/v1/player/skills`, `/api/v1/events`, `/api/v1/openapi.json`. The web dashboard (`/`) and `/docs` page are host-level mounts, not native API operations in this document.
-- Operation IDs: `getHealth`, `getProfile`, `getCatalog`, `getSnapshot`, `getUnits`, `getPlayer`, `getPlayerStats`, `getPlayerSkills`, `getEvents`, `getOpenAPI`, each with a matching `...Head` operation ID (`getHealthHead`, etc.) on `head`. The SSE `head` operation returns empty `200` headers without streaming.
-- `components.schemas` covers base and expanded types: `Error`, `ErrorResponse`, `Health`, `ProfileInfo`, `Hover`, `Client`, `Stat`, `Skill`, `Unit`, `SnapshotResponse`, `UnitsResponse`, `PlayerResponse`, `PlayerStatsResponse`, `PlayerSkillsResponse`, and the nested DTO components `Item`, `StateInfo`, `SkillRef`, `CorpseInfo`, `MercenaryInfo`, `MercUnitInfo`, `QuestState`, `WaypointData`, `RosterMember`, `KeyBinding`, and `HotbarSlot`.
+- Native paths in `paths`: `/health`, `/api/v1/profile`, `/api/v1/catalog`, `/api/v1/snapshot`, `/api/v1/sessions`, `/api/v1/units`, `/api/v1/player`, `/api/v1/player/stats`, `/api/v1/player/skills`, `/api/v1/events`, `/api/v1/openapi.json`. The web dashboard (`/`) and `/docs` page are host-level mounts, not native API operations in this document.
+- Operation IDs: `getHealth`, `getProfile`, `getCatalog`, `getSnapshot`, `getSessions`, `getUnits`, `getPlayer`, `getPlayerStats`, `getPlayerSkills`, `getEvents`, `getOpenAPI`, each with a matching `...Head` operation ID (`getHealthHead`, etc.) on `head`. The SSE `head` operation returns empty `200` headers without streaming.
+- `components.schemas` covers base and expanded types: `Error`, `ErrorResponse`, `Health`, `ProfileInfo`, `Hover`, `Client`, `Stat`, `Skill`, `Unit`, `Snapshot`, `SnapshotResponse`, `SessionsResponse`, `SessionSnapshot`, `UnitsResponse`, `PlayerResponse`, `PlayerStatsResponse`, `PlayerSkillsResponse`, `Status`, and the nested DTO components `Item`, `StateInfo`, `SkillRef`, `CorpseInfo`, `MercenaryInfo`, `MercUnitInfo`, `QuestState`, `WaypointData`, `RosterMember`, `KeyBinding`, and `HotbarSlot`.
 - **OpenAPI `nullable` vs wire `omitempty`:** OpenAPI marks pointer fields (such as `leftSkill`, `corpse`, `mercenary`, `waypoints`, `mapSeed`, `Item.stackQuantity`) as `nullable: true` and leaves `omitempty` fields out of `required`. On the wire, Go's `omitempty` **omits** the key rather than emitting `null` for those optional fields; required pointer fields without `omitempty` (`Client.ping/fps/expansion/legacyGraphics`, `SnapshotResponse.mainPlayer`, `Health.lastSuccess/lastError`) serialize as `null` when nil. Write clients that accept either omitted or `null` for optional fields.
 - Non-`200`/`304` responses in the spec reference `ErrorResponse`. `If-None-Match`, `Accept-Encoding`, and response `ETag`/`Vary`/`Content-Encoding` headers are documented on their respective operations.
 
@@ -1138,13 +1159,14 @@ Safe public error object. Never includes local file paths, OS handle numbers, ra
 | `400` | `invalid_active_only` | `"activeOnly must be true or false"` | `activeOnly` not exact `true`/`false` (or repeated/empty) on `/snapshot` or `/units`. | Checked before `503`. |
 | `400` | `invalid_corpses` | `"corpses must be true or false"` | `corpses` not exact `true`/`false` (or repeated/empty) on `/snapshot` or `/units`. | Checked before `503`. |
 | `403` | `forbidden_host` | `"request host is not allowed"` | `Host` header missing, non-loopback, malformed, or wrong port. Checked first on every native route/method. | JSON `ErrorResponse`. |
-| `404` | `not_found` | `"route not found"` | Path is not one of the ten native routes (`/health`, `/api/v1/profile`, `/api/v1/catalog`, `/api/v1/snapshot`, `/api/v1/units`, `/api/v1/player`, `/api/v1/player/stats`, `/api/v1/player/skills`, `/api/v1/events`, `/api/v1/openapi.json`) inside the native API handler. | JSON `ErrorResponse`. Host-level `/` static mounts and `/docs` are outside this route switch. |
+| `404` | `not_found` | `"route not found"` | Path is not one of the eleven native routes (`/health`, `/api/v1/profile`, `/api/v1/catalog`, `/api/v1/snapshot`, `/api/v1/sessions`, `/api/v1/units`, `/api/v1/player`, `/api/v1/player/stats`, `/api/v1/player/skills`, `/api/v1/events`, `/api/v1/openapi.json`) inside the native API handler. | JSON `ErrorResponse`. Host-level `/` static mounts and `/docs` are outside this route switch. |
 | `404` | `player_not_found` | `"main player is not present in the stored snapshot"` | `/api/v1/player`, `/api/v1/player/stats`, or `/api/v1/player/skills` when a snapshot exists (`snap != nil`) but `snap.MainPlayer == nil` (after query/host/method checks; `If-None-Match` never turns this into `304`). | JSON `ErrorResponse`. |
 | `405` | `method_not_allowed` | `"method not allowed; use GET or HEAD"` | Method is not `GET` or `HEAD` (including `OPTIONS` and `POST` to unknown native paths). | Header `Allow: GET, HEAD` set. |
 | `500` | `encode_error` | `"response encoding failed"` | Defensive path in `writeJSONWithETag` if `json.Marshal` fails on response DTO (standard DTO types do not fail encoding in normal operation). | Not listed among normal OpenAPI codes; handled like other errors. |
 | `429` | `sse_client_limit` | See note below | `GET /api/v1/events` when the default maximum of **8** concurrent SSE streams is already active. | Returned as JSON `ErrorResponse` **before** SSE stream headers start; slot frees on disconnect/failure/shutdown. |
 | `500` | `stream_unsupported` | `"streaming is not supported"` | `/api/v1/events` on a non-standard embedding `ResponseWriter` lacking `http.Flusher` (standard Go HTTP server implements it). | Before stream starts. |
 | `503` | `snapshot_unavailable` | `"no snapshot available yet"` | `/api/v1/snapshot`, `/api/v1/units`, or any `/api/v1/player*` endpoint requested with valid parameters before **any** snapshot has ever been published. | Once at least one snapshot exists, stale data is served with `200` (or `404 player_not_found` on `/player*` if retained `mainPlayer` is `null`). |
+| `503` | `sessions_unavailable` | Store-dependent safe message | `/api/v1/sessions` when the store lacks `Sessions()` support or no per-session snapshots have been published yet. | Never serves stale session entries as fresh; retry after attach. |
 
 Notes on status behavior:
 

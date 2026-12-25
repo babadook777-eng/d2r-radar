@@ -313,6 +313,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleCatalog(w, r)
 	case "/api/v1/snapshot":
 		s.handleSnapshot(w, r)
+	case "/api/v1/sessions":
+		s.handleSessions(w, r)
 	case "/api/v1/units":
 		s.handleUnits(w, r)
 	case "/api/v1/player":

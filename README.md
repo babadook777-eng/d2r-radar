@@ -101,6 +101,7 @@ Base URL: `http://127.0.0.1:8765`
 | `/api/v1/profile` | Sanitized runtime-profile identity |
 | `/api/v1/catalog` | Complete offsets, layouts, AOBs, and evidence catalog |
 | `/api/v1/snapshot` | Client, main player, units, warnings, and capture metadata |
+| `/api/v1/sessions` | Per-process session snapshots (build, PID, fileVersion, primary, nested snapshot); `503 sessions_unavailable` until available |
 | `/api/v1/units?type=1` | Units of one type with filtering, sorting, and limits |
 | `/api/v1/player` | Main player with all available extended data |
 | `/api/v1/player/stats` | Full stat records and normalized `statValues` |
@@ -167,6 +168,7 @@ Key distinctions:
 - `skills` is keyed by native skill ID; `skillList` contains the same entries with names, sorted by ID.
 - `mainPlayer` is the authoritative local-player projection. Do not guess it by scanning type-0 units.
 - `stale:true` means the last successful snapshot is retained after a later polling failure.
+- `/health` also omits or exposes `lastErrorCode` (safe codes only: coded reader error codes, `core_read_failed`, or `no_main_player` on a fresh lobby snapshot). Multi-session builds serve `/api/v1/sessions` (`{sessions:[...], stale}` with weak ETag) and show a dashboard Sessions panel; single-snapshot stores return `503 sessions_unavailable` there.
 - Missing optional fields and `warnings` describe unavailable reads; they do not prove an in-game value is zero.
 
 Complete DTO tables: [docs/API.md](docs/API.md). Native layouts and pointer chains: [docs/STRUCTURES.md](docs/STRUCTURES.md).

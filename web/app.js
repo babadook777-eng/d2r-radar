@@ -17,6 +17,7 @@
   var API = {
     health: '/health',
     snapshot: '/api/v1/snapshot?types=0,1&limit=1024',
+    sessions: '/api/v1/sessions',
     player: '/api/v1/player',
     stats: '/api/v1/player/stats',
     skills: '/api/v1/player/skills',
@@ -521,6 +522,48 @@
     return out;
   }
 
+  function sessionSummaries(sessions) {
+    if (!Array.isArray(sessions)) return [];
+    var out = [];
+    for (var i = 0; i < sessions.length; i++) {
+      var s = sessions[i];
+      if (!isObj(s)) continue;
+      var snap = isObj(s.snapshot) ? s.snapshot : {};
+      var main = isObj(snap.mainPlayer) ? snap.mainPlayer : null;
+      var pid = num(s.processId);
+      var build = typeof s.build === 'string' && s.build.trim() !== ''
+        ? s.build
+        : (typeof snap.build === 'string' && snap.build !== '' ? snap.build : '—');
+      var character = 'Lobby';
+      var area = '—';
+      var lifeText = '—';
+      if (main) {
+        if (typeof main.name === 'string' && main.name.trim() !== '') character = main.name;
+        else if (num(main.unitId) !== null) character = 'Player #' + String(Math.trunc(main.unitId));
+        else character = 'Character';
+        if (typeof main.areaName === 'string' && main.areaName.trim() !== '') area = main.areaName;
+        else if (num(main.area) !== null && main.area > 0) area = 'Area ' + String(Math.trunc(main.area));
+        if (num(main.life) !== null && num(main.maxLife) !== null) {
+          lifeText = formatNumber(main.life) + ' / ' + formatNumber(main.maxLife);
+        } else if (num(main.life) !== null) {
+          lifeText = formatNumber(main.life);
+        }
+      }
+      out.push({
+        processId: pid === null ? null : Math.trunc(pid),
+        pidText: pid === null ? '—' : String(Math.trunc(pid)),
+        build: build,
+        primary: s.primary === true,
+        inLobby: !main,
+        character: character,
+        area: area,
+        lifeText: lifeText,
+        warningCount: Array.isArray(snap.warnings) ? snap.warnings.length : 0
+      });
+    }
+    return out;
+  }
+
   function parseSnapshotEvent(raw) {
     var data = raw;
     if (typeof raw === 'string') {
@@ -635,6 +678,7 @@
       'client-ingame', 'client-ping', 'client-fps', 'snapshot-id', 'client-gfx', 'status-note',
       'client-menus-details', 'client-details-body', 'char-source', 'char-body',
       'warn-count', 'warn-body', 'core-attrs', 'resists', 'useful-stats',
+      'sessions-count', 'sessions-body', 'sessions-foot',
       'all-stats-summary', 'all-stats-body', 'effects-count', 'effects-body',
       'skill-query', 'skill-sort', 'skill-nonzero', 'skills-count', 'skills-body', 'skills-foot',
       'mon-hide-corpses', 'mon-radius', 'mon-sort', 'mon-query', 'mon-count', 'mon-body', 'mon-foot'
@@ -648,6 +692,8 @@
       snapshot: null,
       snapshotError: '',
       snapshotUnavailable: false,
+      sessions: [],
+      sessionsError: '',
       lastUpdateAt: null,
       extras: createExtrasState(),
       lastPollSnapshotAt: 0,
@@ -825,7 +871,21 @@
         });
       }
 
-      return Promise.all([healthP, snapP]).then(function () {
+      var sessionsP = flight.run('sessions', function () {
+        return fetchJSON(API.sessions, TIMING.fetchTimeoutMs).then(function (data) {
+          state.sessions = sessionSummaries(isObj(data) ? data.sessions : null);
+          state.sessionsError = '';
+        }).catch(function (err) {
+          if (err && err.status === 503) {
+            state.sessions = [];
+            state.sessionsError = '';
+          } else {
+            state.sessionsError = fmtErr(err);
+          }
+        });
+      });
+
+      return Promise.all([healthP, snapP, sessionsP]).then(function () {
         return pollExtras(forceExtras === true);
       }).catch(function () {
         // Handlers above already capture expected errors; never let the loop die.
@@ -1293,8 +1353,46 @@
       setText(ui['mon-foot'], foot);
     }
 
+    function renderSessions() {
+      var rows = state.sessions || [];
+      setText(ui['sessions-count'], String(rows.length));
+      setText(ui['sessions-foot'], state.sessionsError ? ('Sessions endpoint error: ' + state.sessionsError) : '');
+      if (!rows.length) {
+        ui['sessions-body'].replaceChildren(emptyMsg(
+          state.sessionsError ? 'Sessions unavailable: ' + state.sessionsError : 'No sessions available yet (503 sessions_unavailable or waiting for first multi-session snapshot).'
+        ));
+        return;
+      }
+      var table = make('table', 'data-table compact');
+      var thead = make('thead');
+      var hr = make('tr');
+      ['PID', 'Build', 'Primary', 'Character', 'Area', 'Life', 'Warnings'].forEach(function (label, idx) {
+        hr.appendChild(make('th', idx === 6 ? 'num' : '', label));
+      });
+      thead.appendChild(hr);
+      table.appendChild(thead);
+      var tbody = make('tbody');
+      rows.forEach(function (r) {
+        var tr = make('tr');
+        tr.appendChild(make('td', 'mono', r.pidText));
+        tr.appendChild(make('td', 'mono', r.build));
+        var primaryCell = make('td');
+        if (r.primary) primaryCell.appendChild(make('span', 'badge badge-ok', 'Primary'));
+        else primaryCell.appendChild(make('span', 'muted', '—'));
+        tr.appendChild(primaryCell);
+        tr.appendChild(make('td', '', r.character));
+        tr.appendChild(make('td', '', r.area));
+        tr.appendChild(make('td', 'mono', r.lifeText));
+        tr.appendChild(make('td', 'num', String(r.warningCount)));
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      ui['sessions-body'].replaceChildren(table);
+    }
+
     function render() {
       renderStatus();
+      renderSessions();
       var resolved = resolveCharacter(state.snapshot, state.extras);
       var unit = resolved.unit;
       renderCharacter(unit, resolved.source);
@@ -1372,6 +1470,7 @@
     normalizeStateList: normalizeStateList,
     selectUsefulStats: selectUsefulStats,
     parseSnapshotEvent: parseSnapshotEvent,
+    sessionSummaries: sessionSummaries,
     computeStatusModel: computeStatusModel,
     createSingleFlight: createSingleFlight,
     startApp: startApp

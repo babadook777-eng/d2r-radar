@@ -345,6 +345,13 @@ func schemaRequiredStrings(schemas map[string]any, name string) []string {
 
 func assertValueMatchesSchema(t *testing.T, schemas map[string]any, schema map[string]any, value any, path string) {
 	t.Helper()
+	if value == nil {
+		if schema["nullable"] == true {
+			return
+		}
+		t.Errorf("%s is null but schema is not nullable (%v)", path, schema["type"])
+		return
+	}
 	if ref, ok := schema["$ref"].(string); ok {
 		name := strings.TrimPrefix(ref, "#/components/schemas/")
 		target, ok := schemas[name].(map[string]any)
@@ -352,13 +359,6 @@ func assertValueMatchesSchema(t *testing.T, schemas map[string]any, schema map[s
 			t.Fatalf("%s unresolved $ref %s", path, ref)
 		}
 		assertValueMatchesSchema(t, schemas, target, value, path+"->"+name)
-		return
-	}
-	if value == nil {
-		if schema["nullable"] == true {
-			return
-		}
-		t.Errorf("%s is null but schema is not nullable (%v)", path, schema["type"])
 		return
 	}
 	switch typ, _ := schema["type"].(string); typ {

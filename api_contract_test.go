@@ -35,6 +35,7 @@ func TestOpenAPIContractsCoverReaderDTOs(t *testing.T) {
 		{"RosterMember", reflect.TypeOf(reader.RosterMember{})},
 		{"KeyBinding", reflect.TypeOf(reader.KeyBinding{})},
 		{"HotbarSlot", reflect.TypeOf(reader.HotbarSlot{})},
+		{"SessionSnapshot", reflect.TypeOf(reader.SessionSnapshot{})},
 		{"Status", reflect.TypeOf(service.Status{})},
 	}
 	for _, tc := range cases {
@@ -145,6 +146,7 @@ func TestOpenAPIModernAPIContracts(t *testing.T) {
 		"PlayerResponse":       {"snapshotId", "capturedAt", "stale", "mainPlayer"},
 		"PlayerStatsResponse":  {"snapshotId", "capturedAt", "stale", "stats", "statValues"},
 		"PlayerSkillsResponse": {"snapshotId", "capturedAt", "stale", "skills", "skillList"},
+		"SessionsResponse":     {"sessions", "stale"},
 	}
 	for name, fields := range expectedSchemas {
 		raw := schemas[name].(map[string]any)
@@ -187,7 +189,7 @@ func TestOpenAPIModernAPIContracts(t *testing.T) {
 		t.Errorf("PlayerSkillsResponse.skills additionalProperties must ref Skill, got %v", skillsMap["additionalProperties"])
 	}
 	errDesc := schemas["Error"].(map[string]any)["properties"].(map[string]any)["code"].(map[string]any)["description"].(string)
-	for _, code := range []string{"snapshot_unavailable", "player_not_found", "invalid_active_only", "invalid_corpses", "forbidden_host", "method_not_allowed", "not_found", "sse_client_limit", "stream_unsupported", "encode_error", "invalid_limit", "invalid_types", "invalid_type"} {
+	for _, code := range []string{"snapshot_unavailable", "sessions_unavailable", "player_not_found", "invalid_active_only", "invalid_corpses", "forbidden_host", "method_not_allowed", "not_found", "sse_client_limit", "stream_unsupported", "encode_error", "invalid_limit", "invalid_types", "invalid_type"} {
 		if !strings.Contains(errDesc, code) {
 			t.Errorf("Error.code description missing %s", code)
 		}
@@ -207,6 +209,7 @@ func TestOpenAPIModernAPIContracts(t *testing.T) {
 		"/api/v1/units":         {params: []string{"type", "limit", "activeOnly", "corpses", "If-None-Match"}, codes: []string{"200", "304", "400", "403", "405", "500", "503"}, resp200: "UnitsResponse"},
 		"/api/v1/profile":       {params: []string{"If-None-Match"}, codes: []string{"200", "304", "403", "405"}, resp200: "ProfileInfo"},
 		"/api/v1/catalog":       {params: []string{"Accept-Encoding", "If-None-Match"}, codes: []string{"200", "304", "403", "405"}},
+		"/api/v1/sessions":      {params: []string{"If-None-Match"}, codes: []string{"200", "304", "403", "405", "500", "503"}, resp200: "SessionsResponse"},
 		"/api/v1/events":        {codes: []string{"200", "429", "403", "405", "500"}, isEvents: true},
 	}
 	opIDs := map[string]bool{}

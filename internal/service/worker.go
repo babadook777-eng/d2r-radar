@@ -17,6 +17,10 @@ const (
 	PollUnitLimit = 1024
 	// genericLastError is the only refresh error string exposed by the service (never raw process errors).
 	genericLastError = "snapshot refresh failed"
+	// defaultErrorCode is reported when a refresh error exposes no safe coded error code.
+	defaultErrorCode = "core_read_failed"
+	// noMainPlayerCode reports a successful poll whose snapshot has no resolved main player.
+	noMainPlayerCode = "no_main_player"
 )
 
 // Snapshotter captures a read-only snapshot and releases its underlying resources.
@@ -24,6 +28,11 @@ const (
 type Snapshotter interface {
 	Snapshot(ctx context.Context, types []uint32, limit int) (reader.Snapshot, error)
 	Close() error
+}
+
+// SessionsProvider is an optional interface exposing immutable per-process session snapshots.
+type SessionsProvider interface {
+	Sessions() []reader.SessionSnapshot
 }
 
 // Store is the read-only view of published state consumed by presentation layers.
@@ -37,6 +46,7 @@ type Status struct {
 	Attached           bool       `json:"attached"`
 	LastSuccess        *time.Time `json:"lastSuccess"`
 	LastError          string     `json:"lastError"`
+	LastErrorCode      string     `json:"lastErrorCode,omitempty"`
 	Stale              bool       `json:"stale"`
 	ProcessID          uint32     `json:"processId,omitempty"`
 	PollsTotal         uint64     `json:"pollsTotal"`
@@ -94,6 +104,14 @@ func (w *Worker) Start(ctx context.Context) {
 // Snapshot returns the latest immutable published snapshot, or nil if none succeeded yet.
 func (w *Worker) Snapshot() *reader.Snapshot {
 	return w.last.Load()
+}
+
+// Sessions forwards per-process snapshots when the underlying Snapshotter supports them.
+func (w *Worker) Sessions() []reader.SessionSnapshot {
+	if sp, ok := w.s.(SessionsProvider); ok {
+		return sp.Sessions()
+	}
+	return nil
 }
 
 // Status returns a point-in-time copy of worker status.
@@ -181,6 +199,10 @@ func (w *Worker) poll(ctx context.Context) {
 		w.status.Attached = false
 		w.status.Stale = true
 		w.status.LastError = genericLastError
+		w.status.LastErrorCode = defaultErrorCode
+		if ce, ok := err.(interface{ ErrorCode() string }); ok && ce.ErrorCode() != "" {
+			w.status.LastErrorCode = ce.ErrorCode()
+		}
 		w.status.ProcessID = 0
 		return
 	}
@@ -207,5 +229,9 @@ func (w *Worker) poll(ctx context.Context) {
 	w.status.Attached = true
 	w.status.Stale = false
 	w.status.LastError = ""
+	w.status.LastErrorCode = ""
+	if snap.MainPlayer == nil {
+		w.status.LastErrorCode = noMainPlayerCode
+	}
 	w.status.LastSuccess = &now
 }

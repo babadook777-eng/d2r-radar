@@ -14,6 +14,15 @@ type Snapshot struct {
 	Warnings   []string  `json:"warnings"`
 }
 
+// SessionSnapshot is an immutable per-process observation published by a multi-session source.
+type SessionSnapshot struct {
+	ProcessID   uint32   `json:"processId"`
+	Build       string   `json:"build"`
+	FileVersion string   `json:"fileVersion"`
+	Primary     bool     `json:"primary"`
+	Snapshot    Snapshot `json:"snapshot"`
+}
+
 type Client struct {
 	InGame         bool            `json:"inGame"`
 	Ping           *int            `json:"ping"`
