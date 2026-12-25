@@ -11,7 +11,6 @@ d2rradar serves a read-only, loopback-only HTTP API over immutable snapshots pro
   - [OFFSETS_95041.md](OFFSETS_95041.md) — build 95041 global/offset catalog and UI menu byte indices
   - [SOURCES.md](SOURCES.md) — provenance hashes and explicit separation of static, synthetic-test, and live-observed evidence
   - [CLIENTS.md](CLIENTS.md) — dashboard behavior, SSE/browser integration and bundled client examples
-  - [RECOVERY.md](RECOVERY.md) — offline `d2rradar-recover` profile recovery CLI (unrelated to the running HTTP API)
   - [`profiles/schema.json`](../profiles/schema.json) — JSON Schema (Draft 2020-12) for runtime profile files
   - [`profiles/95041.runtime.json`](../profiles/95041.runtime.json) — default runtime profile
   - [`profiles/95041.catalog.json`](../profiles/95041.catalog.json) — full versioned reference catalog served by `/api/v1/catalog`
@@ -32,7 +31,7 @@ d2rradar.exe -profile profiles/95041.runtime.json -catalog profiles/95041.catalo
 | `-character` | `""` | Preferred character name for main-player selection (case-insensitive `EqualFold` match on player records with nonzero `unitId`). |
 | `-interval` | `500ms` | Polling interval of the background worker (Go duration syntax such as `500ms` or `1s`). Non-positive durations fall back to the built-in `500ms` default. |
 
-The daemon starts before D2R if needed. Attachment is lazy and retried on every polling cycle while unattached. Live attach validates module `SizeOfImage` from Toolhelp against `profile.sizeOfImage` (`0x279b000`) fail-closed; `fileVersion` (`"3.4.95041"`) is the profile's expected PE version label surfaced in responses (offline `d2rradar-recover` also enforces the PE `FileVersion` string token on disk). Positional arguments and unknown flags fail startup.
+The daemon starts before D2R if needed. Attachment is lazy and retried on every polling cycle while unattached. Live attach validates module `SizeOfImage` from Toolhelp against `profile.sizeOfImage` (`0x279b000`) fail-closed; `fileVersion` (`"3.4.95041"`) is the profile's expected PE version label surfaced in responses. Positional arguments and unknown flags fail startup.
 
 ### Web mounts outside the native route table
 

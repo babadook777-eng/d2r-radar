@@ -45,7 +45,7 @@ test('selectMonsters filters corpses, distance and query, sorts by distance, bou
   assert.equal(base.hiddenCorpses, 1);
   assert.equal(base.items[0].unit.unitId, 3);
   assert.equal(base.items[0].label, 'Corpsefire');
-  assert.equal(base.items[1].label, 'Монстр #10');
+  assert.equal(base.items[1].label, 'Monster #10');
 
   const radius = dashboard.selectMonsters(units, main, { hideCorpses: false, maxDistance: '15' });
   assert.equal(radius.items.length, 2);
@@ -111,7 +111,7 @@ test('normalizeStateList handles unavailable, empty and object/string/number ent
   assert.equal(empty.items.length, 0);
   const mixed = dashboard.normalizeStateList({ stateList: ['Blessed Hammer', 4, { id: 7, duration: 120 }] });
   assert.equal(mixed.items.length, 3);
-  assert.equal(mixed.items[1].label, 'Эффект #4');
+  assert.equal(mixed.items[1].label, 'Effect #4');
   assert.match(mixed.items[2].detail, /120/);
 });
 
@@ -129,14 +129,14 @@ test('parseSnapshotEvent accepts direct, wrapped and nested event payloads safel
   assert.equal(dashboard.parseSnapshotEvent({ heartbeat: 1 }), null);
 });
 
-test('computeStatusModel exposes attach, stale, degraded and unavailable states in Russian', () => {
+test('computeStatusModel exposes attach, stale, degraded and unavailable states in English', () => {
   const fresh = dashboard.computeStatusModel({ health: { attached: true, stale: false }, snapshot: { stale: false } });
-  assert.equal(fresh.staleText, 'Данные: свежие');
+  assert.equal(fresh.staleText, 'Data: fresh');
   const stale = dashboard.computeStatusModel({ health: { attached: false, stale: true }, snapshot: { stale: true } });
-  assert.match(stale.staleText, /устарели/);
+  assert.match(stale.staleText, /stale/);
   const unavail = dashboard.computeStatusModel({ health: { attached: false, stale: true }, snapshotUnavailable: true });
   assert.match(unavail.note, /503/);
-  const failed = dashboard.computeStatusModel({ healthError: 'Сеть недоступна' });
+  const failed = dashboard.computeStatusModel({ healthError: 'Network unavailable' });
   assert.equal(failed.apiTone, 'bad');
 });
 
@@ -354,28 +354,28 @@ test('startApp integration: extras track snapshot, clear on 404 and never render
 
   // SSE pushes a newer snapshot: extras from snapshot 1 must not merge or linger in source.
   sources[0].emitSnapshot({ snapshotId: 2, stale: false, mainPlayer: { unitId: 7, name: 'Alpha', life: 401, statValues: { strength: 21 } }, units: [], warnings: [] });
-  assert.equal(sourceEl.textContent, 'источник: snapshot.mainPlayer');
+  assert.equal(sourceEl.textContent, 'source: snapshot.mainPlayer');
 
   // Next poll returns 200 extras stamped with old snapshot 1 plus 404 player/stats: still ignored.
   await runPoll();
-  assert.equal(sourceEl.textContent, 'источник: snapshot.mainPlayer');
+  assert.equal(sourceEl.textContent, 'source: snapshot.mainPlayer');
 
   // Now matching-snapshot stats arrive and merge, then a 404 on refresh clears them.
   db.stats = { ok: true, status: 200, body: { snapshotId: 2, statValues: { strength: 60 } } };
   db.player = { ok: false, status: 404, body: { error: { code: 'player_not_found', message: 'none' } } };
   await clickRefresh();
-  assert.equal(sourceEl.textContent, 'источник: snapshot.mainPlayer + /player/stats');
+  assert.equal(sourceEl.textContent, 'source: snapshot.mainPlayer + /player/stats');
 
   db.stats = { ok: false, status: 404, body: { error: { code: 'player_not_found', message: 'none' } } };
   await clickRefresh();
-  assert.equal(sourceEl.textContent, 'источник: snapshot.mainPlayer');
+  assert.equal(sourceEl.textContent, 'source: snapshot.mainPlayer');
 
   // Lobby transition: mainPlayer null -> UI shows no character even if stale player extras respond 200.
   db.player = { ok: true, status: 200, body: { snapshotId: 2, mainPlayer: { unitId: 99, name: 'Ghost', life: 100 } } };
   db.stats = { ok: true, status: 200, body: { snapshotId: 2, statValues: { strength: 999 } } };
   sources[0].emitSnapshot({ snapshotId: 3, stale: false, mainPlayer: null, units: [], warnings: [] });
-  assert.equal(sourceEl.textContent, 'источник: нет данных');
+  assert.equal(sourceEl.textContent, 'source: no data');
   await clickRefresh();
-  assert.equal(sourceEl.textContent, 'источник: нет данных');
+  assert.equal(sourceEl.textContent, 'source: no data');
   assert.match(textOf(bodyEl), /mainPlayer = null/);
 });

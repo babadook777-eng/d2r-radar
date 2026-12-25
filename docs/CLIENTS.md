@@ -6,7 +6,7 @@ Default base URL used below: `http://127.0.0.1:8765` (override `-listen` on `d2r
 
 ## 1. Built-in dashboard (`/`)
 
-Open `http://127.0.0.1:8765/` in a browser on the same Windows machine. The dashboard is embedded in the binary (`go:embed` in package `web`), uses relative asset URLs (`./styles.css`, `./app.js`), loads no third-party scripts/fonts/CDNs, and makes requests **only to the same origin**. The UI text is in Russian.
+Open `http://127.0.0.1:8765/` in a browser on the same Windows machine. The dashboard is embedded in the binary (`go:embed` in package `web`), uses relative asset URLs (`./styles.css`, `./app.js`), loads no third-party scripts/fonts/CDNs, and makes requests **only to the same origin**. The UI text is in English.
 
 ### Routes involved
 
@@ -25,22 +25,22 @@ Open `http://127.0.0.1:8765/` in a browser on the same Windows machine. The dash
 - **SSE first:** when `window.EventSource` is available, the dashboard opens `new EventSource('/api/v1/events')` and listens for `event: snapshot` (plus generic `onmessage` JSON with `snapshotId`/`units`/`stale` or health-like `{status, attached}` objects). `: heartbeat` comment frames are handled by the browser and do not fire JavaScript message callbacks — the dashboard's "last SSE at" timer advances on **snapshot data frames**, not comment heartbeats.
 - **Freshness threshold and fallback:** SSE is considered fresh when connected and the last snapshot frame arrived less than **4.5 s** ago. When SSE is fresh, full HTTP snapshot polls are reconciled only about every **12 s** and cycle checks run on a 5 s cadence. When SSE is absent, closed, or stale, it polls `/health` and `/api/v1/snapshot?types=0,1&limit=1024` roughly every **1.5 s**.
 - **Out-of-order protection:** a polled snapshot with `snapshotId` strictly smaller than the currently held SSE snapshot is discarded rather than regressing the UI.
-- **Reconnect and manual refresh:** when `EventSource` reports a closed state (`readyState === 2`, e.g. server shutdown) or remains inactive, the dashboard schedules its own reconnect with exponential backoff starting at 3 s and capped at 30 s. The **Обновить** (Refresh) button forces an immediate cycle including supplemental player endpoints.
+- **Reconnect and manual refresh:** when `EventSource` reports a closed state (`readyState === 2`, e.g. server shutdown) or remains inactive, the dashboard schedules its own reconnect with exponential backoff starting at 3 s and capped at 30 s. The **Refresh** button forces an immediate cycle including supplemental player endpoints.
 - **Supplemental player endpoints:** `/api/v1/player`, `/api/v1/player/stats`, and `/api/v1/player/skills` are retried after 15 s on success, 20 s on general errors (such as `503`), and 60 s on `404`/`405` (main player not in game / unsupported). Panels fall back to snapshot fields when supplemental data is absent.
-- **Stale and degraded indicators:** `stale:true` from `/health` or snapshot (or `attached:false`) switches the freshness badge to warning tones and inserts an explicit Russian-language warning banner ("данные устарели… последний сохранённый снимок"). `503 snapshot_unavailable` is treated as "no snapshot created yet", not a fatal crash.
+- **Stale and degraded indicators:** `stale:true` from `/health` or snapshot (or `attached:false`) switches the freshness badge to warning tones and inserts an explicit stale-data warning banner. `503 snapshot_unavailable` is treated as "no snapshot created yet", not a fatal crash.
 - **Timeouts and in-flight deduplication:** snapshot/supplemental fetches time out after 6 s and `/health` after 4.5 s via `AbortController`. Concurrent cycles are serialized (`cycleRunning` flag) so slow responses never pile up.
 
 ### Panels and local filters
 
-| Panel (Russian label) | Data source and local filtering |
+| Panel | Data source and local filtering |
 | --- | --- |
-| Header telemetry (`Сборка`, badges, `В игре`, `Ping`, `FPS`, `Графика`) | `health` + snapshot `client` and `build`. Expandable `UI-флаги и hover` lists `inGame`, `expansion`, hover type/id and the sorted list of `client.menus` keys equal to `true` (open/active flags; remember `false` can also mean unread). |
-| Main character (`Главный персонаж`) | `mainPlayer` (shows `mainPlayer = null` explanation when in lobby/no character selected), `name`, `className` (or fallback Russian class-name map for class `0..6` and raw `class` code), `unitId`, vitals and summary. |
-| Warnings (`Предупреждения`) | `snapshot.warnings` (display capped at 64) plus derived client/stale/unavailable notices. |
-| Attributes/resists (`Атрибуты, сопротивления и параметры`) | Reads `statValues` keys: `strength`, `dexterity`, `vitality`, `energy`; `fireResist`, `coldResist`, `lightningResist`, `poisonResist`, `magicResist`; plus defense, attack rating, block/cast/attack/run/hit-recovery rates, `magicFind`, `goldFind`, life/mana steal, unspent points, and `gold`. Collapsible table lists up to 250 `statValues` keys. |
-| Active effects (`Активные эффекты`) | `mainPlayer.stateList` (`{id, name}` entries, up to 96 rendered); displays an explicit notice when `stateList` is absent rather than treating `stateIds` as named states. |
-| Skills (`Навыки`) | `skillList` (or `skills` values fallback), search by skill name or ID string, sort by `level` (descending) or numeric `id`, optional `level > 0` checkbox, display cap 80 rows. |
-| Monsters nearby (`Монстры рядом`) | Filters snapshot `units` to `unitType === 1` (never uses `activeOnly=true` on the server). Client-side checkbox **Скрывать трупы** (hide `isCorpse`, checked by default), Euclidean radius from `mainPlayer` (all / ≤15 / ≤30 / ≤60), sort by distance / `level` / `unitId`, text query matching `name`, `txtFileNo`, or `unitId`. Distance is computed from `unit.x/y` minus `mainPlayer.x/y`. Display cap 150 rows. |
+| Header telemetry (`Build`, badges, `In game`, `Ping`, `FPS`, `Graphics`) | `health` + snapshot `client` and `build`. Expandable `UI flags and hover` lists `inGame`, `expansion`, hover type/id and the sorted list of `client.menus` keys equal to `true` (open/active flags; remember `false` can also mean unread). |
+| Main character | `mainPlayer` (shows an explanation when `mainPlayer = null` in the lobby or when no character is selected), `name`, `className` (or a fallback English class-name map for class `0..6` and the raw `class` code), `unitId`, vitals and summary. |
+| Warnings | `snapshot.warnings` (display capped at 64) plus derived client/stale/unavailable notices. |
+| Attributes, resistances and parameters | Reads `statValues` keys: `strength`, `dexterity`, `vitality`, `energy`; `fireResist`, `coldResist`, `lightningResist`, `poisonResist`, `magicResist`; plus defense, attack rating, block/cast/attack/run/hit-recovery rates, `magicFind`, `goldFind`, life/mana steal, unspent points, and `gold`. Collapsible table lists up to 250 `statValues` keys. |
+| Active effects | `mainPlayer.stateList` (`{id, name}` entries, up to 96 rendered); displays an explicit notice when `stateList` is absent rather than treating `stateIds` as named states. |
+| Skills | `skillList` (or `skills` values fallback), search by skill name or ID string, sort by `level` (descending) or numeric `id`, optional `level > 0` checkbox, display cap 80 rows. |
+| Monsters nearby | Filters snapshot `units` to `unitType === 1` and applies local activity/distance filtering. Client-side **Hide corpses** checkbox (checked by default), Euclidean radius from `mainPlayer` (all / ≤15 / ≤30 / ≤60), sort by distance / `level` / `unitId`, text query matching `name`, `txtFileNo`, or `unitId`. Distance is computed from `unit.x/y` minus `mainPlayer.x/y`. Display cap 150 rows. |
 
 ### Browser security and CORS
 

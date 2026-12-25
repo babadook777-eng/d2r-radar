@@ -46,46 +46,46 @@
   };
 
   var CLASS_NAMES = {
-    0: 'Амазонка',
-    1: 'Волшебница',
-    2: 'Некромант',
-    3: 'Паладин',
-    4: 'Варвар',
-    5: 'Друид',
-    6: 'Ассасин'
+    0: 'Amazon',
+    1: 'Sorceress',
+    2: 'Necromancer',
+    3: 'Paladin',
+    4: 'Barbarian',
+    5: 'Druid',
+    6: 'Assassin'
   };
 
   var CORE_ATTRS = [
-    { key: 'strength', label: 'Сила' },
-    { key: 'dexterity', label: 'Ловкость' },
-    { key: 'vitality', label: 'Телосложение' },
-    { key: 'energy', label: 'Энергия' }
+    { key: 'strength', label: 'Strength' },
+    { key: 'dexterity', label: 'Dexterity' },
+    { key: 'vitality', label: 'Vitality' },
+    { key: 'energy', label: 'Energy' }
   ];
 
   var RESISTS = [
-    { key: 'fireResist', label: 'Огонь' },
-    { key: 'coldResist', label: 'Холод' },
-    { key: 'lightningResist', label: 'Молния' },
-    { key: 'poisonResist', label: 'Яд' },
-    { key: 'magicResist', label: 'Магия', optional: true }
+    { key: 'fireResist', label: 'Fire' },
+    { key: 'coldResist', label: 'Cold' },
+    { key: 'lightningResist', label: 'Lightning' },
+    { key: 'poisonResist', label: 'Poison' },
+    { key: 'magicResist', label: 'Magic', optional: true }
   ];
 
   var USEFUL_STATS = [
-    { key: 'defense', label: 'Защита' },
-    { key: 'attackRating', label: 'Точность атаки' },
-    { key: 'chanceToBlock', label: 'Шанс блока', suffix: '%' },
-    { key: 'fasterCastRate', label: 'Скорость применения', suffix: '%' },
-    { key: 'increasedAttackSpeed', label: 'Скорость атаки', suffix: '%' },
-    { key: 'fasterRunWalk', label: 'Скорость бега', suffix: '%' },
-    { key: 'fasterHitRecovery', label: 'Восстановление от удара', suffix: '%' },
-    { key: 'fasterBlockRate', label: 'Скорость блока', suffix: '%' },
-    { key: 'magicFind', label: 'Находка магических вещей', suffix: '%' },
-    { key: 'goldFind', label: 'Находка золота', suffix: '%' },
-    { key: 'lifeSteal', label: 'Похищение жизни', suffix: '%' },
-    { key: 'manaSteal', label: 'Похищение маны', suffix: '%' },
-    { key: 'statPoints', label: 'Очки атрибутов' },
-    { key: 'skillPoints', label: 'Очки навыков' },
-    { key: 'gold', label: 'Золото в инвентаре' }
+    { key: 'defense', label: 'Defense' },
+    { key: 'attackRating', label: 'Attack Rating' },
+    { key: 'chanceToBlock', label: 'Chance to Block', suffix: '%' },
+    { key: 'fasterCastRate', label: 'Faster Cast Rate', suffix: '%' },
+    { key: 'increasedAttackSpeed', label: 'Attack Speed', suffix: '%' },
+    { key: 'fasterRunWalk', label: 'Run/Walk Speed', suffix: '%' },
+    { key: 'fasterHitRecovery', label: 'Hit Recovery', suffix: '%' },
+    { key: 'fasterBlockRate', label: 'Block Rate', suffix: '%' },
+    { key: 'magicFind', label: 'Magic Find', suffix: '%' },
+    { key: 'goldFind', label: 'Gold Find', suffix: '%' },
+    { key: 'lifeSteal', label: 'Life Steal', suffix: '%' },
+    { key: 'manaSteal', label: 'Mana Steal', suffix: '%' },
+    { key: 'statPoints', label: 'Stat Points' },
+    { key: 'skillPoints', label: 'Skill Points' },
+    { key: 'gold', label: 'Gold in Inventory' }
   ];
 
   function isObj(v) {
@@ -127,11 +127,11 @@
   function formatAge(ms) {
     if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return '';
     var sec = Math.floor(ms / 1000);
-    if (sec < 2) return '(только что)';
-    if (sec < 60) return '(' + sec + ' с назад)';
+    if (sec < 2) return '(just now)';
+    if (sec < 60) return '(' + sec + 's ago)';
     var min = Math.floor(sec / 60);
-    if (min < 60) return '(' + min + ' мин ' + (sec % 60) + ' с назад)';
-    return '(' + Math.floor(min / 60) + ' ч ' + (min % 60) + ' мин назад)';
+    if (min < 60) return '(' + min + 'm ' + (sec % 60) + 's ago)';
+    return '(' + Math.floor(min / 60) + 'h ' + (min % 60) + 'm ago)';
   }
 
   function vitalRatio(cur, max) {
@@ -157,9 +157,9 @@
 
   function monsterLabel(unit) {
     if (isObj(unit) && typeof unit.name === 'string' && unit.name.trim() !== '') return unit.name.trim();
-    if (isObj(unit) && unit.txtFileNo !== undefined && unit.txtFileNo !== null) return 'Монстр #' + String(unit.txtFileNo);
-    if (isObj(unit) && unit.unitId !== undefined) return 'Монстр #' + String(unit.unitId);
-    return 'Монстр';
+    if (isObj(unit) && unit.txtFileNo !== undefined && unit.txtFileNo !== null) return 'Monster #' + String(unit.txtFileNo);
+    if (isObj(unit) && unit.unitId !== undefined) return 'Monster #' + String(unit.unitId);
+    return 'Monster';
   }
 
   function selectMonsters(units, main, opts) {
@@ -437,7 +437,7 @@
   function resolveCharacter(snapshot, extras) {
     var e = extras || {};
     var base = isObj(snapshot) && isObj(snapshot.mainPlayer) ? snapshot.mainPlayer : null;
-    if (!base) return { unit: null, source: 'нет данных' };
+    if (!base) return { unit: null, source: 'no data' };
 
     var playerPayload = extraMatchesBase(snapshot, base, e.player, true) ? e.player : null;
     var statsPayload = extraMatchesBase(snapshot, base, e.stats, false) ? e.stats : null;
@@ -482,7 +482,7 @@
       if (typeof raw === 'string') {
         if (raw.trim() !== '') out.push({ key: 's' + i, label: raw, detail: '' });
       } else if (typeof raw === 'number' && Number.isFinite(raw)) {
-        out.push({ key: 'n' + i, label: 'Эффект #' + Math.trunc(raw), detail: '' });
+        out.push({ key: 'n' + i, label: 'Effect #' + Math.trunc(raw), detail: '' });
       } else if (isObj(raw)) {
         var id = num(raw.id) !== null ? num(raw.id) : num(raw.stateId);
         var name = '';
@@ -493,10 +493,10 @@
             break;
           }
         }
-        var label = name || (id !== null ? 'Эффект #' + Math.trunc(id) : 'Эффект');
+        var label = name || (id !== null ? 'Effect #' + Math.trunc(id) : 'Effect');
         var parts = [];
         if (name && id !== null) parts.push('id ' + Math.trunc(id));
-        if (num(raw.level) !== null) parts.push('ур. ' + Math.trunc(raw.level));
+        if (num(raw.level) !== null) parts.push('lvl ' + Math.trunc(raw.level));
         else if (num(raw.duration) !== null) parts.push('duration ' + raw.duration);
         out.push({ key: 'o' + i, label: label, detail: parts.join(' · ') });
       }
@@ -544,22 +544,22 @@
     if (!snapshot && s.snapshotUnavailable) {
       return {
         apiTone: s.healthError ? 'bad' : 'warn',
-        apiText: s.healthError ? 'Связь: нет ответа API' : 'Связь: API доступен',
-        attachText: attached ? 'Привязка: подключён' : 'Привязка: ожидание',
+        apiText: s.healthError ? 'API: no response' : 'API: available',
+        attachText: attached ? 'Attach: attached' : 'Attach: waiting',
         attachTone: attached ? 'warn' : 'bad',
-        staleText: 'Данные: нет снимка',
+        staleText: 'Data: no snapshot',
         staleTone: 'warn',
-        note: 'Снимок ещё не создан (HTTP 503 snapshot_unavailable): дождитесь первого успешного чтения игры.'
+        note: 'Snapshot not created yet (HTTP 503 snapshot_unavailable): wait for the first successful game read.'
       };
     }
 
     if (s.healthError || s.snapshotError) {
       return {
         apiTone: 'bad',
-        apiText: 'Связь: сбой запросов',
-        attachText: attached === null ? 'Привязка: неизвестно' : (attached ? 'Привязка: подключён' : 'Привязка: нет'),
+        apiText: 'API: request failed',
+        attachText: attached === null ? 'Attach: unknown' : (attached ? 'Attach: attached' : 'Attach: none'),
         attachTone: attached ? 'warn' : 'bad',
-        staleText: snapshot ? 'Данные: архив / устарели' : 'Данные: недоступны',
+        staleText: snapshot ? 'Data: archived / stale' : 'Data: unavailable',
         staleTone: 'warn',
         note: s.healthError || s.snapshotError
       };
@@ -567,45 +567,45 @@
 
     if (apiDown) {
       return {
-        apiTone: 'bad', apiText: 'Связь: нет ответа API',
-        attachText: 'Привязка: —', attachTone: 'muted',
-        staleText: 'Данные: —', staleTone: 'muted', note: 'HTTP API не отвечает.'
+        apiTone: 'bad', apiText: 'API: no response',
+        attachText: 'Attach: —', attachTone: 'muted',
+        staleText: 'Data: —', staleTone: 'muted', note: 'HTTP API is not responding.'
       };
     }
 
     if (snapshot) {
       if (stale || attached === false) {
         return {
-          apiTone: 'ok', apiText: 'Связь: API доступен',
-          attachText: attached === false ? 'Привязка: потеряна' : 'Привязка: подключён',
+          apiTone: 'ok', apiText: 'API: available',
+          attachText: attached === false ? 'Attach: lost' : 'Attach: attached',
           attachTone: attached === false ? 'bad' : 'ok',
-          staleText: 'Данные: устарели', staleTone: 'warn',
-          note: 'Отображается устаревший снимок из последнего успешного чтения. Воркер пытается переподключиться.'
+          staleText: 'Data: stale', staleTone: 'warn',
+          note: 'Showing stale snapshot from the last successful read. The worker is trying to reconnect.'
         };
       }
       if (attached === null) {
         return {
-          apiTone: 'warn', apiText: 'Связь: снимок получен',
-          attachText: 'Привязка: статус /health не получен', attachTone: 'warn',
-          staleText: 'Данные: по снимку', staleTone: 'muted',
-          note: 'Снимок получен, но статус /health временно недоступен.'
+          apiTone: 'warn', apiText: 'API: snapshot received',
+          attachText: 'Attach: /health unavailable', attachTone: 'warn',
+          staleText: 'Data: from snapshot', staleTone: 'muted',
+          note: 'Snapshot received, but /health status is temporarily unavailable.'
         };
       }
       return {
-        apiTone: 'ok', apiText: 'Связь: API доступен',
-        attachText: 'Привязка: подключён', attachTone: 'ok',
-        staleText: 'Данные: свежие', staleTone: 'ok',
-        note: s.sseFresh ? 'Прямой канал SSE /api/v1/events активен.' : 'HTTP-опрос активен; SSE переподключается или не подключён.'
+        apiTone: 'ok', apiText: 'API: available',
+        attachText: 'Attach: attached', attachTone: 'ok',
+        staleText: 'Data: fresh', staleTone: 'ok',
+        note: s.sseFresh ? 'SSE stream /api/v1/events is active.' : 'HTTP polling active; SSE is reconnecting or disconnected.'
       };
     }
 
     return {
       apiTone: health ? 'ok' : 'muted',
-      apiText: health ? 'Связь: API доступен' : 'Связь: проверка…',
-      attachText: attached ? 'Привязка: подключён' : (attached === false ? 'Привязка: нет' : 'Привязка: —'),
+      apiText: health ? 'API: available' : 'API: checking…',
+      attachText: attached ? 'Attach: attached' : (attached === false ? 'Attach: none' : 'Attach: —'),
       attachTone: attached ? 'warn' : (attached === false ? 'bad' : 'muted'),
-      staleText: 'Данные: ожидание', staleTone: 'muted',
-      note: health && health.status === 'degraded' ? 'Демон запущен (degraded), успешного чтения игры ещё не было.' : 'Ожидание первого снимка…'
+      staleText: 'Data: waiting', staleTone: 'muted',
+      note: health && health.status === 'degraded' ? 'Daemon running (degraded); no successful game read yet.' : 'Waiting for first snapshot…'
     };
   }
 
@@ -716,15 +716,15 @@
             throw err;
           }
           if (parsed === null || typeof parsed !== 'object') {
-            var bad = new Error('Некорректный JSON от API');
+            var bad = new Error('Invalid JSON from API');
             bad.status = res.status;
             throw bad;
           }
           return parsed;
         });
       }).catch(function (err) {
-        if (err && err.name === 'AbortError') throw new Error('Таймаут запроса');
-        if (err instanceof TypeError) throw new Error('Сеть недоступна или сервер не отвечает');
+        if (err && err.name === 'AbortError') throw new Error('Request timed out');
+        if (err instanceof TypeError) throw new Error('Network unavailable or server not responding');
         throw err;
       }).finally(function () {
         win.clearTimeout(timer);
@@ -757,7 +757,7 @@
     }
 
     function fmtErr(err) {
-      return err && err.message ? String(err.message) : 'неизвестная ошибка';
+      return err && err.message ? String(err.message) : 'unknown error';
     }
 
     function pollExtras(force) {
@@ -848,7 +848,7 @@
       state.transport.sseHadError = true;
       var delaySec = Math.round(sseRetryMs / 1000);
       state.transport.retryInSec = delaySec;
-      setText(ui['status-note'], reason + ' Переподключение SSE через ' + delaySec + ' с.');
+      setText(ui['status-note'], reason + ' Reconnecting SSE in ' + delaySec + 's.');
       sseReconnectTimer = win.setTimeout(function () {
         sseReconnectTimer = null;
         connectSSE();
@@ -910,7 +910,7 @@
         state.transport.sseState = 'reconnecting';
         // readyState 2 (CLOSED) means native EventSource gave up (e.g. 404/501); 0 keeps retrying itself.
         if (source.readyState === 2) {
-          scheduleSSEReconnect('SSE закрыт сервером.');
+          scheduleSSEReconnect('SSE closed by server.');
           render();
         } else {
           renderStatus();
@@ -924,7 +924,7 @@
       state.sseFresh = state.transport.sseConnected && (now - state.transport.lastSseAt < TIMING.sseFreshMs);
       setText(ui['last-update-age'], state.lastUpdateAt ? formatAge(now - state.lastUpdateAt) : '');
       if (!state.transport.sseConnected && es && es.readyState === 2 && !sseReconnectTimer) {
-        scheduleSSEReconnect('SSE не активен.');
+        scheduleSSEReconnect('SSE inactive.');
       }
       renderStatus();
     }, 1000);
@@ -946,11 +946,11 @@
 
       var sseLive = state.sseFresh;
       if (sseLive) {
-        setBadge(ui['badge-transport'], 'Канал: SSE', 'ok');
+        setBadge(ui['badge-transport'], 'Channel: SSE', 'ok');
       } else if (state.transport.sseHadError || state.transport.sseState === 'reconnecting') {
-        setBadge(ui['badge-transport'], 'Канал: HTTP-опрос (резерв)', 'warn');
+        setBadge(ui['badge-transport'], 'Channel: HTTP poll (fallback)', 'warn');
       } else {
-        setBadge(ui['badge-transport'], 'Канал: опрос / подключение SSE', 'muted');
+        setBadge(ui['badge-transport'], 'Channel: polling / connecting SSE', 'muted');
       }
 
       setText(ui['status-note'], m.note);
@@ -961,11 +961,11 @@
 
       var build = (state.health && state.health.build) || (state.snapshot && state.snapshot.build) || '—';
       var fileVer = (state.health && state.health.fileVersion) || '—';
-      setText(ui['build-line'], 'Сборка: ' + build + ' · Версия файла: ' + fileVer + (state.health && state.health.serviceVersion ? ' · API ' + state.health.serviceVersion : ''));
+      setText(ui['build-line'], 'Build: ' + build + ' · File version: ' + fileVer + (state.health && state.health.serviceVersion ? ' · API ' + state.health.serviceVersion : ''));
 
       var client = state.snapshot && isObj(state.snapshot.client) ? state.snapshot.client : null;
-      setText(ui['client-ingame'], client ? (client.inGame ? 'да' : 'нет') : '—');
-      setText(ui['client-ping'], client && num(client.ping) !== null ? client.ping + ' мс' : '—');
+      setText(ui['client-ingame'], client ? (client.inGame ? 'yes' : 'no') : '—');
+      setText(ui['client-ping'], client && num(client.ping) !== null ? client.ping + ' ms' : '—');
       setText(ui['client-fps'], client && num(client.fps) !== null ? String(client.fps) : '—');
       setText(ui['snapshot-id'], state.snapshot && num(state.snapshot.snapshotId) !== null ? String(state.snapshot.snapshotId) : '—');
       var gfx = '—';
@@ -978,11 +978,11 @@
     function renderClientDetails(client) {
       var lines = [];
       if (!client) {
-        lines.push('client: нет данных');
+        lines.push('client: no data');
       } else {
         lines.push('inGame: ' + String(client.inGame) + ', expansion: ' + (client.expansion === null || client.expansion === undefined ? '—' : client.expansion));
         if (isObj(client.hover)) {
-          lines.push('hover: ' + (client.hover.isHovered ? ('type=' + client.hover.unitType + ', id=' + client.hover.unitId) : 'нет наведения'));
+          lines.push('hover: ' + (client.hover.isHovered ? ('type=' + client.hover.unitType + ', id=' + client.hover.unitId) : 'not hovering'));
         }
         var openMenus = [];
         if (isObj(client.menus)) {
@@ -990,26 +990,26 @@
             if (client.menus[k] === true) openMenus.push(k);
           });
         }
-        lines.push('Открытые UI-флаги (' + openMenus.length + '): ' + (openMenus.length ? openMenus.join(', ') : 'нет'));
+        lines.push('Open UI flags (' + openMenus.length + '): ' + (openMenus.length ? openMenus.join(', ') : 'none'));
       }
       setText(ui['client-details-body'], lines.join('\n'));
     }
 
     function renderCharacter(unit, source) {
-      setText(ui['char-source'], 'источник: ' + source);
+      setText(ui['char-source'], 'source: ' + source);
       if (!unit) {
         var unavailable = state.snapshotUnavailable
-          ? 'Персонаж недоступен: снимок ещё не создан (snapshot_unavailable).'
-          : (state.snapshot ? 'Главный персонаж не найден в снимке (mainPlayer = null). Возможно, персонаж вне игры или не выбран.' : 'Данные персонажа недоступны: ожидание снимка.');
+          ? 'Character unavailable: snapshot not created yet (snapshot_unavailable).'
+          : (state.snapshot ? 'Main player not found in snapshot (mainPlayer = null). The character may be out of game or unselected.' : 'Character data unavailable: waiting for snapshot.');
         ui['char-body'].replaceChildren(emptyMsg(unavailable));
         return;
       }
 
       var frag = doc.createDocumentFragment();
       var top = make('div', 'char-top');
-      var name = unit.name && String(unit.name).trim() !== '' ? String(unit.name) : 'Без имени';
+      var name = unit.name && String(unit.name).trim() !== '' ? String(unit.name) : 'Unnamed';
       top.appendChild(make('span', 'char-name', name));
-      var clsText = 'Класс неизвестен';
+      var clsText = 'Unknown class';
       if (typeof unit.className === 'string' && unit.className) {
         clsText = unit.className + ' (class ' + String(unit.class === undefined ? '—' : unit.class) + ')';
       } else if (CLASS_NAMES[unit.class]) {
@@ -1022,10 +1022,10 @@
       var areaText = typeof unit.areaName === 'string' && unit.areaName ? unit.areaName + ' (' + String(unit.area) + ')' : 'ID ' + String(unit.area === undefined ? '—' : unit.area);
       var posText = num(unit.x) !== null && num(unit.y) !== null ? (Math.round(unit.x) + ', ' + Math.round(unit.y)) : '—';
       var factDefs = [
-        { label: 'Уровень', value: num(unit.level) !== null ? formatNumber(unit.level) : '—' },
-        { label: 'Область (area)', value: areaText },
-        { label: 'Позиция (x, y)', value: posText },
-        { label: 'Опыт (experience)', value: num(unit.experience) !== null ? formatNumber(unit.experience) : '—' }
+        { label: 'Level', value: num(unit.level) !== null ? formatNumber(unit.level) : '—' },
+        { label: 'Area', value: areaText },
+        { label: 'Position (x, y)', value: posText },
+        { label: 'Experience', value: num(unit.experience) !== null ? formatNumber(unit.experience) : '—' }
       ];
       factDefs.forEach(function (f) {
         var box = make('div', 'fact-box');
@@ -1037,9 +1037,9 @@
 
       var vitals = make('div', 'vitals');
       var vitalsDefs = [
-        { label: 'Здоровье (HP)', cur: unit.life, max: unit.maxLife, cls: 'hp' },
-        { label: 'Мана (MP)', cur: unit.mana, max: unit.maxMana, cls: 'mp' },
-        { label: 'Выносливость', cur: unit.stamina, max: unit.maxStamina, cls: 'stamina' }
+        { label: 'Life (HP)', cur: unit.life, max: unit.maxLife, cls: 'hp' },
+        { label: 'Mana (MP)', cur: unit.mana, max: unit.maxMana, cls: 'mp' },
+        { label: 'Stamina', cur: unit.stamina, max: unit.maxStamina, cls: 'stamina' }
       ];
       vitalsDefs.forEach(function (v) {
         var box = make('div', 'vital-box');
@@ -1050,20 +1050,20 @@
         var maxTxt = num(v.max) !== null && v.max > 0 ? formatNumber(v.max) : '—';
         head.appendChild(make('span', 'vital-nums', curTxt + ' / ' + maxTxt));
         box.appendChild(head);
-        var pctText = ratio !== null ? Math.round(ratio * 100) + '%' : 'недоступно';
+        var pctText = ratio !== null ? Math.round(ratio * 100) + '%' : 'unavailable';
         box.appendChild(make('span', 'vital-pct', pctText));
         var bar = make('progress', 'vital-bar ' + v.cls);
         bar.max = ratio !== null && num(v.max) > 0 ? v.max : 1;
         bar.value = ratio !== null ? Math.max(0, Math.min(v.max, v.cur)) : 0;
         bar.setAttribute('aria-label', v.label);
-        bar.setAttribute('aria-valuetext', (curTxt + ' из ' + maxTxt + ' (' + pctText + ')'));
+        bar.setAttribute('aria-valuetext', (curTxt + ' of ' + maxTxt + ' (' + pctText + ')'));
         box.appendChild(bar);
         vitals.appendChild(box);
       });
       frag.appendChild(vitals);
 
       if (unit.isCorpse) {
-        frag.appendChild(make('p', 'small neg', 'Персонаж помечен как труп (isCorpse = true).'));
+        frag.appendChild(make('p', 'small neg', 'Character marked as corpse (isCorpse = true).'));
       }
       ui['char-body'].replaceChildren(frag);
     }
@@ -1077,11 +1077,11 @@
 
     function renderStats(unit) {
       if (!unit) {
-        var msg = 'Данные статов недоступны';
+        var msg = 'Stat data unavailable';
         ui['core-attrs'].replaceChildren(makeEmptyKv(msg));
         ui['resists'].replaceChildren(makeEmptyKv(msg));
         ui['useful-stats'].replaceChildren(makeEmptyKv(msg));
-        setText(ui['all-stats-summary'], 'Все statValues (0)');
+        setText(ui['all-stats-summary'], 'All statValues (0)');
         ui['all-stats-body'].replaceChildren();
         return;
       }
@@ -1102,12 +1102,12 @@
 
       var useful = selectUsefulStats(unit);
       var uFrag = doc.createDocumentFragment();
-      if (!useful.length) uFrag.appendChild(makeEmptyKv('Полезные statValues отсутствуют'));
+      if (!useful.length) uFrag.appendChild(makeEmptyKv('No useful statValues present'));
       useful.forEach(function (s) { appendKv(uFrag, s.label, s.text, s.raw < 0 ? 'neg' : ''); });
       ui['useful-stats'].replaceChildren(uFrag);
 
       var entries = isObj(unit.statValues) ? Object.keys(unit.statValues).sort() : [];
-      setText(ui['all-stats-summary'], 'Все statValues (' + entries.length + ')');
+      setText(ui['all-stats-summary'], 'All statValues (' + entries.length + ')');
       var sFrag = doc.createDocumentFragment();
       entries.slice(0, LIMITS.allStats).forEach(function (k) {
         var tr = make('tr');
@@ -1129,15 +1129,15 @@
       var norm = normalizeStateList(unit);
       if (!unit) {
         setText(ui['effects-count'], '—');
-        ui['effects-body'].replaceChildren(emptyMsg('Персонаж недоступен — эффекты неизвестны.'));
+        ui['effects-body'].replaceChildren(emptyMsg('Character unavailable — effects unknown.'));
         return;
       }
       if (!norm.available) {
-        setText(ui['effects-count'], 'н/д');
-        var nodes = [emptyMsg('stateList отсутствует в ответе API (эта сборка API передаёт только stateIds и маски).')];
+        setText(ui['effects-count'], 'N/A');
+        var nodes = [emptyMsg('stateList missing from API response (this API build only provides stateIds and masks).')];
         if (Array.isArray(unit.stateIds) && unit.stateIds.length > 0) {
           var det = make('details', 'all-stats');
-          det.appendChild(make('summary', '', 'Технические stateIds (' + unit.stateIds.length + ')'));
+          det.appendChild(make('summary', '', 'Technical stateIds (' + unit.stateIds.length + ')'));
           var list = make('p', 'mono small muted', unit.stateIds.slice(0, 191).map(function (v) { return String(v); }).join(', '));
           det.appendChild(list);
           nodes.push(det);
@@ -1147,7 +1147,7 @@
       }
       setText(ui['effects-count'], String(unit.stateList.length));
       if (!norm.items.length) {
-        ui['effects-body'].replaceChildren(emptyMsg('Активных эффектов нет (stateList пуст).'));
+        ui['effects-body'].replaceChildren(emptyMsg('No active effects (stateList is empty).'));
         return;
       }
       var ul = make('ul', 'effect-list');
@@ -1162,16 +1162,16 @@
     function renderWarnings(unit, source) {
       var items = [];
       function add(text, severe) { items.push({ text: text, severe: !!severe }); }
-      if (state.snapshotUnavailable) add('Снимок пока недоступен (503 snapshot_unavailable): первое чтение памяти ещё не завершилось успешно.', false);
-      if (state.healthError) add('Ошибка /health: ' + state.healthError, true);
-      if (state.snapshotError) add('Ошибка /api/v1/snapshot: ' + state.snapshotError, true);
+      if (state.snapshotUnavailable) add('Snapshot unavailable yet (503 snapshot_unavailable): first memory read has not completed successfully.', false);
+      if (state.healthError) add('/health error: ' + state.healthError, true);
+      if (state.snapshotError) add('/api/v1/snapshot error: ' + state.snapshotError, true);
       if (state.snapshot && (state.snapshot.stale || (state.health && state.health.stale))) {
-        add('Данные устарели (stale = true): это последний сохранённый снимок, а не текущее состояние игры.', true);
+        add('Data is stale (stale = true): this is the last saved snapshot, not current game state.', true);
       }
-      if (state.health && state.health.attached === false) add('Процесс D2R не подключён (attached = false); воркер повторяет привязку автоматически.', false);
-      if (state.health && state.health.lastError) add('lastError воркера: ' + String(state.health.lastError), true);
-      if (state.transport.sseHadError && !state.sseFresh) add('Прямой SSE-канал /api/v1/events временно недоступен — используется резервный HTTP-опрос с переподключением.', false);
-      if (state.snapshot && !state.snapshot.mainPlayer && !unit) add('В снимке нет mainPlayer — панель персонажа показывает резервные данные или пустое состояние.', false);
+      if (state.health && state.health.attached === false) add('D2R process not attached (attached = false); worker retries attachment automatically.', false);
+      if (state.health && state.health.lastError) add('Worker lastError: ' + String(state.health.lastError), true);
+      if (state.transport.sseHadError && !state.sseFresh) add('Direct SSE stream /api/v1/events is temporarily unavailable — using fallback HTTP polling with reconnect.', false);
+      if (state.snapshot && !state.snapshot.mainPlayer && !unit) add('Snapshot has no mainPlayer — character panel shows fallback data or an empty state.', false);
 
       var seenApi = {};
       if (state.snapshot && Array.isArray(state.snapshot.warnings)) {
@@ -1185,7 +1185,7 @@
       var shown = items.slice(0, LIMITS.warnings);
       setText(ui['warn-count'], String(items.length));
       if (!shown.length) {
-        ui['warn-body'].replaceChildren(emptyMsg('Предупреждений нет.'));
+        ui['warn-body'].replaceChildren(emptyMsg('No warnings.'));
         return;
       }
       var ul = make('ul', 'warn-list');
@@ -1204,23 +1204,23 @@
       });
       setText(ui['skills-count'], String(list.length));
       if (!list.length) {
-        ui['skills-body'].replaceChildren(emptyMsg(unit ? 'Навыки не найдены (skillList пуст).' : 'Навыки недоступны до получения данных персонажа.'));
+        ui['skills-body'].replaceChildren(emptyMsg(unit ? 'No skills found (skillList is empty).' : 'Skills unavailable until character data is received.'));
         setText(ui['skills-foot'], '');
         return;
       }
       if (!filtered.length) {
-        ui['skills-body'].replaceChildren(emptyMsg('По фильтру ничего не найдено. Измените запрос или сбросьте «Только уровень > 0».'));
-        setText(ui['skills-foot'], 'Показано 0 из ' + list.length + ' навыков');
+        ui['skills-body'].replaceChildren(emptyMsg('No matches for filter. Change the query or clear "Level > 0 only".'));
+        setText(ui['skills-foot'], 'Showing 0 of ' + list.length + ' skills');
         return;
       }
       var rows = filtered.slice(0, LIMITS.skills);
       var table = make('table', 'data-table');
       var thead = make('thead');
       var hr = make('tr');
-      hr.appendChild(make('th', '', 'Навык'));
+      hr.appendChild(make('th', '', 'Skill'));
       hr.appendChild(make('th', 'num', 'ID'));
-      hr.appendChild(make('th', 'num', 'Ур.'));
-      hr.appendChild(make('th', 'num', 'Заряды'));
+      hr.appendChild(make('th', 'num', 'Lvl'));
+      hr.appendChild(make('th', 'num', 'Charges'));
       thead.appendChild(hr);
       table.appendChild(thead);
       var tbody = make('tbody');
@@ -1234,14 +1234,14 @@
       });
       table.appendChild(tbody);
       ui['skills-body'].replaceChildren(table);
-      setText(ui['skills-foot'], 'Показано ' + rows.length + ' из ' + filtered.length + ' подходящих навыков (всего ' + list.length + ')');
+      setText(ui['skills-foot'], 'Showing ' + rows.length + ' of ' + filtered.length + ' matching skills (' + list.length + ' total)');
     }
 
     function renderMonsters(unit) {
       var units = state.snapshot && Array.isArray(state.snapshot.units) ? state.snapshot.units : null;
       if (!units) {
         setText(ui['mon-count'], '0');
-        ui['mon-body'].replaceChildren(emptyMsg(state.snapshotUnavailable ? 'Монстры недоступны: снимок ещё не опубликован (503).' : 'Список монстров недоступен до получения снимка.'));
+        ui['mon-body'].replaceChildren(emptyMsg(state.snapshotUnavailable ? 'Monsters unavailable: snapshot not published yet (503).' : 'Monster list unavailable until a snapshot is received.'));
         setText(ui['mon-foot'], '');
         return;
       }
@@ -1255,20 +1255,20 @@
       var rows = items.slice(0, LIMITS.monsters);
       setText(ui['mon-count'], String(items.length));
       if (!rows.length) {
-        var msg = 'Монстры (unitType = 1) не найдены или скрыты фильтром.';
-        if (res.hiddenCorpses > 0 && state.filters.hideCorpses) msg += ' Скрыто трупов: ' + res.hiddenCorpses + '.';
+        var msg = 'No monsters (unitType = 1) found or hidden by filter.';
+        if (res.hiddenCorpses > 0 && state.filters.hideCorpses) msg += ' Corpses hidden: ' + res.hiddenCorpses + '.';
         ui['mon-body'].replaceChildren(emptyMsg(msg));
-        setText(ui['mon-foot'], unit ? '' : 'Позиция главного персонажа неизвестна — дистанции не вычисляются.');
+        setText(ui['mon-foot'], unit ? '' : 'Main player position unknown — distances not computed.');
         return;
       }
       var table = make('table', 'data-table');
       var thead = make('thead');
       var hr = make('tr');
-      hr.appendChild(make('th', '', 'Монстр'));
+      hr.appendChild(make('th', '', 'Monster'));
       hr.appendChild(make('th', 'num', 'txtId'));
-      hr.appendChild(make('th', 'num', 'Ур.'));
+      hr.appendChild(make('th', 'num', 'Lvl'));
       hr.appendChild(make('th', 'num', 'HP'));
-      hr.appendChild(make('th', 'num', 'Дист.'));
+      hr.appendChild(make('th', 'num', 'Dist.'));
       hr.appendChild(make('th', 'num', 'X, Y'));
       thead.appendChild(hr);
       table.appendChild(thead);
@@ -1277,7 +1277,7 @@
         var u = entry.unit;
         var tr = make('tr');
         var nameCell = make('td', '', entry.label);
-        if (u.isCorpse) nameCell.appendChild(make('span', 'tag tag-corpse', 'труп'));
+        if (u.isCorpse) nameCell.appendChild(make('span', 'tag tag-corpse', 'corpse'));
         tr.appendChild(nameCell);
         tr.appendChild(make('td', 'num', u.txtFileNo !== undefined ? String(u.txtFileNo) : '—'));
         tr.appendChild(make('td', 'num', num(u.level) !== null && u.level > 0 ? String(u.level) : '—'));
@@ -1288,9 +1288,9 @@
       });
       table.appendChild(tbody);
       ui['mon-body'].replaceChildren(table);
-      var foot = 'Показано ' + rows.length + ' из ' + items.length + ' монстров';
-      if (res.hiddenCorpses > 0) foot += ' · скрыто трупов: ' + res.hiddenCorpses;
-      if (!unit) foot += ' · нет позиции mainPlayer: дистанция —';
+      var foot = 'Showing ' + rows.length + ' of ' + items.length + ' monsters';
+      if (res.hiddenCorpses > 0) foot += ' · corpses hidden: ' + res.hiddenCorpses;
+      if (!unit) foot += ' · no mainPlayer position: distance —';
       setText(ui['mon-foot'], foot);
     }
 

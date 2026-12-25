@@ -58,16 +58,16 @@ function renderOperation(path, method, operation) {
 
   const parameters = operation.parameters || [];
   if (parameters.length) {
-    section.append(el("h3", "docs-section-title", "Параметры"));
-    const table = makeTable(["Имя", "Где", "Тип", "Описание"]);
+    section.append(el("h3", "docs-section-title", "Parameters"));
+    const table = makeTable(["Name", "In", "Type", "Description"]);
     for (const parameter of parameters) {
       const required = parameter.required ? " · required" : "";
       addRow(table, [parameter.name + required, parameter.in, schemaType(parameter.schema), parameter.description || parameter.schema?.description || ""]);
     }
     section.append(table);
   }
-  section.append(el("h3", "docs-section-title", "Ответы"));
-  const responses = makeTable(["HTTP", "Тип", "Описание"]);
+  section.append(el("h3", "docs-section-title", "Responses"));
+  const responses = makeTable(["HTTP", "Type", "Description"]);
   for (const [status, response] of Object.entries(operation.responses || {})) {
     const content = response.content || {};
     const media = Object.keys(content)[0];
@@ -86,11 +86,11 @@ function renderSchema(name, schema) {
   if (schema.description) section.append(el("p", "docs-description", schema.description));
   const properties = schema.properties || {};
   const required = new Set(schema.required || []);
-  const table = makeTable(["Поле", "Тип", "Описание"]);
+  const table = makeTable(["Field", "Type", "Description"]);
   for (const [field, definition] of Object.entries(properties)) {
     addRow(table, [field + (required.has(field) ? " · required" : ""), schemaType(definition), definition.description || ""]);
   }
-  if (!Object.keys(properties).length) section.append(el("p", "docs-empty", `Тип: ${schemaType(schema)}`));
+  if (!Object.keys(properties).length) section.append(el("p", "docs-empty", `Type: ${schemaType(schema)}`));
   else section.append(table);
   return { id, label: `Schema ${name}`, node: section };
 }
@@ -132,8 +132,8 @@ async function loadDocs() {
     document.getElementById("api-version").textContent = `OpenAPI ${openApiSpec.openapi} · API ${openApiSpec.info?.version || "—"}`;
     render(openApiSpec);
   } catch (error) {
-    docsBody.replaceChildren(el("p", "empty-state", `Не удалось загрузить OpenAPI: ${error.message}`));
-    document.getElementById("api-version").textContent = "Спецификация недоступна";
+    docsBody.replaceChildren(el("p", "empty-state", `Failed to load OpenAPI: ${error.message}`));
+    document.getElementById("api-version").textContent = "Specification unavailable";
   }
 }
 

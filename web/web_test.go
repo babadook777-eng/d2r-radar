@@ -44,7 +44,7 @@ func TestEmbeddedAssetsCompleteAndSelfContained(t *testing.T) {
 
 	index, _ := fs.ReadFile(Assets, "index.html")
 	idx := string(index)
-	for _, want := range []string{`lang="ru"`, `href="./styles.css"`, `src="./app.js"`, `id="main"`} {
+	for _, want := range []string{`lang="en"`, `href="./styles.css"`, `src="./app.js"`, `id="main"`} {
 		if !strings.Contains(idx, want) {
 			t.Errorf("index.html missing %q", want)
 		}

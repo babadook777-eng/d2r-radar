@@ -16,12 +16,11 @@ Live acceptance did not include death/corpse, socket-parent linking, shared-stas
 4. [Expanded game data and client fields](#expanded-game-data-and-client-fields)
 5. [Architecture and safety model](#architecture-and-safety-model)
 6. [Version profiles and address catalogs](#version-profiles-and-address-catalogs)
-7. [Offline profile recovery](#offline-profile-recovery)
-8. [Release packages, scripts, and live harness](#release-packages-scripts-and-live-harness)
-9. [API client examples](#api-client-examples)
-10. [Documentation map](#documentation-map)
-11. [Development and verification](#development-and-verification)
-12. [Safety and license](#safety-and-license)
+7. [Release packages, scripts, and live harness](#release-packages-scripts-and-live-harness)
+8. [API client examples](#api-client-examples)
+9. [Documentation map](#documentation-map)
+10. [Development and verification](#development-and-verification)
+11. [Safety and license](#safety-and-license)
 
 ## Quick start
 
@@ -61,7 +60,7 @@ The service serves its embedded, self-contained web dashboard and interactive AP
 
 | URL | Purpose |
 | --- | --- |
-| `http://127.0.0.1:8765/` | Live read-only dashboard (Russian UI) with embedded `styles.css` / `app.js` static assets. |
+| `http://127.0.0.1:8765/` | Live read-only English dashboard with embedded `styles.css` / `app.js` static assets. |
 | `http://127.0.0.1:8765/docs` | OpenAPI documentation page backed by `/api/v1/openapi.json`. |
 | `http://127.0.0.1:8765/api/v1/openapi.json` | Machine-readable OpenAPI 3.0.3 specification (`info.version` `1.2.0`) for code generators and API tools. |
 
@@ -141,7 +140,7 @@ Complete field tables and native memory layouts: [docs/API.md](docs/API.md) and 
 ```
 
 - Process access uses query/read rights (`PROCESS_VM_READ`/query) and exact-size `ReadProcessMemory` calls. Pointer floor `0x10000`, exact lengths, per-list/bucket/node bounds, visited-set cycle detection, and read budgets bound all traversals.
-- Runtime attach is fail-closed on module image size: `internal/reader` compares the Toolhelp-reported `SizeOfImage` (`0x279B000`) against profile `sizeOfImage` and rejects mismatches before reading game data (process selection uses `-pid` or profile `processName` `d2r.exe`). `fileVersion` (`"3.4.95041"`) is the required PE `StringFileInfo` token verified offline by `d2rradar-recover` (and reported in `/health` and `/api/v1/profile`); the runtime attach path itself checks `SizeOfImage` via Toolhelp rather than parsing version resources. There is no silent fallback profile or environment RVA override.
+- Runtime attach is fail-closed on module image size: `internal/reader` compares the Toolhelp-reported `SizeOfImage` (`0x279B000`) against profile `sizeOfImage` and rejects mismatches before reading game data (process selection uses `-pid` or profile `processName` `d2r.exe`). `fileVersion` (`"3.4.95041"`) is the expected PE identity label reported in `/health` and `/api/v1/profile`; the runtime attach path itself checks `SizeOfImage` via Toolhelp. There is no silent fallback profile or environment RVA override.
 - One worker goroutine owns attachment and reads and publishes immutable snapshots through `atomic.Pointer`. A preflight UnitTable read prevents an unreadable stale handle from publishing an empty `stale:false` snapshot. On poll failure the process handle is closed so the next cycle reattaches cleanly.
 - `httpapi` imports `service`/`profile` interfaces only — never `internal/reader` or `winmem` — enforced by `architecture_test.go`.
 - Public DTOs contain no virtual addresses, pointers, module base addresses, memory dumps, or process handles. `/health` exposes only the numeric target `processId` (omitted when unattached/zero) for attach diagnostics.
@@ -156,19 +155,6 @@ Complete field tables and native memory layouts: [docs/API.md](docs/API.md) and 
 
 For a new build with numeric RVA/layout changes only, produce a new runtime profile and pass it with `-profile` (and matching `-catalog`) without recompiling. `build`, `fileVersion`, `sizeOfImage`, globals, layouts, stat IDs, and skill names must all be verified for that build. `engineAddressCatalog` holds **123 unique canonical RVAs** (31 globals, 79 function anchors, 13 site anchors) plus **118 JSON Pointer aliases**; function/site anchors are offline documentation only and are never called by the runtime.
 
-## Offline profile recovery
-
-`d2rradar-recover` is a separate **offline, read-only** CLI that scans an unpacked PE32+ `D2R.exe` **file on disk** (never a live process) for catalog AOB signatures and engine locators, verifies `FileVersion` and `SizeOfImage` against a base runtime profile first (fail closed, exit `1` with report and no candidate on mismatch), and writes a candidate runtime profile and a detailed machine-readable report. It never overwrites its inputs, never copies catalog RVAs for failed/ambiguous scans, never picks the first of multiple hits, and marks every candidate global with `"not_semantic_or_live_verified"` provenance (`semanticVerified: false`).
-
-```bat
-go build -mod=readonly -o d2rradar-recover.exe ./cmd/d2rradar-recover
-d2rradar-recover.exe -exe "unpacked/D2R.exe" -profile "profiles/95041.runtime.json" -catalog "profiles/95041.catalog.json" -out "candidate.runtime.json" -report "candidate.report.json"
-```
-
-Exit codes: `0` all previously available runtime globals uniquely resolved and candidate passes strict validation; `1` usage/PE/JSON error, existing output without `-force`, input/output path collision, or identity mismatch; `2` scan completed but one or more globals unresolved/incomplete (candidate written for manual diffing only).
-
-Full flag table, AOB formula grammars, locator rules, candidate output rules, and report schema: **[docs/RECOVERY.md](docs/RECOVERY.md)**.
-
 ## Release packages, scripts, and live harness
 
 **Deterministic Windows release packaging** (`scripts/package-release.ps1`, Windows PowerShell 5.1+ or PowerShell 7+):
@@ -177,7 +163,7 @@ Full flag table, AOB formula grammars, locator rules, candidate output rules, an
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1 -Version 0.1.0
 ```
 
-Produces `dist/d2rradar_<version>_windows_amd64/` and a byte-reproducible `.zip` (fixed `1980-01-01` entry timestamps, ordinal-sorted entries, `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, stripped build ID) plus `.zip.sha256`. Package root contains `d2rradar.exe`, `profiles/` (works with default flags immediately), mirrored `runtime/`, `catalog/`, `schema/` directories, `docs/*.md`, `scripts/README.md`, `LICENSE`, `version.json` (`name`, `version`, `commit`, `goos`, `goarch`, `goVersion`, `profileBuild`, profile paths, `checksumsFile`), and sorted lowercase `SHA256SUMS`. Note: `d2rradar-recover.exe` is not inside the release zip; build it from source as shown above. Inside an unpacked zip, links from `docs/*.md` to sibling docs and to `../profiles/...`, `../scripts/README.md`, or `../LICENSE` resolve locally.
+Produces `dist/d2rradar_<version>_windows_amd64/` and a byte-reproducible `.zip` (fixed `1980-01-01` entry timestamps, ordinal-sorted entries, `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, stripped build ID) plus `.zip.sha256`. Package root contains `d2rradar.exe`, `profiles/` (works with default flags immediately), mirrored `runtime/`, `catalog/`, `schema/` directories, `docs/*.md`, `scripts/README.md`, `LICENSE`, `version.json` (`name`, `version`, `commit`, `goos`, `goarch`, `goVersion`, `profileBuild`, profile paths, `checksumsFile`), and sorted lowercase `SHA256SUMS`. Inside an unpacked zip, links from `docs/*.md` to sibling docs and to `../profiles/...`, `../scripts/README.md`, or `../LICENSE` resolve locally.
 
 **Live acceptance harness** (`scripts/live-acceptance.ps1` and `live_acceptance_test.go`) is strictly opt-in, read-only, and never terminates the target D2R process (it terminates only its own spawned `d2rradar` child PID):
 
@@ -187,8 +173,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/live-acceptance.ps1 
 ```
 
 Requires `-ConfirmLive` (or `D2RRADAR_LIVE_ACCEPTANCE=1`), explicit nonzero `-ProcessId`, and `-Character` (default temporary listener `127.0.0.1:18765`). The Go test equivalent skips unless both `D2RRADAR_LIVE_PID` and `D2RRADAR_LIVE_CHARACTER` are set.
-
-**Offline AOB validator** (`scripts/aobcheck`) validates catalog `patternHex` strings and optionally scans a disk file read-only (`go run -mod=readonly ./scripts/aobcheck`). Script details and fuzz commands: [scripts/README.md](scripts/README.md).
 
 ## API client examples
 
@@ -228,11 +212,9 @@ go run -mod=readonly ./examples/go -mode sse -count 5
 | [docs/STRUCTURES.md](docs/STRUCTURES.md) | Native memory structures and pointer chains vs runtime-reader consumption: UnitTable, UnitData, item data/ownership/location/socket/body-slot rules, paths and map seed reverse hash, StatListEx, fixed point, states, skills and left/right bindings, quests, waypoints, roster, mercenary/corpse rules, keybindings and hotbar bank selection. |
 | [docs/OFFSETS_95041.md](docs/OFFSETS_95041.md) | Build identity, RVA conventions, section layout, evidence classes, core `offsetFields` and `hardcodedGlobals`, 15 AOB signatures, menu indices, code anchors, `engineAddressCatalog` deduplication, and known build-95041 traps. |
 | [docs/SOURCES.md](docs/SOURCES.md) | Provenance hashes, verification dates, evidence taxonomy, explicit separation of offline/static proof, synthetic test proof, and live-observed data, plus publication boundary. |
-| [docs/RECOVERY.md](docs/RECOVERY.md) | `d2rradar-recover` offline CLI full manual: flags, exit codes, PE identity validation, AOB grammars, locator formulas, output safety and report format. |
-| [PLAN.md](PLAN.md) | Architecture, package boundaries, dependency rules, delivery milestones and their verification state, and test model. |
-| [CHANGELOG.md](CHANGELOG.md) | Release and feature history, including the integrated API, reader surfaces, dashboard, packaging, recovery tool, and evidence notes. |
+| [CHANGELOG.md](CHANGELOG.md) | Release and feature history, including the integrated API, reader surfaces, dashboard, packaging, and evidence notes. |
 | [`profiles/schema.json`](profiles/schema.json) | JSON Schema for external runtime profiles. |
-| [`scripts/README.md`](scripts/README.md) | Release packaging, live acceptance harness, offline `aobcheck`, and fuzz target commands. |
+| [`scripts/README.md`](scripts/README.md) | Release packaging, live acceptance harness, and fuzz target commands. |
 | [`examples/README.md`](examples/README.md) | Per-example client flags, native-default and opt-in synthetic SSE modes, and exit codes. |
 
 Start with this README for orientation; use [docs/API.md](docs/API.md) and `/docs` when integrating HTTP clients and [docs/STRUCTURES.md](docs/STRUCTURES.md) when interpreting memory layouts.
@@ -247,7 +229,7 @@ go build -mod=readonly -o d2rradar.exe ./cmd/d2rradar
 
 Tests cover strict profile validation (unknown fields rejected), hex parsing, exact/partial reads, unit/stat/skill decoding and bounds, expanded item/quest/waypoint/roster/mercenary/mapSeed/keybinding/hotbar decoders in synthetic arenas, cycle and limit guards, main-player selection, worker lifecycle/stale/diagnostic counters, every HTTP route and status/error/filter, ETag/`304`/gzip negotiation, SSE delivery/heartbeat/shutdown behavior, architecture import rules, catalog alias/RVA uniqueness, OpenAPI-to-Go DTO contract reflection coverage, embedded dashboard logic (`node --test web/app.test.js` when Node is available), example client tests, and script packaging determinism/safety tests.
 
-CI (`.github/workflows/ci.yml`, Windows) runs blocking `gofmt`, `go vet -mod=readonly ./...`, `go test -mod=readonly -count=1 ./...`, and `go build -mod=readonly` gates; a blocking `staticcheck` (`2025.1.1`, `-checks=inherit,-ST1005`) job; advisory (`continue-on-error: true`) `govulncheck@v1.1.4` and `go test -race` jobs (the race job uses `CGO_ENABLED=1` and skips with a warning when a MinGW-compatible `gcc` is absent); plus offline AOB fuzz smoke tests, Python/JS example tests, and packaging/live-harness safety tests. Native Go fuzz targets are available for AOB parsing, profile JSON parsing, `ParseHex`, stat/state decoding, and synthetic-arena `Snapshot` traversal (commands in [scripts/README.md](scripts/README.md)).
+CI (`.github/workflows/ci.yml`, Windows) runs blocking `gofmt`, `go vet -mod=readonly ./...`, `go test -mod=readonly -count=1 ./...`, and `go build -mod=readonly` gates; a blocking `staticcheck` (`2025.1.1`, `-checks=inherit,-ST1005`) job; advisory (`continue-on-error: true`) `govulncheck@v1.1.4` and `go test -race` jobs (the race job uses `CGO_ENABLED=1` and skips with a warning when a MinGW-compatible `gcc` is absent); plus profile fuzz smoke tests, Python/JS example tests, and packaging/live-harness safety tests. Native Go fuzz targets cover profile JSON parsing, `ParseHex`, stat/state decoding, and synthetic-arena `Snapshot` traversal (commands in [scripts/README.md](scripts/README.md)).
 
 ## Safety and license
 

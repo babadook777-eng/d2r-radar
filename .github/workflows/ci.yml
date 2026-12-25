@@ -41,8 +41,8 @@ jobs:
       - name: Build
         run: go build -mod=readonly -o d2rradar.exe ./cmd/d2rradar
 
-      - name: Fuzz smoke (offline AOB parser)
-        run: go test -mod=readonly ./scripts/aobcheck -run='^$' -fuzz=FuzzParsePatternAndFind -fuzztime=15s
+      - name: Fuzz smoke (profile parser)
+        run: go test -mod=readonly ./internal/profile -run='^$' -fuzz=FuzzParseHex -fuzztime=15s
 
       - name: Python example tests
         run: python examples/python/test_client.py

@@ -2404,7 +2404,7 @@
           "dispInsnSize": 7,
           "formula": "hitRva + dispInsnSize + signedI32(hitRva + dispOffset)"
         },
-        "description": "s_gameUpdateTimer, инициализируется перед циклом",
+        "description": "s_gameUpdateTimer, initialized before the loop",
         "liveVerification": "live_memory_aob_verified"
       },
       "globalGameDataTable": {
@@ -2421,7 +2421,7 @@
           "dispInsnSize": 7,
           "formula": "hitRva + dispInsnSize + signedI32(hitRva + dispOffset)"
         },
-        "description": "глобальная таблица игровых данных",
+        "description": "global game data table",
         "liveVerification": "offline_binary_verified"
       },
       "gameHandlesArray": {
@@ -2453,7 +2453,7 @@
             "bytesHex": "c7 05 7b e8 e1 01 01 00 00 00"
           }
         ],
-        "description": "Флаг 'game table live'",
+        "description": "'game table live' flag",
         "liveVerification": "offline_binary_verified"
       },
       "gameIdCounter": {
@@ -2470,7 +2470,7 @@
           "dispInsnSize": 7,
           "formula": "hitRva + dispInsnSize + signedI32(hitRva + dispOffset)"
         },
-        "description": "16-битный счётчик id игры (wrap на 0x400)",
+        "description": "16-bit game id counter (wraps at 0x400)",
         "liveVerification": "offline_binary_verified"
       },
       "networkStruct": {
@@ -2487,7 +2487,7 @@
           "dispInsnSize": 7,
           "formula": "hitRva + dispInsnSize + signedI32(hitRva + dispOffset)"
         },
-        "description": "глобальный NetworkStruct (StartServer + vtbl)",
+        "description": "global NetworkStruct (StartServer + vtbl)",
         "liveVerification": "live_memory_aob_verified"
       },
       "activeGameSession": {
@@ -2504,7 +2504,7 @@
           "dispInsnSize": 7,
           "formula": "hitRva + dispInsnSize + signedI32(hitRva + dispOffset)"
         },
-        "description": "subobject активной игровой сессии (small send); не NetworkStruct",
+        "description": "active game session subobject (small send); not NetworkStruct",
         "liveVerification": "live_memory_aob_verified"
       },
       "tzNextWarningTimeSet": {
@@ -2521,7 +2521,7 @@
           "dispInsnSize": 7,
           "formula": "hitRva + dispInsnSize + signedI32(hitRva + dispOffset)"
         },
-        "description": "флаг 'значение установлено' для tz_next_warning_time",
+        "description": "'value set' flag for tz_next_warning_time",
         "liveVerification": "live_memory_aob_verified"
       },
       "tzNextWarningTime": {
@@ -2538,7 +2538,7 @@
           "dispInsnSize": 7,
           "formula": "hitRva + dispInsnSize + signedI32(hitRva + dispOffset)"
         },
-        "description": "time_t; байт 'set' лежит в +8",
+        "description": "time_t; 'set' byte is at +8",
         "liveVerification": "live_memory_aob_verified"
       },
       "tzWarningArg": {
@@ -2555,7 +2555,7 @@
           "dispInsnSize": 7,
           "formula": "hitRva + dispInsnSize + signedI32(hitRva + dispOffset)"
         },
-        "description": "uint8-аргумент DesecrateShowWarning",
+        "description": "uint8 argument of DesecrateShowWarning",
         "liveVerification": "live_memory_aob_verified"
       },
       "nativeSessionName": {
@@ -2589,7 +2589,7 @@
           "dispInsnSize": 8,
           "formula": "hitRva + dispInsnSize + signedI32(hitRva + dispOffset)"
         },
-        "description": "NativeTcpPort (uint16) - порт, передаваемый в NewGameOrJoinGame",
+        "description": "NativeTcpPort (uint16) - port passed to NewGameOrJoinGame",
         "liveVerification": "live_memory_aob_verified"
       },
       "gameType": {
@@ -2664,7 +2664,7 @@
         "type": "time_t",
         "setFlagRva": "0x1E10448",
         "status": "static-verified-needs-retail-client-check",
-        "description": "time_t; байт 'set' лежит в +8",
+        "description": "time_t; 'set' byte is at +8",
         "liveVerification": "live_memory_aob_verified"
       },
       "tzNextZoneStart": {
@@ -2672,7 +2672,7 @@
         "type": "time_t",
         "setFlagRva": "0x1E10680",
         "status": "static-verified-needs-retail-client-check",
-        "description": "time_t; байт 'set' лежит в +8",
+        "description": "time_t; 'set' byte is at +8",
         "liveVerification": "live_memory_aob_verified"
       },
       "crashContextSlot": {
@@ -2823,7 +2823,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "сервер занят; getter и setter - одна функция",
+        "description": "server is busy; getter and setter are the same function",
         "liveVerification": "live_memory_aob_verified"
       },
       "srvProcessMsgs": {
@@ -2838,7 +2838,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "очередь сообщений одного клиента (имя не доказано)",
+        "description": "single client message queue (name not proven)",
         "liveVerification": "live_memory_aob_verified"
       },
       "srvSendAllMsgs": {
@@ -2853,7 +2853,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "двусторонняя сверка/рассылка сообщений (имя не доказано)",
+        "description": "bidirectional message reconciliation/dispatch (name not proven)",
         "liveVerification": "live_memory_aob_verified"
       },
       "perGameUpdate": {
@@ -2868,7 +2868,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "обновление одной игры, вызывается из SrvProcess",
+        "description": "updates a single game, called from SrvProcess",
         "liveVerification": "live_memory_aob_verified"
       },
       "sendRealmAnnouncement": {
@@ -2883,7 +2883,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "объявление realm всем играм",
+        "description": "announcement to all games in the realm",
         "liveVerification": "live_memory_aob_verified"
       },
       "sendRealmAnnouncementWrapper": {
@@ -2898,7 +2898,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "обёртка объявления realm (для type 3 вызывать (3,0))",
+        "description": "realm announcement wrapper (for type 3 call (3,0))",
         "liveVerification": "live_memory_aob_verified"
       },
       "getGameByHandle": {
@@ -2913,7 +2913,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "D2Game* по handle игры (hGame)",
+        "description": "D2Game* by game handle (hGame)",
         "liveVerification": "live_memory_aob_verified"
       },
       "addPlayerToGame": {
@@ -2928,7 +2928,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "AddPlayerToGame: добавление игрока в игру",
+        "description": "AddPlayerToGame: adding a player to a game",
         "liveVerification": "live_memory_aob_verified"
       },
       "removeClientFromGame": {
@@ -2943,7 +2943,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "удаление клиента из игры (native)",
+        "description": "remove client from game (native)",
         "liveVerification": "live_memory_aob_verified"
       },
       "handleClientEndGameCommand": {
@@ -2958,7 +2958,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "обработка команды клиента 'завершить игру'",
+        "description": "handling of client 'end game' command",
         "liveVerification": "live_memory_aob_verified"
       },
       "handleServerControlPacket": {
@@ -2973,7 +2973,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "обработка серверного control-пакета (create/admission)",
+        "description": "handling of server control packet (create/admission)",
         "liveVerification": "live_memory_aob_verified"
       },
       "sendActiveGameSessionPacket": {
@@ -2988,7 +2988,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "отправка пакета активной игровой сессии",
+        "description": "sending active game session packet",
         "liveVerification": "live_memory_aob_verified"
       },
       "smallGameplaySend": {
@@ -3003,7 +3003,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "малая отправка gameplay-кадра",
+        "description": "small gameplay frame send",
         "liveVerification": "live_memory_aob_verified"
       },
       "getGameDataTable": {
@@ -3018,7 +3018,7 @@
           "aobOffset": 120,
           "formula": "hitRva - aobOffset"
         },
-        "description": "получение DataTable по id",
+        "description": "get DataTable by id",
         "liveVerification": "offline_binary_verified"
       },
       "resetPacketStreamParserDrain": {
@@ -3033,7 +3033,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "reset парсера, шаг 1: drain остатка ввода",
+        "description": "parser reset, step 1: drain remaining input",
         "liveVerification": "live_memory_aob_verified"
       },
       "resetPacketStreamParserReinit": {
@@ -3048,7 +3048,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "reset парсера, шаг 2: повторная инициализация parser/queue",
+        "description": "parser reset, step 2: reinitialize parser/queue",
         "liveVerification": "live_memory_aob_verified"
       },
       "desecrateGetUpcomingBreakStartTime": {
@@ -3063,7 +3063,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "DesecrateGetUpcomingBreakStartTime - начало ближайшего перерыва Desecrate/TZ; возвращает blz::optional<time_t> по скрытому указателю (rcx)",
+        "description": "DesecrateGetUpcomingBreakStartTime - start of upcoming Desecrate/TZ break; returns blz::optional<time_t> via hidden pointer (rcx)",
         "liveVerification": "offline_binary_verified"
       },
       "desecrateGetNextZoneStartTime": {
@@ -3078,7 +3078,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "DesecrateGetNextZoneStartTime - начало следующей зоны Desecrate/TZ; возвращает blz::optional<time_t> по скрытому указателю (rcx)",
+        "description": "DesecrateGetNextZoneStartTime - start of next Desecrate/TZ zone; returns blz::optional<time_t> via hidden pointer (rcx)",
         "liveVerification": "offline_binary_verified"
       },
       "desecrateShowWarning": {
@@ -3093,7 +3093,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "показ предупреждения TZ",
+        "description": "show TZ warning",
         "liveVerification": "live_memory_aob_verified"
       },
       "gameTableReset": {
@@ -3108,7 +3108,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Сброс серверной game table (live/handles/cursor)",
+        "description": "reset server game table (live/handles/cursor)",
         "liveVerification": "live_memory_aob_verified"
       },
       "hookTarget": {
@@ -3124,7 +3124,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "WinMain / главный цикл игры; точка установки inline-хука плагина",
+        "description": "WinMain / main game loop; inline hook installation point of the plugin",
         "liveVerification": "live_memory_aob_verified"
       },
       "transportInstaller": {
@@ -3139,7 +3139,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "установщик TCP-транспорта",
+        "description": "TCP transport installer",
         "liveVerification": "offline_binary_verified"
       },
       "hostFactory": {
@@ -3169,7 +3169,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "CreateHost::Bind - привязка порта",
+        "description": "CreateHost::Bind - port binding",
         "liveVerification": "live_memory_aob_verified"
       },
       "tcpHostListen": {
@@ -3214,7 +3214,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "D2RGetServerManager - менеджер сервера",
+        "description": "D2RGetServerManager - server manager",
         "liveVerification": "live_memory_aob_verified"
       },
       "nativeSessionStart": {
@@ -3229,7 +3229,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "NativeSessionStart - штатный запуск сетевой сессии по GameType (7 = TCP/IP host): StartServer -> NewGameOrJoinGame",
+        "description": "NativeSessionStart - standard network session startup by GameType (7 = TCP/IP host): StartServer -> NewGameOrJoinGame",
         "liveVerification": "live_memory_aob_verified"
       },
       "nativeNewGameOrJoinCall": {
@@ -3244,7 +3244,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "NativeNewGameOrJoinCall(out_task, mode, name, port) -> NetUnk vtbl+0x20; ставит задачу сессии",
+        "description": "NativeNewGameOrJoinCall(out_task, mode, name, port) -> NetUnk vtbl+0x20; schedules the session task",
         "liveVerification": "live_memory_aob_verified"
       },
       "hostConnected": {
@@ -3274,7 +3274,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "TcpHostImpl::bsSocketPacketReady - native receive callback: lookup connection в H+0x138, копия пакета, push в очередь",
+        "description": "TcpHostImpl::bsSocketPacketReady - native receive callback: lookup connection at H+0x138, copy packet, push to queue",
         "liveVerification": "live_memory_aob_verified"
       },
       "stringTablesInitWrapper": {
@@ -3289,7 +3289,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "обёртка: StringTablesInit(1), затем StringTablesInit(0)",
+        "description": "wrapper: StringTablesInit(1), then StringTablesInit(0)",
         "liveVerification": "live_memory_aob_verified"
       },
       "soundDataTablesInit": {
@@ -3304,7 +3304,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "построение таблицы звуковых банков",
+        "description": "building the sound bank table",
         "liveVerification": "offline_binary_verified"
       },
       "srvForEachGameClient": {
@@ -3319,7 +3319,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "итератор по всем играм и их клиентам",
+        "description": "iterator over all games and their clients",
         "liveVerification": "live_memory_aob_verified"
       },
       "initUnk2": {
@@ -3335,7 +3335,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "малый шаг инициализации в голове серверного TU (78 байт)",
+        "description": "small initialization step at the start of the server TU (78 bytes)",
         "liveVerification": "live_memory_aob_verified"
       },
       "initClientTable": {
@@ -3351,7 +3351,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "инициализация таблицы клиентов",
+        "description": "initialization of the client table",
         "liveVerification": "live_memory_aob_verified"
       },
       "srvSetBusyState": {
@@ -3367,7 +3367,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "установка флага занятости сервера",
+        "description": "setting the server busy flag",
         "liveVerification": "live_memory_aob_verified"
       },
       "initUnk1": {
@@ -3383,7 +3383,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "шаг инициализации (643 байта), семантика не доказана",
+        "description": "initialization step (643 bytes), semantics not proven",
         "liveVerification": "live_memory_aob_verified"
       },
       "legacyPacketStreamParserResetLabel": {
@@ -3415,7 +3415,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "приём server end-game пакета",
+        "description": "receiving server end-game packet",
         "liveVerification": "offline_binary_verified"
       },
       "removeClientFromGameWrapper": {
@@ -3430,7 +3430,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "D2RCore RemoveClientFromGame - вызывать вместо native",
+        "description": "D2RCore RemoveClientFromGame - call instead of native",
         "liveVerification": "live_memory_aob_verified"
       },
       "notifyListenerFailed": {
@@ -3460,7 +3460,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "остановка менеджера очереди пакетов и listener",
+        "description": "stopping the packet queue manager and listener",
         "liveVerification": "live_memory_aob_verified"
       },
       "createGameSettingsCtor": {
@@ -3476,7 +3476,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "конструктор объекта настроек игры (клиентский путь создания)",
+        "description": "game settings object constructor (client creation path)",
         "liveVerification": "offline_binary_verified"
       },
       "fatalError": {
@@ -3491,7 +3491,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "FatalError(level, mod, line, msg, addr) — вход движкового фатала; печатает \"Unrecoverable internal error %p\" и уходит в CRT abort",
+        "description": "FatalError(level, mod, line, msg, addr) - entry to engine fatal error; prints \"Unrecoverable internal error %p\" and goes into CRT abort",
         "liveVerification": "offline_binary_verified"
       },
       "fatalAbortRaise": {
@@ -3506,7 +3506,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "CRT abort-путь: cmp [0x1EF8B1C], GetTickCount x2, окно 1000 мс, raise(SIGABRT) — ведёт к стабу 0xBEBFF0",
+        "description": "CRT abort path: cmp [0x1EF8B1C], GetTickCount x2, 1000 ms window, raise(SIGABRT) - leads to stub 0xBEBFF0",
         "liveVerification": "live_memory_aob_verified"
       },
       "failfastStub": {
@@ -3521,7 +3521,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "SIGABRT-стаб движка: call [fatal_callback_slot] если слот занят, затем намеренный mov byte[0],0 (AV)",
+        "description": "engine SIGABRT stub: call [fatal_callback_slot] if slot is occupied, then intentional mov byte[0],0 (AV)",
         "liveVerification": "offline_binary_verified"
       },
       "unhandledExceptionFilter": {
@@ -3536,7 +3536,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "UnhandledExceptionFilter движка: текст исключения, \"Failed to %s address 0x%p at instruction 0x%p\", затем call [crash_submit_slot]",
+        "description": "engine UnhandledExceptionFilter: exception text, \"Failed to %s address 0x%p at instruction 0x%p\", then call [crash_submit_slot]",
         "liveVerification": "offline_binary_verified"
       },
       "crashReporter": {
@@ -3551,7 +3551,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Репортёр BlizzardError: guard refcount -> сборка отчёта (Crash.txt+minidump) -> TerminateProcess leaf, оба выхода под int3",
+        "description": "BlizzardError reporter: guard refcount -> report generation (Crash.txt+minidump) -> TerminateProcess leaf, both exits under int3",
         "liveVerification": "offline_binary_verified"
       },
       "crashReporterCanWrite": {
@@ -3566,7 +3566,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Можно ли вообще писать отчёт (bool в AL) — гейт репортёра 0x7BECBB",
+        "description": "whether writing a report is possible at all (bool in AL) - reporter gate 0x7BECBB",
         "liveVerification": "offline_binary_verified"
       },
       "terminateProcessLeaf": {
@@ -3581,7 +3581,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Единственная точка убийства: TerminateProcess(GetCurrentProcess(), -1)",
+        "description": "sole termination point: TerminateProcess(GetCurrentProcess(), -1)",
         "liveVerification": "offline_binary_verified"
       },
       "journalFlush": {
@@ -3596,7 +3596,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "flush журнала краш-репортов (владелец CS); вызывается репортёром 0x7BEE60 и 0x7BF1D9",
+        "description": "flush of the crash report journal (CS owner); called by reporter 0x7BEE60 and 0x7BF1D9",
         "liveVerification": "offline_binary_verified"
       },
       "journalAppend": {
@@ -3611,7 +3611,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "append записи в журнал: imul 0x230 по индексу [rdx]",
+        "description": "append entry to journal: imul 0x230 by index [rdx]",
         "liveVerification": "offline_binary_verified"
       },
       "journalReset": {
@@ -3626,7 +3626,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "reset/ctor блока журнала (обнуляет 0x20C/0x214/0x21C/0x224, байты 0x0C/0x10C)",
+        "description": "journal block reset/ctor (zeroes 0x20C/0x214/0x21C/0x224, bytes 0x0C/0x10C)",
         "liveVerification": "offline_binary_verified"
       },
       "serverCommandDispatcher": {
@@ -3641,7 +3641,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Диспетчер команд юнита: opcode >= 0x67 -> фатал; иначе handler = handler_table[opcode] (NULL -> фатал)",
+        "description": "unit command dispatcher: opcode >= 0x67 -> fatal; otherwise handler = handler_table[opcode] (NULL -> fatal)",
         "liveVerification": "live_memory_aob_verified"
       },
       "resolveUnitById": {
@@ -3656,7 +3656,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "UnitFindLive(game, containerIndex, unitId) -> unit* | 0; game==0 -> фатал",
+        "description": "UnitFindLive(game, containerIndex, unitId) -> unit* | 0; game==0 -> fatal",
         "liveVerification": "live_memory_aob_verified"
       },
       "charmPickerFatal": {
@@ -3671,7 +3671,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Пикер аффиксов чарма (фатальная ветка): читает счётчики [item+0xA8]/[+0xB4], при исчерпании зовёт FatalError",
+        "description": "charm affix picker (fatal branch): reads counters [item+0xA8]/[+0xB4], calls FatalError on exhaustion",
         "liveVerification": "live_memory_aob_verified"
       },
       "charmQualityDispatcher": {
@@ -3686,7 +3686,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Диспетчер качества предмета (10 ветвей, таблица 0x32ABDC)",
+        "description": "item quality dispatcher (10 branches, table 0x32ABDC)",
         "liveVerification": "live_memory_aob_verified"
       },
       "clientCharData": {
@@ -3716,7 +3716,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Штатный вход клиентской сессии: ставит [client+0x510]|=1, чистит [game+0x193E8], зовёт парсер сейва 0x316CA0 и создание юнита.",
+        "description": "standard client session entry: sets [client+0x510]|=1, clears [game+0x193E8], calls save parser 0x316CA0 and unit creation.",
         "liveVerification": "live_memory_aob_verified"
       },
       "characterSaveParse": {
@@ -3731,7 +3731,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Парсер character-save блоба (коды 0/9/25/26/33).",
+        "description": "character-save blob parser (codes 0/9/25/26/33).",
         "liveVerification": "live_memory_aob_verified"
       },
       "spawnUnit": {
@@ -3746,7 +3746,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Создание player-юнита из client-записи (unit через r8).",
+        "description": "creation of a player unit from a client record (unit via r8).",
         "liveVerification": "offline_binary_verified"
       },
       "actGenerate": {
@@ -3761,7 +3761,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Генерация акта (DRLG) для game+0x190[act].",
+        "description": "act generation (DRLG) for game+0x190[act].",
         "liveVerification": "live_memory_aob_verified"
       },
       "actWire": {
@@ -3776,7 +3776,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Обвязка клиента с актом после DRLG (перед state 2).",
+        "description": "wiring the client to the act after DRLG (before state 2).",
         "liveVerification": "live_memory_aob_verified"
       },
       "actClientWire": {
@@ -3791,7 +3791,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Привязка client/unit к акту (state 2).",
+        "description": "binding client/unit to the act (state 2).",
         "liveVerification": "live_memory_aob_verified"
       },
       "actStreamSetup": {
@@ -3806,7 +3806,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Настройка стрима акта (act, client, game).",
+        "description": "act stream setup (act, client, game).",
         "liveVerification": "live_memory_aob_verified"
       },
       "clientActInit": {
@@ -3821,7 +3821,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Финальная инициализация клиента в акте перед state 3.",
+        "description": "final client initialization in the act before state 3.",
         "liveVerification": "live_memory_aob_verified"
       },
       "playerSaveWrite": {
@@ -3836,7 +3836,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "PLAYERSAVEWrite: сериализация персонажа в 0x4000-буфер (round-trip/персист).",
+        "description": "PLAYERSAVEWrite: serializing character into 0x4000 buffer (round-trip/persistence).",
         "liveVerification": "offline_binary_verified"
       },
       "handleInputCommand": {
@@ -3851,7 +3851,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Диспетчер одной клиентской команды: frame -> 0x350C10(game, unit, cmd, len).",
+        "description": "single client command dispatcher: frame -> 0x350C10(game, unit, cmd, len).",
         "liveVerification": "live_memory_aob_verified"
       },
       "clientUpdate": {
@@ -3866,7 +3866,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Per-client session update (state machine на client+4).",
+        "description": "Per-client session update (state machine at client+4).",
         "liveVerification": "live_memory_aob_verified"
       },
       "engineServerFrame": {
@@ -3881,7 +3881,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "серверный кадр движка (задача 0x80590): QPC -> socket flush -> SrvProcess 0x7AD40 -> статус/UI; тикает мир из кадра",
+        "description": "engine server frame (task 0x80590): QPC -> socket flush -> SrvProcess 0x7AD40 -> status/UI; ticks the world from the frame",
         "liveVerification": "live_memory_aob_verified"
       },
       "engineTaskRegister": {
@@ -3896,7 +3896,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "регистрация кадровой задачи с авто-id: 0x871E0(&slot, fn) - bsf/btr по битовой карте [registry+0x20], узел 0x8AE40",
+        "description": "frame task registration with auto-id: 0x871E0(&slot, fn) - bsf/btr on bitmap [registry+0x20], node 0x8AE40",
         "liveVerification": "live_memory_aob_verified"
       },
       "getItems": {
@@ -3917,21 +3917,21 @@
         "rva": "0x4C4180",
         "status": "static-verified",
         "usage": "offline anchor only",
-        "description": "поиск record локализации по токену (не то же, что текст-геттер)",
+        "description": "lookup of localization record by token (not the same as text getter)",
         "liveVerification": "live_memory_aob_verified"
       },
       "localizedTokenToId": {
         "rva": "0x4C38F0",
         "status": "static-verified",
         "usage": "offline anchor only",
-        "description": "token -> числовой string id",
+        "description": "token -> numeric string id",
         "liveVerification": "live_memory_aob_verified"
       },
       "stringTablesInit": {
         "rva": "0x4C32C0",
         "status": "static-verified",
         "usage": "offline anchor only",
-        "description": "StringTablesInit(modern) - загрузка таблиц локализации",
+        "description": "StringTablesInit(modern) - loading localization tables",
         "liveVerification": "live_memory_aob_verified"
       },
       "createNewEmptyGame": {
@@ -4124,7 +4124,7 @@
           "aobOffset": 0,
           "formula": "hitRva - aobOffset"
         },
-        "description": "Каскад качества 5/6/8 -> 4 -> 3 -> 2 -> NORMAL-хвост",
+        "description": "quality cascade 5/6/8 -> 4 -> 3 -> 2 -> NORMAL tail",
         "liveVerification": "live_memory_aob_verified"
       },
       "charmFixVariantPatch": {

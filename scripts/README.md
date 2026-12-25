@@ -76,21 +76,11 @@ A Go equivalent (`live_acceptance_test.go`) skips by default and runs only when 
 `D2RRADAR_LIVE_PID` and `D2RRADAR_LIVE_CHARACTER` env vars are set. It closes only its
 own memory-reader handle and never terminates the target process.
 
-## Offline AOB validator (`aobcheck`) and fuzz tests
-
-`aobcheck` parses and validates `patternHex` AOB signatures from catalog JSON (hex byte
-tokens plus `??`/`?` wildcards). It never opens game processes; `-dump` optionally scans a
-file on disk read-only.
-
-```bat
-go run -mod=readonly ./scripts/aobcheck
-go run -mod=readonly ./scripts/aobcheck -catalog profiles/95041.catalog.json -dump C:\path\to\offline.bin -max-hits 4
-```
+## Fuzz tests
 
 Fuzz targets (Go 1.25 native fuzzing):
 
 ```bat
-go test -mod=readonly ./scripts/aobcheck -run='^$' -fuzz=FuzzParsePatternAndFind -fuzztime=30s
 go test -mod=readonly ./internal/profile -run='^$' -fuzz=FuzzParseProfile -fuzztime=30s
 go test -mod=readonly ./internal/profile -run='^$' -fuzz=FuzzParseHex -fuzztime=15s
 go test -mod=readonly ./internal/reader -run='^$' -fuzz=FuzzStatRecordsStatesAndBounds -fuzztime=30s
