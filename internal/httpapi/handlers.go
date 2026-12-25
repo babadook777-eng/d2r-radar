@@ -89,7 +89,7 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 		if types != nil && !types[u.UnitType] {
 			return false
 		}
-		if activeOnly && (u.UnitType == 0 || u.UnitType == 1) && (u.Area == 0 || u.X == 0 || u.Y == 0) {
+		if activeOnly && (u.UnitType == 0 || u.UnitType == 1) && (u.X == 0 || u.Y == 0 || (u.UnitType == 0 && u.Area == 0)) {
 			return false
 		}
 		if !corpses && u.IsCorpse {
@@ -149,7 +149,7 @@ func (s *Server) handleUnits(w http.ResponseWriter, r *http.Request) {
 		if u.UnitType != typ {
 			return false
 		}
-		if activeOnly && (u.UnitType == 0 || u.UnitType == 1) && (u.Area == 0 || u.X == 0 || u.Y == 0) {
+		if activeOnly && (u.UnitType == 0 || u.UnitType == 1) && (u.X == 0 || u.Y == 0 || (u.UnitType == 0 && u.Area == 0)) {
 			return false
 		}
 		if !corpses && u.IsCorpse {

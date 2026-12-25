@@ -293,8 +293,8 @@ Exact `error.message` strings for filter `400`s (see [Errors](#errors)):
 Filter semantics and evaluation order:
 
 1. Type match (`u.unitType == type` on `/units`; membership in `types` set on `/snapshot` when `types` is given).
-2. **`activeOnly` (when `true`):** drops units where `(unitType == 0 || unitType == 1) && (area == 0 || x == 0 || y == 0)`. Types `2, 4, 5` (and `3` if ever present) are unaffected by `activeOnly`. The coordinate test is `== 0` (not `< 0` / `<= 0`).
-   - **Important real-data consequence:** the runtime reader populates `area` only for `unitType == 0` (players); stored monsters (`unitType == 1`) have `area: 0` even with valid nonzero coordinates. Consequently, on snapshots produced by the real reader, `activeOnly=true` **excludes all type-1 monsters** (and excludes type-0 placeholder records with unresolved `area` or zero `x`/`y`). For monster listings use `activeOnly=false` (default) and filter by coordinates/distance client-side, as the built-in dashboard does.
+2. **`activeOnly` (when `true`):** drops type-0/1 units with `x == 0 || y == 0`; type-0 players additionally require `area != 0`. Types `2, 4, 5` (and `3` if ever present) are unaffected. The coordinate test is `== 0` (not `< 0` / `<= 0`).
+   - The runtime reader currently populates `area` only for players. Monsters with valid nonzero coordinates are therefore retained even when their stored `area` is `0` (unresolved), rather than being misclassified as placeholders.
 3. **`corpses` (when `false`):** drops units with `isCorpse == true` for **all** unit types. Default `true` preserves corpses.
 4. Result selection: `/snapshot` preserves stored capture order and takes the first `limit` surviving entries (no sorting). `/units` sorts all surviving matches first and then truncates to `limit` (`count` is computed after all filters and **before** `limit` truncation).
 
@@ -356,7 +356,7 @@ Returns a deterministic, single-type view of the latest stored snapshot with exp
 
 Behavior:
 
-- Filters stored units by `unitType == type`, then `activeOnly` and `corpses` (see [Common query filter validation](#common-query-filter-validation-snapshot-and-units) — remember `activeOnly=true` excludes all reader-captured type-1 monsters because their stored `area` is `0`).
+- Filters stored units by `unitType == type`, then `activeOnly` and `corpses` (see [Common query filter validation](#common-query-filter-validation-snapshot-and-units)); monsters with valid coordinates remain active when their stored `area` is unresolved.
 - Sorts surviving matches with a stable sort by: **`unitId` ascending → `x` ascending → `y` ascending → `name` ascending** (`name` compared by Go string `<`, i.e. byte-wise UTF-8 order).
 - `total := len(matched)` is taken **after** filtering and **before** limit truncation. Truncates the sorted list to `limit` and sets `count = total`, `returned = len(units)` (`min(count, limit)`), `truncated = count > returned`.
 - ETag is computed over the response struct (which includes `type`, `count`, `returned`, `limit`, `truncated`, `stale`, and the sorted `units` array). Identical requests with the same `If-None-Match` return `304` when nothing relevant changed.

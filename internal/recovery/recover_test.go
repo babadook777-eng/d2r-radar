@@ -163,10 +163,6 @@ func TestRecoverZeroHitAndMultiHitAmbiguity(t *testing.T) {
 	putPatternAt(text, 0x800, "48 8B 05 ?? ?? ?? ?? 48 85 C0")
 	putPatternAt(text, 0x900, "48 8B 05 ?? ?? ?? ?? 48 85 C0")
 
-	exe := buildSynthPE(t, synthPEOpts{
-		sizeOfImage: 0x10000, fileVersion: "3.4.95041",
-		sections: []synthSection{{name: ".text", rva: 0x1000, vsize: 0x2000, raw: text, chars: testTextChars}},
-	})
 	profJSON := synthProfileJSON(t, 0x10000, map[string]profile.Global{
 		"UnitTable":  gAvail(0x5000, "direct"),
 		"Multi":      gAvail(0x1100, "direct"),
@@ -176,7 +172,7 @@ func TestRecoverZeroHitAndMultiHitAmbiguity(t *testing.T) {
 	// Give UnitTable a resolvable direct pattern so profile.Validate passes.
 	putPatternAt(text, 0x50, "48 03 C7 49 8B 8C C6")
 	binary.LittleEndian.PutUint32(text[0x50+7:], 0x7000)
-	exe = buildSynthPE(t, synthPEOpts{
+	exe := buildSynthPE(t, synthPEOpts{
 		sizeOfImage: 0x10000, fileVersion: "3.4.95041",
 		sections: []synthSection{{name: ".text", rva: 0x1000, vsize: 0x2000, raw: text, chars: testTextChars}},
 	})

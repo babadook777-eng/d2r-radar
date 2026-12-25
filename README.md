@@ -4,9 +4,9 @@ External, read-only memory reader and local loopback JSON/SSE API for **Diablo I
 
 ## Current verification status (proof boundaries)
 
-Build 95041 offsets and layouts have **offline binary proof** (module identity, 15 AOB signatures and RIP targets, structure offsets, 368 stat IDs, 429 skill names, item/area/waypoint/skill display tables) and extensive **synthetic memory-arena and HTTP unit/integration test coverage**. Live read-only observation of build 95041 has confirmed core unit/stat/skill/menu/client reads in earlier runs and, for the current expanded reader, **lobby/client hotbar and keybinding reads**.
+Build 95041 offsets and layouts have **offline binary proof** (module identity, AOB signatures/RIP targets, structure offsets, stat/skill/display tables) and extensive **synthetic memory-arena and HTTP unit/integration test coverage**. Integrated live HTTP acceptance confirmed `/player*`, ETag/304, gzip, SSE, main stats/skills, area/class/mode names, inventory/equipment, mercenary, quests, waypoints, single-player roster, mapSeed, left/right skills, hotbar and keybindings.
 
-The expanded **in-game** surfaces — live `inventory` / `equippedItems` classification and item ownership, socket parent linking, `corpse`, `mercenary` unit matching, `quests`, `waypoints`, `roster`, and `mapSeed` — are currently proven by **static offset analysis and synthetic arena tests only**, not yet by end-to-end live in-game `d2rradar` HTTP acceptance. Treat their fields, `null`/omitted values, and `warnings` according to that boundary (see [docs/SOURCES.md](docs/SOURCES.md) and [docs/STRUCTURES.md](docs/STRUCTURES.md)).
+Live acceptance did not include death/corpse, socket-parent linking, shared-stash pseudo-page edge cases or a multiplayer roster; those remain **static + synthetic** evidence. The observed mapSeed passed the reader's forward-hash checks but was not compared with an independently displayed external seed. See [docs/SOURCES.md](docs/SOURCES.md) for the exact boundary.
 
 ## Contents
 
@@ -99,7 +99,7 @@ Native API routes (all also accept `HEAD`):
 Key HTTP semantics (full field-by-field reference in [docs/API.md](docs/API.md)):
 
 - **Filters never read memory:** they run on a freshly allocated slice of the stored snapshot. Order is type match → `activeOnly` → `corpses` → sort (on `/units`) → `limit` (default `256`, range `1..1024`, ASCII digits, single occurrence). `types` accepts a comma-separated list of `0..5`.
-- **`activeOnly` caveat:** when `true` (`true`/`false` literals only), it drops `unitType` `0` or `1` records with `area == 0 || x == 0 || y == 0`. Because the reader populates `area` only for type-0 players, stored monsters (`unitType:1`) have `area:0` and are therefore all excluded by `activeOnly=true` on real reader snapshots; types `2,4,5` are unaffected. Use `activeOnly=false` (default) plus client-side filters (as the dashboard does) when listing monsters.
+- **`activeOnly`:** when `true` (`true`/`false` literals only), it drops type-0/1 records with `x == 0 || y == 0`; type-0 players additionally require `area != 0`. Monsters with valid nonzero coordinates remain active even though their `area` is unresolved (`0`). Types `2,4,5` are unaffected.
 - **`corpses`** defaults to `true`; `corpses=false` drops `isCorpse:true` units of every type.
 - **ETag and `304`:** weak ETags are `W/"<32 hex>"` (first 16 bytes of SHA-256 of the exact serialized JSON body). Send `If-None-Match` (supports weak comparison, comma-separated lists, and `*`) to receive `304 Not Modified` with an empty body and current `ETag`. Snapshot/player ETags hash the filtered payload including `snapshotId`, `capturedAt`, and `stale`, so key cached ETags by full URL including query string.
 - **Catalog gzip:** `/api/v1/catalog` is precompressed at startup. `gzip` or `*` with nonzero `q` returns `Content-Encoding: gzip`; explicit `gzip;q=0` overrides a wildcard. Both variants share one `ETag` and send `Vary: Accept-Encoding`. Other JSON endpoints are identity-only.

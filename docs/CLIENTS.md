@@ -103,8 +103,8 @@ curl -s "$BASE/health"
 
 # 2. Filtered snapshot (filters applied on stored snapshot copy, never on memory)
 curl -s "$BASE/api/v1/snapshot?types=0,1,2&limit=200&corpses=false"
-# Note: avoid activeOnly=true for monster queries — reader-captured monsters have area=0,
-# and activeOnly drops type-0/1 records with area==0 or x==0 or y==0.
+# activeOnly retains monsters with valid coordinates even when their area is unresolved (0).
+curl -s "$BASE/api/v1/snapshot?types=0,1&activeOnly=true&corpses=false&limit=200"
 
 # 3. Units of one type with deterministic sorting and truncation metadata
 curl -s "$BASE/api/v1/units?type=1&corpses=false&limit=100"

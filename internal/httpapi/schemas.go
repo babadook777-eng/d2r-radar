@@ -289,9 +289,8 @@ func openAPISchemas() map[string]any {
 	reflector.registerStruct(unitType)
 	reflector.registerStruct(reflect.TypeOf(service.Status{}))
 
-	// Health combines service.Status JSON fields (reflected recursively) with the
-	// additional presentation fields emitted by the health handler. Diagnostics
-	// counters are documented optional; processId is omitted when zero via omitempty.
+	// Health combines service.Status JSON fields with presentation fields.
+	// The four worker counters are always emitted; processId is omitted when zero.
 	healthProps, _ := reflector.structFields(reflect.TypeOf(service.Status{}), "Health")
 	healthProps["status"] = text("ok when a fresh snapshot is attached; degraded when no fresh game data is available.")
 	healthProps["build"] = integer("Numeric build from the selected runtime profile, currently 95041.")
@@ -303,7 +302,7 @@ func openAPISchemas() map[string]any {
 		"type":        "object",
 		"description": "Daemon and polling-worker state, including worker polling/reattach diagnostics. HTTP health is independent from game attachment.",
 		"properties":  healthProps,
-		"required":    []string{"status", "build", "fileVersion", "attached", "lastSuccess", "lastError", "stale"},
+		"required":    []string{"status", "build", "fileVersion", "attached", "lastSuccess", "lastError", "stale", "pollsTotal", "pollFailuresTotal", "reattachesTotal", "lastPollDurationMs"},
 	}
 
 	return schemas
@@ -464,11 +463,11 @@ var dtoFieldDescriptions = map[string]string{
 	"Health.lastSuccess":        "RFC3339 timestamp of the last successful snapshot; null before first success.",
 	"Health.lastError":          "Sanitized last polling error state; null after success.",
 	"Health.stale":              "True when no fresh data is available. A retained snapshot remains explicitly stale after a later failure.",
-	"Health.processId":          "Target process ID reported by worker status (processId). Omitted when zero or not emitted by the handler.",
-	"Health.pollsTotal":         "Total polling cycles executed by the background worker (worker status diagnostic; optional in health response).",
-	"Health.pollFailuresTotal":  "Total failed polling cycles recorded by the background worker (worker status diagnostic; optional in health response).",
-	"Health.reattachesTotal":    "Total automatic reattachment cycles performed by the background worker (worker status diagnostic; optional in health response).",
-	"Health.lastPollDurationMs": "Duration in milliseconds of the most recent polling cycle (worker status diagnostic; optional in health response).",
+	"Health.processId":          "Current target D2R process ID; omitted when zero or unattached.",
+	"Health.pollsTotal":         "Total completed polling cycles executed by the background worker; always present.",
+	"Health.pollFailuresTotal":  "Total failed polling cycles recorded by the background worker; always present.",
+	"Health.reattachesTotal":    "Total automatic reattachment cycles performed by the background worker; always present.",
+	"Health.lastPollDurationMs": "Duration in milliseconds of the most recent polling cycle; always present.",
 	// Status (service.Status) fields
 	"Status.attached":           "True when the latest polling cycle successfully read game data.",
 	"Status.lastSuccess":        "RFC3339 timestamp of the last successful snapshot; null before first success.",

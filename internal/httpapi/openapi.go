@@ -24,7 +24,7 @@ func openAPIDoc() map[string]any {
 	}
 	activeOnlyParam := map[string]any{
 		"name": "activeOnly", "in": "query", "required": false,
-		"description": "When true, exclude placeholder players (unitType 0) and monsters (unitType 1) with area==0 or x==0 or y==0. Applied before limit on a copy; stored snapshots are never mutated. Other unit types are unaffected.",
+		"description": "When true, exclude placeholder players and monsters with x==0 or y==0; players also require area!=0. Monsters with nonzero coordinates remain active even when area is unresolved (0). Applied before limit on a copy; other unit types are unaffected.",
 		"schema":      map[string]any{"type": "boolean", "default": false},
 	}
 	corpsesParam := map[string]any{

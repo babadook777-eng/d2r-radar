@@ -42,16 +42,18 @@ To keep public claims precise, the verification status of the current integrated
 ### Live-observed (read-only) on build 95041
 
 - **Core v1 surfaces (earlier `d2rradar` live checks):** daemon startup, `/health` attach/stale behavior, `/api/v1/profile`, `/api/v1/catalog`, `/api/v1/openapi.json`, main-player identity (`name`, `UnitID`, area/coordinates, HP/MP/vitals), and monster unit records were exercised against a live 95041 client via HTTP GET, along with non-loopback `Host` rejection (`403 forbidden_host`) and non-`GET`/`HEAD` method rejection (`405 method_not_allowed`). No game input was sent. Lifecycle failure, stale retention, and retry cases are additionally covered by automated worker tests.
-- **Current expanded reader surfaces:** live observation of the current reader's expanded work was limited to **lobby/client `hotbar` and `keyBindings` reads** (`client.hotbar` active-bank slot decoding and `client.keyBindings` action-table decoding observed against the live client in lobby/client context). The native HTTP route family (`/api/v1/player*`, `activeOnly`/`corpses` filters, ETag/`304`, gzip, SSE `/api/v1/events`) is implemented in the integrated server and covered by automated `httptest`/SSE tests.
+- **Current expanded reader and HTTP surfaces:** integrated live in-game acceptance exercised `/api/v1/player`, `/player/stats`, `/player/skills`, filtered snapshots, ETag/`304`, catalog gzip and native SSE. It observed named main-player stats/skills, area/class/mode names, inventory/equipment and item base names, mercenary flag/equipment/unit, 27 quest records, waypoint unlock mask, single-player roster, left/right skills, hotbar, keybindings and a mapSeed value that passed the reader's forward-hash checks. Dashboard and `/docs` static routes also returned successfully. No game input or writes were used.
 
-### Static + synthetic proof only (not yet live-proven in-game end-to-end by this reader)
+### Static + synthetic proof only for unobserved live edge cases
 
-The following reader outputs have static layout evidence and pass synthetic-arena unit/integration tests, but the **current reader has not yet completed live in-game verification of these expanded surfaces**:
+The following cases were not present in the live acceptance session and therefore retain static/synthetic evidence only:
 
-- `mainPlayer.inventory` and `mainPlayer.equippedItems` on a live in-game character, including real `location`/`owner`/`ownerNpc`/`page` combinations, RoTW category tabs (`gems_tab`, `materials_tab`, `runes_tab`), `stackQuantity`, `bodyLocation` values, shared-stash pseudo-player page mapping, and `sockets` parent/child linking on live items.
-- `mainPlayer.corpse` and `mercenary.unit` matching (including ambiguous-match omission) in real combat/town/death scenarios (note `mercenary.hasMerc` and `mercenary.equipped` share the same overall in-game-unverified boundary for current-reader HTTP output).
-- `mainPlayer.quests` live 96-byte quest-flag block values (`QuestInfo` double-pointer chain on a loaded character), `mainPlayer.waypoints` unlocked mask values, and `mainPlayer.roster` live party linked-list entries and name-merged coordinates.
-- `mainPlayer.mapSeed` reverse-hash result verified against an externally known in-game seed.
+- `mainPlayer.corpse` in a real death scenario; monster/player corpse transitions and hover-on-corpse.
+- Socket parent/child linking on socketed live items, shared-stash pseudo-player page mapping, ambiguous mercenary-unit omission and foreign-owner item exclusions.
+- Multiplayer roster linked-list entries and exact-name coordinate merging; live acceptance observed only the prepended main roster member.
+- Independent comparison of the emitted mapSeed with an externally displayed seed. The live value was internally forward-hash verified, but no external seed oracle was used.
+
+All other normal-path expanded surfaces listed above were live-observed; semantic correctness still remains bounded by the client-observation model rather than server authority.
 
 When consuming these fields: check `warnings` for the specific chain/read warning strings, treat omitted fields as "not available in this capture" (never as proof of "no items / no quests / no seed"), and check `stale:false` before treating a value as current.
 

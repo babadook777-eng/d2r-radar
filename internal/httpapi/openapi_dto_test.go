@@ -247,7 +247,7 @@ func TestOpenAPIDTOReflectionCoversEmbeddedAndNestedTypes(t *testing.T) {
 	assertRequired("Unit", schemaRequiredStrings(schemas, "Unit"), []string{"unitId", "stateNames", "stateList"}, []string{"areaName", "leftSkill", "inventory", "corpse", "mapSeed"})
 	assertRequired("Client", schemaRequiredStrings(schemas, "Client"), []string{"inGame", "ping", "hover"}, []string{"hotbar", "keyBindings"})
 	assertRequired("Item", schemaRequiredStrings(schemas, "Item"), []string{"unitId", "quality", "page"}, []string{"code", "owner", "stackQuantity", "sockets"})
-	assertRequired("Health", schemaRequiredStrings(schemas, "Health"), []string{"status", "attached", "lastError"}, []string{"processId", "serviceVersion", "pollsTotal"})
+	assertRequired("Health", schemaRequiredStrings(schemas, "Health"), []string{"status", "attached", "lastError", "pollsTotal", "pollFailuresTotal", "reattachesTotal", "lastPollDurationMs"}, []string{"processId", "serviceVersion"})
 
 	// Reflective sanity: every non-omitempty JSON tag of Unit/Client is required; Health covers all Status fields.
 	for _, pair := range []struct {

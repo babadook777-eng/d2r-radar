@@ -40,18 +40,11 @@ func TestParseAOBFormulaStrictGrammar(t *testing.T) {
 func TestRuleResolveBoundsAndNegativeDisp(t *testing.T) {
 	text := make([]byte, 0x100)
 	// RIP-relative with negative displacement: hit 0x1010, insnSize 7, disp -> target 0x1001.
-	img, err := ParsePE(buildSynthPE(t, synthPEOpts{
-		sizeOfImage: 0x10000,
-		sections:    []synthSection{{name: ".text", rva: 0x1000, vsize: 0x100, raw: text, chars: testTextChars}},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
 	// Write operand into image data via fresh PE buffer.
 	text[0x10+3] = 0
 	negDisp := int32(-0x16)
 	binary.LittleEndian.PutUint32(text[0x13:], uint32(negDisp)) // 0x1010+7 - 0x16 = 0x1001
-	img, err = ParsePE(buildSynthPE(t, synthPEOpts{
+	img, err := ParsePE(buildSynthPE(t, synthPEOpts{
 		sizeOfImage: 0x10000,
 		sections:    []synthSection{{name: ".text", rva: 0x1000, vsize: 0x100, raw: text, chars: testTextChars}},
 	}))

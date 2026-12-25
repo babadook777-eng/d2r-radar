@@ -27,9 +27,10 @@ func filterFixtureSnapshot() *reader.Snapshot {
 	snap.Units = []reader.Unit{
 		{UnitType: 0, UnitID: 1, X: 10, Y: 20, Area: 5},                 // active player
 		{UnitType: 0, UnitID: 2, X: 0, Y: 20, Area: 5},                  // placeholder player x==0
-		{UnitType: 1, UnitID: 3, X: 10, Y: 20, Area: 0},                 // placeholder monster area==0
+		{UnitType: 1, UnitID: 3, X: 10, Y: 20, Area: 0},                 // active monster, area unresolved
 		{UnitType: 1, UnitID: 4, X: 10, Y: 20, Area: 5, IsCorpse: true}, // active monster corpse
 		{UnitType: 2, UnitID: 5, X: 10, Y: 20, Area: 0, IsCorpse: true}, // object (area 0 irrelevant)
+		{UnitType: 1, UnitID: 6, X: 0, Y: 20, Area: 5},                  // placeholder monster x==0
 	}
 	return snap
 }
@@ -51,37 +52,37 @@ func TestActiveOnlyAndCorpsesFiltering(t *testing.T) {
 
 	// Default preserves all records including placeholders and corpses.
 	rec := doReq(srv, "GET", "/api/v1/snapshot", "127.0.0.1:8765")
-	if got := unitIDsFromBody(t, rec.Body.Bytes()); len(got) != 5 {
-		t.Fatalf("default snapshot ids = %v, want 5", got)
+	if got := unitIDsFromBody(t, rec.Body.Bytes()); len(got) != 6 {
+		t.Fatalf("default snapshot ids = %v, want 6", got)
 	}
 
-	// activeOnly=true drops placeholder player (id 2) and placeholder monster (id 3), keeps object 5.
+	// activeOnly drops missing-coordinate placeholders, not monsters with unresolved area.
 	rec = doReq(srv, "GET", "/api/v1/snapshot?activeOnly=true", "127.0.0.1:8765")
 	got := unitIDsFromBody(t, rec.Body.Bytes())
-	if len(got) != 3 || got[0] != 1 || got[1] != 4 || got[2] != 5 {
-		t.Fatalf("activeOnly=true snapshot ids = %v, want [1 4 5]", got)
+	if len(got) != 4 || got[0] != 1 || got[1] != 3 || got[2] != 4 || got[3] != 5 {
+		t.Fatalf("activeOnly=true snapshot ids = %v, want [1 3 4 5]", got)
 	}
 
-	// corpses=false drops ids 4 and 5; combined with activeOnly keeps only 1.
+	// corpses=false drops ids 4 and 5; combined with activeOnly keeps 1 and 3.
 	rec = doReq(srv, "GET", "/api/v1/snapshot?activeOnly=true&corpses=false", "127.0.0.1:8765")
-	if got := unitIDsFromBody(t, rec.Body.Bytes()); len(got) != 1 || got[0] != 1 {
-		t.Fatalf("activeOnly+corpses=false snapshot ids = %v, want [1]", got)
+	if got := unitIDsFromBody(t, rec.Body.Bytes()); len(got) != 2 || got[0] != 1 || got[1] != 3 {
+		t.Fatalf("activeOnly+corpses=false snapshot ids = %v, want [1 3]", got)
 	}
 
 	// Units endpoint filters before count/limit.
 	rec = doReq(srv, "GET", "/api/v1/units?type=1&activeOnly=true&corpses=false", "127.0.0.1:8765")
 	m := decodeMap(t, rec.Body.Bytes())
-	if rec.Code != http.StatusOK || m["count"].(float64) != 0 || len(m["units"].([]any)) != 0 || m["truncated"] != false {
+	if rec.Code != http.StatusOK || m["count"].(float64) != 1 || len(m["units"].([]any)) != 1 || m["truncated"] != false {
 		t.Fatalf("filtered units body = %v", m)
 	}
 	rec = doReq(srv, "GET", "/api/v1/units?type=1&activeOnly=true", "127.0.0.1:8765")
 	m = decodeMap(t, rec.Body.Bytes())
-	if m["count"].(float64) != 1 || m["units"].([]any)[0].(map[string]any)["unitId"].(float64) != 4 {
+	if m["count"].(float64) != 2 || m["units"].([]any)[0].(map[string]any)["unitId"].(float64) != 3 {
 		t.Fatalf("activeOnly type=1 units body = %v", m)
 	}
 
 	// Stored snapshot order and contents unmutated.
-	if len(store.snap.Units) != 5 || store.snap.Units[1].UnitID != 2 || !store.snap.Units[3].IsCorpse {
+	if len(store.snap.Units) != 6 || store.snap.Units[1].UnitID != 2 || !store.snap.Units[3].IsCorpse {
 		t.Fatalf("stored snapshot mutated: %+v", store.snap.Units)
 	}
 

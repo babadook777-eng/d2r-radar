@@ -103,7 +103,7 @@ func (r *Reader) attachPIDLocked(pid uint32) error {
 	}
 	r.proc = p
 	r.base = uint64(p.Base())
-	if err := r.validateUnitTableRead(); err != nil {
+	if err := r.validateUnitTableRead(nil); err != nil {
 		_ = p.Close()
 		r.proc = nil
 		r.base = 0

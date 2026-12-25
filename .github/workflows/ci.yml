@@ -50,6 +50,14 @@ jobs:
       - name: JavaScript example tests
         run: node --test examples/javascript/client.test.mjs
 
+      - name: Dashboard JavaScript tests
+        run: node --test web/app.test.js
+
+      - name: Dashboard and documentation JavaScript syntax
+        run: |
+          node --check web/app.js
+          node --check web/docs.js
+
       - name: Packaging and live-harness safety tests
         run: python scripts/tests/test_scripts.py
 

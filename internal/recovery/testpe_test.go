@@ -160,8 +160,6 @@ type vsNode struct {
 	kids   []*vsNode
 }
 
-func align4(n int) int { return (n + 3) &^ 3 }
-
 func utf16z(s string) []byte {
 	u := append(utf16.Encode([]rune(s)), 0)
 	out := make([]byte, len(u)*2)
@@ -206,7 +204,7 @@ func buildVSVersionInfo(fileVersion string) []byte {
 	binary.LittleEndian.PutUint32(fixed[4:], 0x00010000)
 	// MS: 3.4, LS: 0x7361.0000 -> fixed version informational only.
 	binary.LittleEndian.PutUint32(fixed[8:], (3<<16)|4)
-	binary.LittleEndian.PutUint32(fixed[12:], (0x7361<<16)|0)
+	binary.LittleEndian.PutUint32(fixed[12:], 0x7361<<16)
 
 	root := &vsNode{
 		key:    "VS_VERSION_INFO",
