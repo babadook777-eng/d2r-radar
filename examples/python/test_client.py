@@ -137,6 +137,68 @@ class ClientTests(unittest.TestCase):
         parsed = list(client.iter_sse(io.BytesIO(text.encode("utf-8"))))
         self.assertEqual([e["event"] for e in parsed], ["unavailable", "stale", "snapshot"])
 
+    def test_native_sse_reconnect_last_event_id_dedupe_and_stale(self):
+        calls = []
+
+        def sse_handler(path):
+            calls.append(path)
+            n = len(calls)
+            if n == 1:
+                body = 'event: snapshot\nid: 10\ndata: {"snapshotId":10,"stale":false}\n\n'.encode()
+            else:
+                body = (
+                    'event: snapshot\nid: 10\ndata: {"snapshotId":10,"stale":false}\n\n'
+                    'event: snapshot\nid: 11\ndata: {"snapshotId":11,"stale":true}\n\n'
+                    'event: snapshot\nid: 12\ndata: {"snapshotId":12,"stale":false}\n\n'
+                ).encode()
+            return 200, body, "text/event-stream"
+
+        # Capture Last-Event-ID headers explicitly via a custom server.
+        seen_last_event_id = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen_last_event_id.append(self.headers.get("Last-Event-ID"))
+                status, body, ctype = sse_handler(self.path)
+                self.send_response(status)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        t = threading.Thread(target=httpd.serve_forever, daemon=True)
+        t.start()
+        base = f"http://127.0.0.1:{httpd.server_address[1]}"
+        try:
+            events = list(client.stream_native_sse(
+                base, max_events=3, max_reconnects=2, reconnect_delay=0.01, sleep=lambda _s: None
+            ))
+            self.assertEqual([e["id"] for e in events], ["10", "11", "12"])
+            self.assertEqual([e["stale"] for e in events], [False, True, False])
+            self.assertEqual(events[1]["json"]["snapshotId"], 11)
+            self.assertEqual(seen_last_event_id, [None, "10"])
+            self.assertTrue(all(p == "/api/v1/events" for p in calls))
+
+            with self.assertRaises(client.StaleSnapshotError):
+                for _ in client.stream_native_sse(
+                    base, max_events=3, max_reconnects=0, fail_on_stale=True, sleep=lambda _s: None
+                ):
+                    pass
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            t.join(timeout=5)
+
+    def test_docs_and_source_claim_native_sse(self):
+        src = Path(client.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("no native SSE", src)
+        self.assertNotIn("no built-in SSE", src)
+        self.assertIn("/api/v1/events", src)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

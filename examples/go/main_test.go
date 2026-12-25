@@ -152,3 +152,88 @@ func TestIterSSEStreamsBeforeEOF(t *testing.T) {
 		t.Fatal("event was buffered until EOF instead of delivered incrementally")
 	}
 }
+
+func TestStreamNativeSSEReconnectLastEventIDDedupeAndStale(t *testing.T) {
+	var calls atomic.Int32
+	var lastIDs []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/events" {
+			t.Errorf("unexpected SSE path %s", r.URL.Path)
+		}
+		n := calls.Add(1)
+		lastIDs = append(lastIDs, r.Header.Get("Last-Event-ID"))
+		w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+		fl, _ := w.(http.Flusher)
+		if n == 1 {
+			_, _ = io.WriteString(w, "event: snapshot\nid: 10\ndata: {\"snapshotId\":10,\"stale\":false}\n\n")
+			if fl != nil {
+				fl.Flush()
+			}
+			time.Sleep(120 * time.Millisecond) // exceed short per-request timeout on JSON client
+			return
+		}
+		_, _ = io.WriteString(w,
+			"event: snapshot\nid: 10\ndata: {\"snapshotId\":10,\"stale\":false}\n\n"+
+				"event: snapshot\nid: 11\ndata: {\"snapshotId\":11,\"stale\":true}\n\n"+
+				"event: snapshot\nid: 12\ndata: {\"snapshotId\":12,\"stale\":false}\n\n")
+	}))
+	defer srv.Close()
+
+	// Short JSON timeout (50ms) must not kill long-lived native SSE connections.
+	c, err := NewClient(srv.URL, 50*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var got []SSEEvent
+	err = c.StreamNativeSSE(ctx, NativeSSEOptions{
+		MaxEvents: 3, MaxReconnects: 2, ReconnectDelay: time.Millisecond,
+	}, func(ev SSEEvent) bool {
+		got = append(got, ev)
+		return len(got) < 3
+	})
+	if err != nil {
+		t.Fatalf("StreamNativeSSE err: %v", err)
+	}
+	if len(got) != 3 || got[0].ID != "10" || got[1].ID != "11" || got[2].ID != "12" || !got[1].Stale || got[2].Stale {
+		t.Fatalf("unexpected events: %+v", got)
+	}
+	if len(lastIDs) < 2 || lastIDs[0] != "" || lastIDs[1] != "10" {
+		t.Fatalf("Last-Event-ID headers = %v", lastIDs)
+	}
+
+	// Fresh server state: fail on stale native snapshot returns errStaleSnapshot.
+	calls.Store(0)
+	err = c.StreamNativeSSE(ctx, NativeSSEOptions{
+		MaxReconnects: 2, FailOnStale: true, ReconnectDelay: time.Millisecond,
+	}, func(ev SSEEvent) bool {
+		return true
+	})
+	if !errors.Is(err, errStaleSnapshot) {
+		t.Fatalf("expected errStaleSnapshot, got %v", err)
+	}
+}
+
+func TestSourceUsesNativeSSE(t *testing.T) {
+	// Behavior-level guard: mode=sse without -sse-url hits /api/v1/events, not polling.
+	var hitEvents atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/events" {
+			hitEvents.Store(true)
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, "event: snapshot\nid: 1\ndata: {\"snapshotId\":1,\"stale\":false}\n\n")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"snapshotId":1,"stale":false}`)
+	}))
+	defer srv.Close()
+	var out, errOut bytes.Buffer
+	if err := run(context.Background(), []string{"-base-url", srv.URL, "-mode", "sse", "-count", "1"}, &out, &errOut); err != nil {
+		t.Fatalf("run mode=sse: %v (%s)", err, errOut.String())
+	}
+	if !hitEvents.Load() || !strings.Contains(out.String(), "event: snapshot") {
+		t.Fatalf("expected native /api/v1/events frame, got hit=%v out=%s", hitEvents.Load(), out.String())
+	}
+}

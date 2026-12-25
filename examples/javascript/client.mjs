@@ -2,10 +2,10 @@
 /**
  * Read-only d2rradar HTTP client example (Node.js 18+ ESM, zero dependencies).
  *
- * Covers snapshot, mainPlayer, stale/503 handling and SSE parsing/synthesis.
- * Note: d2rradar serves JSON polling endpoints (no native SSE route) and sends no
- * CORS headers, so run this in Node.js or a local backend script rather than a
- * cross-origin browser page.
+ * Covers snapshot, mainPlayer, stale/503 handling and native SSE streaming from
+ * /api/v1/events (bounded parser, reconnect, Last-Event-ID and stale handling).
+ * Note: d2rradar sends no CORS headers, so run this in Node.js or a local backend
+ * script rather than a cross-origin browser page.
  */
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
@@ -25,6 +25,13 @@ export class SnapshotUnavailableError extends ApiError {
   constructor(message = 'snapshot not published yet (HTTP 503 snapshot_unavailable)') {
     super(message, 503, 'snapshot_unavailable');
     this.name = 'SnapshotUnavailableError';
+  }
+}
+
+export class StaleSnapshotError extends ApiError {
+  constructor(message = 'native SSE snapshot is stale') {
+    super(message, 200, 'stale_snapshot');
+    this.name = 'StaleSnapshotError';
   }
 }
 
@@ -200,6 +207,7 @@ export async function* parseSSE(stream, { maxLineBytes = 64 * 1024, maxEventByte
           yield value;
         }
       } finally {
+        try { await reader.cancel(); } catch { /* already closed/cancelled */ }
         reader.releaseLock();
       }
     } else if (stream && typeof stream[Symbol.asyncIterator] === 'function') {
@@ -217,16 +225,107 @@ export async function* parseSSE(stream, { maxLineBytes = 64 * 1024, maxEventByte
   yield* drain(true);
 }
 
-export function encodeSSE(event, payload) {
+export function encodeSSE(event, payload, id) {
   const safeEvent = String(event || 'message').replace(/[\r\n]/g, '');
   const data = typeof payload === 'string' ? payload : JSON.stringify(payload);
   const body = data.split('\n').map((line) => `data: ${line}\n`).join('');
-  return `event: ${safeEvent}\n${body}\n`;
+  const idLine = id ? `id: ${String(id).replace(/[\r\n]/g, '')}\n` : '';
+  return `event: ${safeEvent}\n${idLine}${body}\n`;
+}
+
+function validateSSEURL(raw) {
+  const u = new URL(raw);
+  if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !isLoopbackHost(u.hostname)) {
+    throw new Error('SSE URL must use http(s) on a loopback host');
+  }
+  if (u.hash) throw new Error('SSE URL must not contain a fragment');
+  return u.toString();
 }
 
 /**
- * Synthesize SSE frames from polling /api/v1/snapshot (d2rradar has no native SSE route).
- * Emits event: unavailable (503), event: stale, or event: snapshot (fresh).
+ * Primary native SSE consumer for /api/v1/events (or loopback sseURL override).
+ * Yields { event, id, data, json, stale } with bounded reconnects (capped exponential
+ * backoff), Last-Event-ID resume + replay dedupe, and failOnStale handling.
+ */
+export async function* streamNativeSSE({
+  baseURL = DEFAULT_BASE_URL, sseURL, maxEvents = 0, maxReconnects = 5,
+  reconnectDelayMs = 250, maxReconnectDelayMs = 5000, failOnStale = false,
+  fetchImpl = fetch, signal, sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+} = {}) {
+  const url = sseURL ? validateSSEURL(sseURL) : `${validateBaseURL(baseURL)}/api/v1/events`;
+  if (maxReconnects < 0) throw new Error('maxReconnects must be >= 0');
+  let lastSentId = '';
+  const recentIds = [];
+  const recentSet = new Set();
+  let delivered = 0;
+  let reconnects = 0;
+  let lastError = null;
+
+  while (true) {
+    if (signal?.aborted) throw new Error('SSE stream aborted');
+    const controller = new AbortController();
+    const onAbort = () => controller.abort();
+    signal?.addEventListener('abort', onAbort, { once: true });
+    try {
+      const headers = { Accept: 'text/event-stream' };
+      if (lastSentId) headers['Last-Event-ID'] = lastSentId;
+      const res = await fetchImpl(url, { method: 'GET', headers, signal: controller.signal });
+      if (!res.ok) {
+        const err = new ApiError(`SSE endpoint returned HTTP ${res.status} (expected native /api/v1/events)`, res.status);
+        if (res.status !== 429 && res.status < 500) throw err;
+        lastError = err;
+      } else {
+        const ctype = (res.headers.get('content-type') || '').toLowerCase();
+        if (!ctype.startsWith('text/event-stream')) {
+          throw new ApiError(`SSE endpoint returned Content-Type ${ctype || '(none)'}`, res.status);
+        }
+        for await (const ev of parseSSE(res.body)) {
+          const evId = ev.id || '';
+          if (evId && recentSet.has(evId)) {
+            lastSentId = evId;
+            continue;
+          }
+          let parsed = null;
+          try { parsed = JSON.parse(ev.data); } catch { parsed = null; }
+          const stale = parsed && typeof parsed === 'object' ? Boolean(parsed.stale) : false;
+          if (evId) {
+            lastSentId = evId;
+            recentIds.push(evId);
+            recentSet.add(evId);
+            if (recentIds.length > 256) {
+              const old = recentIds.shift();
+              if (!recentIds.includes(old)) recentSet.delete(old);
+            }
+          }
+          if (failOnStale && stale) throw new StaleSnapshotError();
+          yield { event: ev.event, id: evId, data: ev.data, json: parsed, stale };
+          delivered += 1;
+          if (maxEvents > 0 && delivered >= maxEvents) return;
+        }
+      }
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      if (err instanceof StaleSnapshotError || err instanceof Error && /exceeds size limit/.test(err.message)) throw err;
+      if (err instanceof ApiError && err.status && err.status !== 429 && err.status < 500) throw err;
+      lastError = err;
+    } finally {
+      signal?.removeEventListener('abort', onAbort);
+      controller.abort();
+    }
+
+    if (reconnects >= maxReconnects) {
+      throw new ApiError(`SSE stream disconnected and max reconnects (${maxReconnects}) exhausted: ${lastError ? lastError.message : 'stream closed'}`);
+    }
+    const delay = Math.min(maxReconnectDelayMs, reconnectDelayMs * (2 ** reconnects));
+    reconnects += 1;
+    if (delay > 0) await sleep(delay);
+  }
+}
+
+/**
+ * Optional testing utility: synthesize SSE frames from polling /api/v1/snapshot.
+ * Native /api/v1/events (streamNativeSSE) is the primary SSE transport; use this
+ * only to test wire consumers against synthetic unavailable/stale/fresh states.
  */
 export async function synthesizeSnapshotSSE({
   baseURL = DEFAULT_BASE_URL, intervalMs = 500, count = 0,
@@ -252,28 +351,8 @@ export async function synthesizeSnapshotSSE({
   return emitted;
 }
 
-async function streamExternalSSE(sseURL, count = 0) {
-  const u = new URL(sseURL);
-  if (!isLoopbackHost(u.hostname)) throw new Error('SSE URL host must be loopback');
-  const res = await fetch(u, { method: 'GET', headers: { Accept: 'text/event-stream' } });
-  if (!res.ok) {
-    const hint = res.status === 404 ? ' (d2rradar has no native SSE route; omit --sse-url for synthesized SSE)' : '';
-    throw new ApiError(`SSE endpoint returned HTTP ${res.status}${hint}`, res.status);
-  }
-  const ctype = res.headers.get('content-type') || '';
-  if (!ctype.toLowerCase().startsWith('text/event-stream')) {
-    throw new ApiError(`SSE endpoint returned Content-Type ${ctype || '(none)'}`, res.status);
-  }
-  let n = 0;
-  for await (const ev of parseSSE(res.body)) {
-    process.stdout.write(encodeSSE(ev.event, ev.data));
-    n += 1;
-    if (count > 0 && n >= count) break;
-  }
-}
-
 async function cli(argv) {
-  const opts = { baseURL: DEFAULT_BASE_URL, mode: 'snapshot', count: 0, timeoutMs: 5000, maxWaitMs: 0, failOnStale: false };
+  const opts = { baseURL: DEFAULT_BASE_URL, mode: 'snapshot', count: 0, timeoutMs: 5000, maxWaitMs: 0, failOnStale: false, maxReconnects: 5, syntheticSSE: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => argv[++i];
@@ -283,6 +362,8 @@ async function cli(argv) {
     else if (a === '--limit') opts.limit = Number(next());
     else if (a === '--count') opts.count = Number(next());
     else if (a === '--sse-url') opts.sseURL = next();
+    else if (a === '--synthetic-sse') opts.syntheticSSE = true;
+    else if (a === '--max-reconnects') opts.maxReconnects = Number(next());
     else if (a === '--timeout-ms') opts.timeoutMs = Number(next());
     else if (a === '--max-wait-ms') opts.maxWaitMs = Number(next());
     else if (a === '--fail-on-stale') opts.failOnStale = true;
@@ -290,9 +371,25 @@ async function cli(argv) {
   }
 
   if (opts.mode === 'sse') {
-    if (opts.sseURL) await streamExternalSSE(opts.sseURL, opts.count);
-    else await synthesizeSnapshotSSE({ baseURL: opts.baseURL, count: opts.count });
-    return 0;
+    if (opts.syntheticSSE) {
+      await synthesizeSnapshotSSE({ baseURL: opts.baseURL, count: opts.count });
+      return 0;
+    }
+    try {
+      for await (const ev of streamNativeSSE({
+        baseURL: opts.baseURL, sseURL: opts.sseURL, maxEvents: opts.count,
+        maxReconnects: opts.maxReconnects, failOnStale: opts.failOnStale,
+      })) {
+        process.stdout.write(encodeSSE(ev.event, ev.data, ev.id));
+      }
+      return 0;
+    } catch (err) {
+      if (err instanceof StaleSnapshotError) {
+        process.stderr.write('warning: native SSE snapshot is stale\n');
+        return 3;
+      }
+      throw err;
+    }
   }
   const snap = opts.maxWaitMs > 0
     ? await waitForFreshSnapshot({ baseURL: opts.baseURL, timeoutMs: opts.maxWaitMs, types: opts.types, limit: opts.limit })

@@ -10,6 +10,8 @@ import {
   parseSSE,
   validateBaseURL,
   synthesizeSnapshotSSE,
+  streamNativeSSE,
+  StaleSnapshotError,
 } from './client.mjs';
 
 function startServer(handler) {
@@ -139,4 +141,53 @@ test('synthesizeSnapshotSSE emits SSE for unavailable, stale and fresh states', 
   } finally {
     await srv.close();
   }
+});
+
+test('streamNativeSSE uses /api/v1/events, reconnects with Last-Event-ID, dedupes and handles stale', async () => {
+  const seenIds = [];
+  const paths = [];
+  let calls = 0;
+  const srv = await startServer((req, res) => {
+    paths.push(req.url);
+    seenIds.push(req.headers['last-event-id'] || null);
+    calls += 1;
+    res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8' });
+    if (calls === 1) {
+      res.end('event: snapshot\nid: 10\ndata: {"snapshotId":10,"stale":false}\n\n');
+    } else {
+      res.end(
+        'event: snapshot\nid: 10\ndata: {"snapshotId":10,"stale":false}\n\n' +
+        'event: snapshot\nid: 11\ndata: {"snapshotId":11,"stale":true}\n\n' +
+        'event: snapshot\nid: 12\ndata: {"snapshotId":12,"stale":false}\n\n',
+      );
+    }
+  });
+  try {
+    const events = [];
+    for await (const ev of streamNativeSSE({
+      baseURL: srv.url, maxEvents: 3, maxReconnects: 2, reconnectDelayMs: 1, sleep: async () => {},
+    })) {
+      events.push(ev);
+    }
+    assert.deepEqual(events.map((e) => e.id), ['10', '11', '12']);
+    assert.deepEqual(events.map((e) => e.stale), [false, true, false]);
+    assert.equal(events[1].json.snapshotId, 11);
+    assert.deepEqual(seenIds.slice(0, 2), [null, '10']);
+    assert.ok(paths.every((p) => p === '/api/v1/events'));
+
+    await assert.rejects(async () => {
+      for await (const _ of streamNativeSSE({
+        baseURL: srv.url, maxEvents: 5, maxReconnects: 0, failOnStale: true, sleep: async () => {},
+      })) void _;
+    }, StaleSnapshotError);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('examples source documents native SSE rather than claiming none exists', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('./client.mjs', import.meta.url), 'utf8');
+  assert.ok(!src.includes('no native SSE route'));
+  assert.ok(src.includes('/api/v1/events'));
 });

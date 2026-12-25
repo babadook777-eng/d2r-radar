@@ -7,6 +7,7 @@ import (
 
 	"d2rradar/internal/httpapi"
 	"d2rradar/internal/reader"
+	"d2rradar/internal/service"
 )
 
 func TestOpenAPIContractsCoverReaderDTOs(t *testing.T) {
@@ -23,29 +24,76 @@ func TestOpenAPIContractsCoverReaderDTOs(t *testing.T) {
 		{"Unit", reflect.TypeOf(reader.Unit{})},
 		{"Stat", reflect.TypeOf(reader.Stat{})},
 		{"Skill", reflect.TypeOf(reader.Skill{})},
+		{"StateInfo", reflect.TypeOf(reader.StateInfo{})},
+		{"SkillRef", reflect.TypeOf(reader.SkillRef{})},
+		{"Item", reflect.TypeOf(reader.Item{})},
+		{"CorpseInfo", reflect.TypeOf(reader.CorpseInfo{})},
+		{"MercenaryInfo", reflect.TypeOf(reader.MercenaryInfo{})},
+		{"MercUnitInfo", reflect.TypeOf(reader.MercUnitInfo{})},
+		{"QuestState", reflect.TypeOf(reader.QuestState{})},
+		{"WaypointData", reflect.TypeOf(reader.WaypointData{})},
+		{"RosterMember", reflect.TypeOf(reader.RosterMember{})},
+		{"KeyBinding", reflect.TypeOf(reader.KeyBinding{})},
+		{"HotbarSlot", reflect.TypeOf(reader.HotbarSlot{})},
+		{"Status", reflect.TypeOf(service.Status{})},
 	}
 	for _, tc := range cases {
 		t.Run(tc.schema, func(t *testing.T) {
-			schema := schemas[tc.schema].(map[string]any)
+			schema, ok := schemas[tc.schema].(map[string]any)
+			if !ok {
+				t.Fatalf("missing component schema %s", tc.schema)
+			}
 			properties := schema["properties"].(map[string]any)
-			for i := 0; i < tc.typeOf.NumField(); i++ {
-				name := strings.Split(tc.typeOf.Field(i).Tag.Get("json"), ",")[0]
-				if name == "" || name == "-" {
-					continue
-				}
+			for name := range flattenDTOFields(tc.typeOf) {
 				property, ok := properties[name].(map[string]any)
 				if !ok {
 					t.Errorf("Go field %s is missing from OpenAPI", name)
 					continue
 				}
-				if property["$ref"] == nil {
-					if description, _ := property["description"].(string); strings.TrimSpace(description) == "" {
-						t.Errorf("Go field %s has no OpenAPI description", name)
-					}
+				if description, _ := property["description"].(string); strings.TrimSpace(description) == "" {
+					t.Errorf("Go field %s has no OpenAPI description", name)
 				}
 			}
 		})
 	}
+
+	healthProps := schemas["Health"].(map[string]any)["properties"].(map[string]any)
+	for name := range flattenDTOFields(reflect.TypeOf(service.Status{})) {
+		p, ok := healthProps[name].(map[string]any)
+		if !ok {
+			t.Errorf("Health missing service.Status field %s", name)
+			continue
+		}
+		if desc, _ := p["description"].(string); strings.TrimSpace(desc) == "" {
+			t.Errorf("Health.%s missing description", name)
+		}
+	}
+}
+
+func flattenDTOFields(t reflect.Type) map[string]reflect.StructField {
+	out := map[string]reflect.StructField{}
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		name := strings.Split(f.Tag.Get("json"), ",")[0]
+		if name == "-" {
+			continue
+		}
+		if name == "" && f.Anonymous {
+			ft := f.Type
+			if ft.Kind() == reflect.Pointer {
+				ft = ft.Elem()
+			}
+			for k, v := range flattenDTOFields(ft) {
+				out[k] = v
+			}
+			continue
+		}
+		if name == "" {
+			name = f.Name
+		}
+		out[name] = f
+	}
+	return out
 }
 
 func TestOpenAPISchemasHaveDescriptionsAndRouteReferences(t *testing.T) {

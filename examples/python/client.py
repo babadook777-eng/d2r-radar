@@ -6,19 +6,20 @@ Covers snapshot fetching, mainPlayer selection, stale/503 handling and SSE:
 - main_player_from_snapshot: returns ONLY snapshot['mainPlayer'] (never guesses
   from units[], where inactive player records can share a character name).
 - wait_for_fresh_snapshot: retries through 503 snapshot_unavailable and stale=true.
-- iter_sse / consume_sse: SSE wire-format parser for any text/event-stream source.
-- stream_snapshots_sse: synthesizes SSE frames from polling /api/v1/snapshot because
-  the built-in d2rradar server exposes JSON polling routes only (no native SSE route).
+- iter_sse / stream_native_sse: bounded SSE parser and native /api/v1/events
+  consumer with bounded reconnects, Last-Event-ID resume and stale handling.
+- stream_snapshots_sse: optional testing utility synthesizing SSE from polling.
 
 CLI usage:
   python examples/python/client.py --mode snapshot
   python examples/python/client.py --mode player
   python examples/python/client.py --mode sse --count 5
-  python examples/python/client.py --mode sse --sse-url http://127.0.0.1:9999/events
+  python examples/python/client.py --mode sse --synthetic-sse --count 3  # testing only
 """
 from __future__ import annotations
 
 import argparse
+import http.client
 import ipaddress
 import json
 import sys
@@ -45,6 +46,13 @@ class SnapshotUnavailable(ApiError):
 
 class FreshSnapshotTimeout(TimeoutError):
     """Raised when wait_for_fresh_snapshot expires while still 503 or stale."""
+
+
+class StaleSnapshotError(ApiError):
+    """Raised when native SSE delivers a stale snapshot while fail_on_stale is set."""
+
+    def __init__(self, message: str = "native SSE snapshot is stale") -> None:
+        super().__init__(message, 200, "stale_snapshot")
 
 
 def validate_base_url(base_url: str) -> str:
@@ -194,14 +202,7 @@ def iter_sse(
             last_id = value
 
 
-def format_sse(event: str, data: str) -> str:
-    safe_event = event.replace("\r", "").replace("\n", "") or "message"
-    lines = data.split("\n")
-    body = "".join(f"data: {line}\n" for line in lines)
-    return f"event: {safe_event}\n{body}\n"
-
-
-def consume_sse(sse_url: str, timeout: float = 30.0, max_events: int | None = None) -> Iterator[dict[str, str]]:
+def _validate_sse_url(sse_url: str) -> str:
     parts = urllib.parse.urlsplit(sse_url)
     host = (parts.hostname or "").lower()
     is_loopback = host == "localhost"
@@ -211,14 +212,39 @@ def consume_sse(sse_url: str, timeout: float = 30.0, max_events: int | None = No
         pass
     if parts.scheme not in ("http", "https") or not is_loopback:
         raise ValueError("SSE URL must use http(s) on a loopback host")
+    if parts.fragment:
+        raise ValueError("SSE URL must not contain a fragment")
+    return sse_url
 
-    req = urllib.request.Request(sse_url, method="GET", headers={"Accept": "text/event-stream"})
+
+def format_sse(event: str, data: str, event_id: str | None = None) -> str:
+    safe_event = event.replace("\r", "").replace("\n", "") or "message"
+    lines = data.split("\n")
+    body = "".join(f"data: {line}\n" for line in lines)
+    id_line = ""
+    if event_id:
+        safe_id = str(event_id).replace("\r", "").replace("\n", "")
+        id_line = f"id: {safe_id}\n"
+    return f"event: {safe_event}\n{id_line}{body}\n"
+
+
+def consume_sse(
+    sse_url: str,
+    timeout: float = 30.0,
+    max_events: int | None = None,
+    last_event_id: str | None = None,
+) -> Iterator[dict[str, str]]:
+    """Consume one SSE connection without reconnecting (bounded parser limits)."""
+    url = _validate_sse_url(sse_url)
+    headers = {"Accept": "text/event-stream"}
+    if last_event_id:
+        headers["Last-Event-ID"] = last_event_id
+    req = urllib.request.Request(url, method="GET", headers=headers)
     try:
         resp = urllib.request.urlopen(req, timeout=timeout)
     except urllib.error.HTTPError as exc:
         exc.close()
-        hint = " (d2rradar itself has no built-in SSE route; omit --sse-url to synthesize SSE from snapshot polling)" if exc.code == 404 else ""
-        raise ApiError(f"SSE endpoint returned HTTP {exc.code}{hint}", exc.code) from None
+        raise ApiError(f"SSE endpoint returned HTTP {exc.code} (expected native /api/v1/events)", exc.code) from None
     with resp:
         ctype = resp.headers.get("Content-Type", "")
         if not ctype.lower().startswith("text/event-stream"):
@@ -227,8 +253,93 @@ def consume_sse(sse_url: str, timeout: float = 30.0, max_events: int | None = No
         for ev in iter_sse(resp):
             yield ev
             count += 1
-            if max_events is not None and count >= max_events:
+            if max_events is not None and max_events > 0 and count >= max_events:
                 break
+
+
+def stream_native_sse(
+    base_url: str = DEFAULT_BASE_URL,
+    *,
+    sse_url: str | None = None,
+    timeout: float = 30.0,
+    max_events: int | None = None,
+    max_reconnects: int = 5,
+    reconnect_delay: float = 0.25,
+    max_reconnect_delay: float = 5.0,
+    fail_on_stale: bool = False,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Iterator[dict[str, Any]]:
+    """Stream native /api/v1/events SSE frames with bounded reconnect and stale handling.
+
+    Yields dicts with keys event, id, data, json (decoded payload or None) and stale.
+    Reconnects at most max_reconnects times with capped exponential backoff, sending
+    Last-Event-ID on resume and skipping replayed IDs. Parser size violations and
+    stale failures under fail_on_stale raise immediately (never retried).
+    """
+    url = _validate_sse_url(sse_url) if sse_url else validate_base_url(base_url) + "/api/v1/events"
+    if max_reconnects < 0:
+        raise ValueError("max_reconnects must be >= 0")
+    last_sent_id = ""
+    recent_ids: list[str] = []
+    recent_set: set[str] = set()
+    delivered = 0
+    reconnects = 0
+    last_error: Exception | None = None
+
+    while True:
+        headers = {"Accept": "text/event-stream"}
+        if last_sent_id:
+            headers["Last-Event-ID"] = last_sent_id
+        req = urllib.request.Request(url, method="GET", headers=headers)
+        try:
+            resp = urllib.request.urlopen(req, timeout=timeout)
+            with resp:
+                ctype = resp.headers.get("Content-Type", "")
+                if not ctype.lower().startswith("text/event-stream"):
+                    raise ApiError(f"SSE endpoint returned Content-Type {ctype!r}, expected text/event-stream")
+                for ev in iter_sse(resp):
+                    ev_id = ev["id"]
+                    if ev_id and ev_id in recent_set:
+                        last_sent_id = ev_id
+                        continue
+                    parsed: Any = None
+                    try:
+                        parsed = json.loads(ev["data"])
+                    except ValueError:
+                        parsed = None
+                    stale = bool(parsed.get("stale", False)) if isinstance(parsed, dict) else False
+                    if ev_id:
+                        last_sent_id = ev_id
+                        recent_ids.append(ev_id)
+                        recent_set.add(ev_id)
+                        if len(recent_ids) > 256:
+                            old = recent_ids.pop(0)
+                            if old not in recent_ids:
+                                recent_set.discard(old)
+                    if fail_on_stale and stale:
+                        raise StaleSnapshotError()
+                    yield {"event": ev["event"], "id": ev_id, "data": ev["data"], "json": parsed, "stale": stale}
+                    delivered += 1
+                    if max_events is not None and max_events > 0 and delivered >= max_events:
+                        return
+        except urllib.error.HTTPError as exc:
+            exc.close()
+            if exc.code != 429 and exc.code < 500:
+                raise ApiError(f"SSE endpoint returned HTTP {exc.code} (expected native /api/v1/events)", exc.code) from None
+            last_error = ApiError(f"SSE endpoint returned retryable HTTP {exc.code}", exc.code)
+        except (StaleSnapshotError, ApiError, ValueError):
+            raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException, OSError) as exc:
+            last_error = exc
+
+        # Clean EOF before max_events also reaches here: reconnect within budget.
+        if reconnects >= max_reconnects:
+            detail = f": {last_error}" if last_error is not None else " (stream closed by peer)"
+            raise ApiError(f"SSE stream disconnected and max reconnects ({max_reconnects}) exhausted{detail}")
+        delay = min(max_reconnect_delay, reconnect_delay * (2 ** reconnects))
+        reconnects += 1
+        if delay > 0:
+            sleep(delay)
 
 
 def stream_snapshots_sse(
@@ -237,8 +348,10 @@ def stream_snapshots_sse(
     count: int | None = None,
     interval: float = 0.5,
 ) -> int:
-    """Emit SSE frames synthesized from polling /api/v1/snapshot.
+    """Optional testing utility: emit SSE frames synthesized from /api/v1/snapshot polling.
 
+    Native /api/v1/events is the primary SSE transport; use this only to test SSE
+    wire consumers against synthetic unavailable/stale/snapshot states offline.
     Event names: unavailable (HTTP 503), stale (200 with stale=true), snapshot (fresh).
     count=None or 0 streams until interrupted. Returns number of frames emitted.
     """
@@ -268,23 +381,33 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--timeout", type=float, default=5.0)
     parser.add_argument("--max-wait", type=float, default=0.0, help="seconds to wait for a fresh snapshot (0 = single fetch)")
-    parser.add_argument("--fail-on-stale", action="store_true", help="exit code 3 when snapshot is stale")
-    parser.add_argument("--sse-url", default=None, help="external loopback SSE URL; omit for synthesized SSE from polling")
+    parser.add_argument("--fail-on-stale", action="store_true", help="exit code 3 when snapshot or native SSE snapshot is stale")
+    parser.add_argument("--sse-url", default=None, help="optional loopback SSE URL override (default: <base-url>/api/v1/events)")
+    parser.add_argument("--synthetic-sse", action="store_true", help="testing utility: synthesize SSE from polling instead of native SSE")
+    parser.add_argument("--max-reconnects", type=int, default=5, help="max native SSE reconnect attempts (default 5; 0 disables reconnect)")
     parser.add_argument("--count", type=int, default=0, help="max SSE frames/events to print (0 = unlimited)")
     args = parser.parse_args(argv)
 
     try:
         if args.mode == "sse":
-            if args.sse_url:
-                limit = args.count if args.count > 0 else None
-                n = 0
-                for ev in consume_sse(args.sse_url, timeout=max(args.timeout, 30.0), max_events=limit):
-                    sys.stdout.write(format_sse(ev["event"], ev["data"]))
-                    sys.stdout.flush()
-                    n += 1
+            if args.synthetic_sse:
+                stream_snapshots_sse(args.base_url, count=args.count or None, interval=0.5)
                 return 0
-            stream_snapshots_sse(args.base_url, count=args.count or None, interval=0.5)
-            return 0
+            try:
+                for ev in stream_native_sse(
+                    args.base_url,
+                    sse_url=args.sse_url,
+                    timeout=max(args.timeout, 30.0),
+                    max_events=args.count if args.count > 0 else None,
+                    max_reconnects=args.max_reconnects,
+                    fail_on_stale=args.fail_on_stale,
+                ):
+                    sys.stdout.write(format_sse(ev["event"], ev["data"], ev["id"]))
+                    sys.stdout.flush()
+                return 0
+            except StaleSnapshotError:
+                print("warning: native SSE snapshot is stale", file=sys.stderr)
+                return 3
 
         if args.max_wait > 0:
             snap = wait_for_fresh_snapshot(args.base_url, timeout=args.max_wait, types=args.types, limit=args.limit)
