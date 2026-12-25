@@ -207,7 +207,7 @@ func readFileVersion(path string, api versionAPI) (string, error) {
 			queryErrs = append(queryErrs, fmt.Errorf("query %s: %w", subBlock, err))
 			continue
 		}
-		value, err := stringFileInfoValue(valuePtr, valueSize)
+		value, err := stringFileInfoValue(buf, valuePtr, valueSize)
 		if err != nil {
 			queryErrs = append(queryErrs, fmt.Errorf("query %s: %w", subBlock, err))
 			continue
@@ -217,16 +217,37 @@ func readFileVersion(path string, api versionAPI) (string, error) {
 	return "", fmt.Errorf("StringFileInfo FileVersion unavailable: %w", errors.Join(queryErrs...))
 }
 
-func stringFileInfoValue(ptr unsafe.Pointer, size uint32) (string, error) {
-	if ptr == nil || size < 2 {
+func stringFileInfoValue(buf []byte, ptr unsafe.Pointer, size uint32) (string, error) {
+	if ptr == nil || size < 2 || len(buf) == 0 {
 		return "", fmt.Errorf("invalid StringFileInfo FileVersion size %d", size)
 	}
-	// VerQueryValue may report an odd byte count for string values (observed on
-	// kernel32.dll); only complete UTF-16 code units belong to the string.
-	u16 := unsafe.Slice((*uint16)(ptr), int(size/2))
-	value := windows.UTF16ToString(u16)
-	if strings.TrimSpace(value) == "" {
+	base := unsafe.Pointer(&buf[0])
+	if uintptr(ptr) < uintptr(base) {
+		return "", errors.New("StringFileInfo FileVersion pointer precedes version buffer")
+	}
+	offset := uintptr(ptr) - uintptr(base)
+	if offset >= uintptr(len(buf)) || offset%2 != 0 {
+		return "", errors.New("StringFileInfo FileVersion pointer is outside or unaligned in version buffer")
+	}
+	raw := buf[offset:]
+	units := make([]uint16, 0, 16)
+	terminated := false
+	for i := 0; i+1 < len(raw); i += 2 {
+		v := binary.LittleEndian.Uint16(raw[i:])
+		if v == 0 {
+			terminated = true
+			break
+		}
+		units = append(units, v)
+	}
+	if !terminated {
+		return "", errors.New("StringFileInfo FileVersion is not null-terminated in version buffer")
+	}
+	if len(units) == 0 {
 		return "", errors.New("StringFileInfo FileVersion is empty")
 	}
-	return value, nil
+	// VerQueryValue may report characters, bytes, or an odd size. Do not derive
+	// the string length from it: read complete UTF-16 units only up to the first
+	// null inside the validated version-info buffer.
+	return windows.UTF16ToString(units), nil
 }

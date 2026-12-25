@@ -109,7 +109,13 @@ func fakeVersionAPI(t *testing.T, translations []byte, stringsBySubBlock map[str
 				*size = 0
 				return nil
 			}
-			*(*unsafe.Pointer)(out) = unsafe.Pointer(&data[0])
+			raw := unsafe.Slice((*byte)(block), 4096)
+			const valueOffset = 1024
+			if len(data) > len(raw)-valueOffset {
+				return errors.New("fake version value exceeds buffer")
+			}
+			copy(raw[valueOffset:], data)
+			*(*unsafe.Pointer)(out) = unsafe.Pointer(&raw[valueOffset])
 			*size = uint32(len(data))
 			return nil
 		},
@@ -130,6 +136,29 @@ func TestReadFileVersionExactStringFileInfo(t *testing.T) {
 	wantQueried := []string{`\VarFileInfo\Translation`, `\StringFileInfo\040904b0\FileVersion`}
 	if !reflect.DeepEqual(*queried, wantQueried) {
 		t.Fatalf("queried subblocks = %v, want %v", *queried, wantQueried)
+	}
+}
+
+func TestReadFileVersionDoesNotTruncateOddReportedLength(t *testing.T) {
+	api, _ := fakeVersionAPI(t, translationBytes([2]uint16{0x0409, 0x04b0}), map[string][]byte{
+		`\StringFileInfo\040904b0\FileVersion`: versionBytesFromUTF16("3.4.95041"),
+	}, nil)
+	query := api.query
+	api.query = func(block unsafe.Pointer, subBlock string, out unsafe.Pointer, size *uint32) error {
+		if err := query(block, subBlock, out, size); err != nil {
+			return err
+		}
+		if subBlock == `\StringFileInfo\040904b0\FileVersion` {
+			*size = 11 // D2R can report a length that is not the UTF-16 byte count.
+		}
+		return nil
+	}
+	got, err := readFileVersion(`C:\Games\D2R.exe`, api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "3.4.95041" {
+		t.Fatalf("FileVersion = %q, want full untruncated version", got)
 	}
 }
 
@@ -351,6 +380,9 @@ func TestLiveD2RProcessIdentity(t *testing.T) {
 	for _, id := range identities {
 		if id.PID == 0 || id.SizeOfImage == 0 || id.ModulePath == "" || id.FileVersion == "" {
 			t.Fatalf("incomplete live identity: %+v", id)
+		}
+		if id.FileVersion != "3.4.95041" && id.FileVersion != "3.4.95032" {
+			t.Fatalf("unexpected or truncated D2R FileVersion %q", id.FileVersion)
 		}
 		t.Logf("D2R identity: PID=%d SizeOfImage=%#x FileVersion=%s ModulePath=%s", id.PID, id.SizeOfImage, id.FileVersion, id.ModulePath)
 	}
