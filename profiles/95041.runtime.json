@@ -139,6 +139,13 @@
       "valueType": "unavailable",
       "description": "No validated terror-zone root in this profile",
       "evidence": "static"
+    },
+    "SkillBindingsSelector": {
+      "rva": "0x1EBD4B7",
+      "access": "direct",
+      "valueType": "u8",
+      "description": "Skill hotbar bank selector byte; zero selects runtime bank, nonzero selects persisted banks",
+      "evidence": "static"
     }
   },
   "unitTable": {
@@ -1082,5 +1089,4903 @@
       "MercInventory": "0x1E",
       "LoadingScreen": "0x168"
     }
+  },
+  "display": {
+    "states": {
+      "0": "None",
+      "1": "Freeze",
+      "2": "Poison",
+      "3": "Resistfire",
+      "4": "Resistcold",
+      "5": "Resistlightning",
+      "6": "Resistmagic",
+      "7": "Playerbody",
+      "8": "Resistall",
+      "9": "Amplifydamage",
+      "10": "Frozenarmor",
+      "11": "Cold",
+      "12": "Inferno",
+      "13": "Blaze",
+      "14": "Bonearmor",
+      "15": "Concentrate",
+      "16": "Enchant",
+      "17": "Innersight",
+      "18": "SkillMove",
+      "19": "Weaken",
+      "20": "Chillingarmor",
+      "21": "Stunned",
+      "22": "Spiderlay",
+      "23": "Dimvision",
+      "24": "Slowed",
+      "25": "Fetishaura",
+      "26": "Shout",
+      "27": "Taunt",
+      "28": "Conviction",
+      "29": "Convicted",
+      "30": "Energyshield",
+      "31": "Venomclaws",
+      "32": "Battleorders",
+      "33": "Might",
+      "34": "Prayer",
+      "35": "Holyfire",
+      "36": "Thorns",
+      "37": "Defiance",
+      "38": "Thunderstorm",
+      "39": "Lightningbolt",
+      "40": "Blessedaim",
+      "41": "Stamina",
+      "42": "Concentration",
+      "43": "Holywind",
+      "44": "Holywindcold",
+      "45": "Cleansing",
+      "46": "Holyshock",
+      "47": "Sanctuary",
+      "48": "Meditation",
+      "49": "Fanaticism",
+      "50": "Redemption",
+      "51": "Battlecommand",
+      "52": "Preventheal",
+      "53": "Conversion",
+      "54": "Uninterruptable",
+      "55": "Ironmaiden",
+      "56": "Terror",
+      "57": "Attract",
+      "58": "Lifetap",
+      "59": "Confuse",
+      "60": "Decrepify",
+      "61": "Lowerresist",
+      "62": "Openwounds",
+      "63": "Dopplezon",
+      "64": "Criticalstrike",
+      "65": "Dodge",
+      "66": "Avoid",
+      "67": "Penetrate",
+      "68": "Evade",
+      "69": "Pierce",
+      "70": "Warmth",
+      "71": "Firemastery",
+      "72": "Lightningmastery",
+      "73": "Coldmastery",
+      "74": "Blademastery",
+      "75": "Axemastery",
+      "76": "Macemastery",
+      "77": "Polearmmastery",
+      "78": "Throwingmastery",
+      "79": "Spearmastery",
+      "80": "Increasedstamina",
+      "81": "Ironskin",
+      "82": "Increasedspeed",
+      "83": "Naturalresistance",
+      "84": "Fingermagecurse",
+      "85": "Nomanaregen",
+      "86": "Justhit",
+      "87": "Slowmissiles",
+      "88": "Shiverarmor",
+      "89": "Battlecry",
+      "90": "Blue",
+      "91": "Red",
+      "92": "DeathDelay",
+      "93": "Valkyrie",
+      "94": "Frenzy",
+      "95": "Berserk",
+      "96": "Revive",
+      "97": "Itemfullset",
+      "98": "Sourceunit",
+      "99": "Redeemed",
+      "100": "Healthpot",
+      "101": "Holyshield",
+      "102": "JustPortaled",
+      "103": "Monfrenzy",
+      "104": "CorpseNodraw",
+      "105": "Alignment",
+      "106": "Manapot",
+      "107": "Shatter",
+      "108": "SyncWarped",
+      "109": "ConversionSave",
+      "110": "Pregnant",
+      "111": "State111",
+      "112": "Rabies",
+      "113": "DefenseCurse",
+      "114": "BloodMana",
+      "115": "Burning",
+      "116": "Dragonflight",
+      "117": "Maul",
+      "118": "CorpseNoselect",
+      "119": "Shadowwarrior",
+      "120": "Feralrage",
+      "121": "Skilldelay",
+      "122": "Tigerstrike",
+      "123": "Cobrastrike",
+      "124": "Phoenixstrike",
+      "125": "Fistsoffire",
+      "126": "Bladesofice",
+      "127": "Clawsofthunder",
+      "128": "ShrineArmor",
+      "129": "ShrineCombat",
+      "130": "ShrineResistLightning",
+      "131": "ShrineResistFire",
+      "132": "ShrineResistCold",
+      "133": "ShrineResistPoison",
+      "134": "ShrineSkill",
+      "135": "ShrineManaRegen",
+      "136": "ShrineStamina",
+      "137": "ShrineExperience",
+      "138": "FenrisRage",
+      "139": "Wolf",
+      "140": "Bear",
+      "141": "Bloodlust",
+      "142": "Changeclass",
+      "143": "Attached",
+      "144": "Hurricane",
+      "145": "Armageddon",
+      "146": "Invis",
+      "147": "Barbs",
+      "148": "Wolverine",
+      "149": "Oaksage",
+      "150": "VineBeast",
+      "151": "Cyclonearmor",
+      "152": "Clawmastery",
+      "153": "CloakOfShadows",
+      "154": "Recycled",
+      "155": "Weaponblock",
+      "156": "Cloaked",
+      "157": "Quickness",
+      "158": "Bladeshield",
+      "159": "Fade",
+      "160": "Summonresist",
+      "161": "Oaksagecontrol",
+      "162": "Wolverinecontrol",
+      "163": "Barbscontrol",
+      "164": "Debugcontrol",
+      "165": "Itemset1",
+      "166": "Itemset2",
+      "167": "Itemset3",
+      "168": "Itemset4",
+      "169": "Itemset5",
+      "170": "Itemset6",
+      "171": "Runeword",
+      "172": "Restinpeace",
+      "173": "Corpseexp",
+      "174": "Whirlwind",
+      "175": "Fullsetgeneric",
+      "176": "Monsterset",
+      "177": "Delerium",
+      "178": "Antidote",
+      "179": "Thawing",
+      "180": "Staminapot",
+      "181": "PassiveResistfire",
+      "182": "PassiveResistcold",
+      "183": "PassiveResistltng",
+      "184": "Uberminion",
+      "185": "Cooldown",
+      "186": "Sharedstash",
+      "187": "Hidedead"
+    },
+    "areas": {
+      "0": "Null",
+      "1": "Rogue Encampment",
+      "2": "Blood Moor",
+      "3": "Cold Plains",
+      "4": "Stony Field",
+      "5": "Dark Wood",
+      "6": "Black Marsh",
+      "7": "Tamoe Highland",
+      "8": "Den of Evil",
+      "9": "Cave Level 1",
+      "10": "Underground Passage Level 1",
+      "11": "Hole Level 1",
+      "12": "Pit Level 1",
+      "13": "Cave Level 2",
+      "14": "Underground Passage Level 2",
+      "15": "Hole Level 2",
+      "16": "Pit Level 2",
+      "17": "Burial Grounds",
+      "18": "Crypt",
+      "19": "Mausoleum",
+      "20": "Forgotten Tower",
+      "21": "Tower Cellar Level 1",
+      "22": "Tower Cellar Level 2",
+      "23": "Tower Cellar Level 3",
+      "24": "Tower Cellar Level 4",
+      "25": "Tower Cellar Level 5",
+      "26": "Monastery Gate",
+      "27": "Outer Cloister",
+      "28": "Barracks",
+      "29": "Jail Level 1",
+      "30": "Jail Level 2",
+      "31": "Jail Level 3",
+      "32": "Inner Cloister",
+      "33": "Cathedral",
+      "34": "Catacombs Level 1",
+      "35": "Catacombs Level 2",
+      "36": "Catacombs Level 3",
+      "37": "Catacombs Level 4",
+      "38": "Tristram",
+      "39": "Moo Moo Farm",
+      "40": "Lut Gholein",
+      "41": "Rocky Waste",
+      "42": "Dry Hills",
+      "43": "Far Oasis",
+      "44": "Lost City",
+      "45": "Valley of Snakes",
+      "46": "Canyon of the Magi",
+      "47": "Sewers Level 1",
+      "48": "Sewers Level 2",
+      "49": "Sewers Level 3",
+      "50": "Harem Level 1",
+      "51": "Harem Level 2",
+      "52": "Palace Cellar Level 1",
+      "53": "Palace Cellar Level 2",
+      "54": "Palace Cellar Level 3",
+      "55": "Stony Tomb Level 1",
+      "56": "Halls of the Dead Level 1",
+      "57": "Halls of the Dead Level 2",
+      "58": "Claw Viper Temple Level 1",
+      "59": "Stony Tomb Level 2",
+      "60": "Halls of the Dead Level 3",
+      "61": "Claw Viper Temple Level 2",
+      "62": "Maggot Lair Level 1",
+      "63": "Maggot Lair Level 2",
+      "64": "Maggot Lair Level 3",
+      "65": "Ancient Tunnels",
+      "66": "Tal Rasha's Tomb",
+      "67": "Tal Rasha's Tomb",
+      "68": "Tal Rasha's Tomb",
+      "69": "Tal Rasha's Tomb",
+      "70": "Tal Rasha's Tomb",
+      "71": "Tal Rasha's Tomb",
+      "72": "Tal Rasha's Tomb",
+      "73": "Duriel's Lair",
+      "74": "Arcane Sanctuary",
+      "75": "Kurast Docktown",
+      "76": "Spider Forest",
+      "77": "Great Marsh",
+      "78": "Flayer Jungle",
+      "79": "Lower Kurast",
+      "80": "Kurast Bazaar",
+      "81": "Upper Kurast",
+      "82": "Kurast Causeway",
+      "83": "Travincal",
+      "84": "Arachnid Lair",
+      "85": "Spider Cavern",
+      "86": "Swampy Pit Level 1",
+      "87": "Swampy Pit Level 2",
+      "88": "Flayer Dungeon Level 1",
+      "89": "Flayer Dungeon Level 2",
+      "90": "Swampy Pit Level 3",
+      "91": "Flayer Dungeon Level 3",
+      "92": "Sewers Level 1",
+      "93": "Sewers Level 2",
+      "94": "Ruined Temple",
+      "95": "Disused Fane",
+      "96": "Forgotten Reliquary",
+      "97": "Forgotten Temple",
+      "98": "Ruined Fane",
+      "99": "Disused Reliquary",
+      "100": "Durance of Hate Level 1",
+      "101": "Durance of Hate Level 2",
+      "102": "Durance of Hate Level 3",
+      "103": "The Pandemonium Fortress",
+      "104": "Outer Steppes",
+      "105": "Plains of Despair",
+      "106": "City of the Damned",
+      "107": "River of Flame",
+      "108": "The Chaos Sanctuary",
+      "109": "Harrogath",
+      "110": "Bloody Foothills",
+      "111": "Frigid Highlands",
+      "112": "Arreat Plateau",
+      "113": "Crystalline Passage",
+      "114": "Frozen River",
+      "115": "Glacial Trail",
+      "116": "Drifter Cavern",
+      "117": "Frozen Tundra",
+      "118": "The Ancients' Way",
+      "119": "Icy Cellar",
+      "120": "Arreat Summit",
+      "121": "Nihlathak's Temple",
+      "122": "Halls of Anguish",
+      "123": "Halls of Pain",
+      "124": "Halls of Vaught",
+      "125": "Abaddon",
+      "126": "Pit of Acheron",
+      "127": "Infernal Pit",
+      "128": "The Worldstone Keep Level 1",
+      "129": "The Worldstone Keep Level 2",
+      "130": "The Worldstone Keep Level 3",
+      "131": "Throne of Destruction",
+      "132": "The Worldstone Chamber",
+      "133": "Matron's Den",
+      "134": "Forgotten Sands",
+      "135": "Furnace of Pain",
+      "136": "Tristram",
+      "137": "ColossalSummit"
+    },
+    "classes": {
+      "0": "Amazon",
+      "1": "Sorceress",
+      "2": "Necromancer",
+      "3": "Paladin",
+      "4": "Barbarian",
+      "5": "Druid",
+      "6": "Assassin",
+      "7": "Warlock"
+    },
+    "playerModes": {
+      "0": "Death",
+      "1": "StandingOutsideTown",
+      "2": "Walking",
+      "3": "Running",
+      "4": "GettingHit",
+      "5": "StandingInTown",
+      "6": "WalkingInTown",
+      "7": "Attacking1",
+      "8": "Attacking2",
+      "9": "Blocking",
+      "10": "CastingSkill",
+      "11": "ThrowingItem",
+      "12": "Kicking",
+      "13": "UsingSkill1",
+      "14": "UsingSkill2",
+      "15": "UsingSkill3",
+      "16": "UsingSkill4",
+      "17": "Dead",
+      "18": "SkillActionSequence",
+      "19": "KnockedBack"
+    },
+    "npcModes": {
+      "0": "Death",
+      "1": "StandingStill",
+      "2": "Walking",
+      "3": "GettingHit",
+      "4": "Attacking1",
+      "5": "Attacking2",
+      "6": "Blocking",
+      "7": "CastingSpell",
+      "8": "UsingSkill1",
+      "9": "UsingSkill2",
+      "10": "UsingSkill3",
+      "11": "UsingSkill4",
+      "12": "Dead",
+      "13": "KnockedBack",
+      "14": "ActionSequence",
+      "15": "Running"
+    },
+    "objectModes": {
+      "0": "Idle",
+      "1": "Operating",
+      "2": "Opened",
+      "3": "Special1",
+      "4": "Special2",
+      "5": "Special3",
+      "6": "Special4",
+      "7": "Special5"
+    },
+    "monsters": {
+      "0": "Skeleton",
+      "1": "Returned",
+      "2": "BoneWarrior",
+      "3": "BurningDead",
+      "4": "Horror",
+      "5": "Zombie",
+      "6": "HungryDead",
+      "7": "Ghoul",
+      "8": "DrownedCarcass",
+      "9": "PlagueBearer",
+      "10": "Afflicted",
+      "11": "Tainted",
+      "12": "Misshapen",
+      "13": "Disfigured",
+      "14": "Damned",
+      "15": "FoulCrow",
+      "16": "BloodHawk",
+      "17": "BlackRaptor",
+      "18": "CloudStalker",
+      "19": "Fallen",
+      "20": "Carver",
+      "21": "Devilkin",
+      "22": "DarkOne",
+      "23": "WarpedFallen",
+      "24": "Brute",
+      "25": "Yeti",
+      "26": "Crusher",
+      "27": "WailingBeast",
+      "28": "GargantuanBeast",
+      "29": "SandRaider",
+      "30": "Marauder",
+      "31": "Invader",
+      "32": "Infidel",
+      "33": "Assailant",
+      "34": "unused",
+      "35": "unused",
+      "36": "unused",
+      "37": "unused",
+      "38": "Ghost",
+      "39": "Wraith",
+      "40": "Specter",
+      "41": "Apparition",
+      "42": "DarkShape",
+      "43": "DarkHunter",
+      "44": "VileHunter",
+      "45": "DarkStalker",
+      "46": "BlackRogue",
+      "47": "FleshHunter",
+      "48": "DuneBeast",
+      "49": "RockDweller",
+      "50": "JungleHunter",
+      "51": "DoomApe",
+      "52": "TempleGuard",
+      "53": "MoonClan",
+      "54": "NightClan",
+      "55": "BloodClan",
+      "56": "HellClan",
+      "57": "DeathClan",
+      "58": "FallenShaman",
+      "59": "CarverShaman",
+      "60": "DevilkinShaman",
+      "61": "DarkShaman",
+      "62": "WarpedShaman",
+      "63": "QuillRat",
+      "64": "SpikeFiend",
+      "65": "ThornBeast",
+      "66": "RazorSpine",
+      "67": "JungleUrchin",
+      "68": "SandMaggot",
+      "69": "RockWorm",
+      "70": "Devourer",
+      "71": "GiantLamprey",
+      "72": "WorldKiller",
+      "73": "TombViper",
+      "74": "ClawViper",
+      "75": "Salamander",
+      "76": "PitViper",
+      "77": "SerpentMagus",
+      "78": "SandLeaper",
+      "79": "CaveLeaper",
+      "80": "TombCreeper",
+      "81": "TreeLurker",
+      "82": "RazorPitDemon",
+      "83": "Huntress",
+      "84": "SaberCat",
+      "85": "NightTiger",
+      "86": "HellCat",
+      "87": "Itchies",
+      "88": "BlackLocusts",
+      "89": "PlagueBugs",
+      "90": "HellSwarm",
+      "91": "DungSoldier",
+      "92": "SandWarrior",
+      "93": "Scarab",
+      "94": "SteelWeevil",
+      "95": "AlbinoRoach",
+      "96": "DriedCorpse",
+      "97": "Decayed",
+      "98": "Embalmed",
+      "99": "PreservedDead",
+      "100": "Cadaver",
+      "101": "HollowOne",
+      "102": "Guardian",
+      "103": "Unraveler",
+      "104": "Horadrim Ancient",
+      "105": "Baal Subject Mummy",
+      "106": "unused",
+      "107": "unused",
+      "108": "unused",
+      "109": "unused",
+      "110": "CarrionBird",
+      "111": "UndeadScavenger",
+      "112": "HellBuzzard",
+      "113": "WingedNightmare",
+      "114": "Sucker",
+      "115": "Feeder",
+      "116": "BloodHook",
+      "117": "BloodWing",
+      "118": "Gloam",
+      "119": "SwampGhost",
+      "120": "BurningSoul",
+      "121": "BlackSoul",
+      "122": "Arach",
+      "123": "SandFisher",
+      "124": "PoisonSpinner",
+      "125": "FlameSpider",
+      "126": "SpiderMagus",
+      "127": "ThornedHulk",
+      "128": "BrambleHulk",
+      "129": "Thrasher",
+      "130": "Spikefist",
+      "131": "GhoulLord",
+      "132": "NightLord",
+      "133": "DarkLord",
+      "134": "BloodLord",
+      "135": "Banished",
+      "136": "DesertWing",
+      "137": "Fiend",
+      "138": "Gloombat",
+      "139": "BloodDiver",
+      "140": "DarkFamiliar",
+      "141": "RatMan",
+      "142": "Fetish",
+      "143": "Flayer",
+      "144": "SoulKiller",
+      "145": "StygianDoll",
+      "146": "DeckardCain",
+      "147": "Gheed",
+      "148": "Akara",
+      "149": "Chicken",
+      "150": "Kashya",
+      "151": "Rat",
+      "152": "Rogue",
+      "153": "HellMeteor",
+      "154": "Charsi",
+      "155": "Warriv",
+      "156": "Andariel",
+      "157": "Bird",
+      "158": "Bird2",
+      "159": "Bat",
+      "160": "DarkRanger",
+      "161": "VileArcher",
+      "162": "DarkArcher",
+      "163": "BlackArcher",
+      "164": "FleshArcher",
+      "165": "DarkSpearwoman",
+      "166": "VileLancer",
+      "167": "DarkLancer",
+      "168": "BlackLancer",
+      "169": "FleshLancer",
+      "170": "SkeletonArcher",
+      "171": "ReturnedArcher",
+      "172": "BoneArcher",
+      "173": "BurningDeadArcher",
+      "174": "HorrorArcher",
+      "175": "Warriv",
+      "176": "Atma",
+      "177": "Drognan",
+      "178": "Fara",
+      "179": "Cow",
+      "180": "SandMaggotYoung",
+      "181": "RockWormYoung",
+      "182": "DevourerYoung",
+      "183": "GiantLampreyYoung",
+      "184": "WorldKillerYoung",
+      "185": "Camel",
+      "186": "Blunderbore",
+      "187": "Gorbelly",
+      "188": "Mauler",
+      "189": "Urdar",
+      "190": "SandMaggotEgg",
+      "191": "RockWormEgg",
+      "192": "DevourerEgg",
+      "193": "GiantLampreyEgg",
+      "194": "WorldKillerEgg",
+      "195": "Act2Male",
+      "196": "Act2Female",
+      "197": "Act2Child",
+      "198": "Greiz",
+      "199": "Elzix",
+      "200": "Geglash",
+      "201": "Jerhyn",
+      "202": "Lysander",
+      "203": "Act2Guard",
+      "204": "Act2Vendor",
+      "205": "Act2Vendor2",
+      "206": "FoulCrowNest",
+      "207": "BloodHawkNest",
+      "208": "BlackVultureNest",
+      "209": "CloudStalkerNest",
+      "210": "Meshif",
+      "211": "Duriel",
+      "212": "Undead RatMan",
+      "213": "Undead Fetish",
+      "214": "Undead Flayer",
+      "215": "Undead SoulKiller",
+      "216": "Undead StygianDoll",
+      "217": "unused",
+      "218": "unused",
+      "219": "unused",
+      "220": "unused",
+      "221": "unused",
+      "222": "unused",
+      "223": "unused",
+      "224": "unused",
+      "225": "unused",
+      "226": "unused",
+      "227": "Maggot",
+      "228": "MummyGenerator",
+      "229": "Radament",
+      "230": "unused",
+      "231": "unused",
+      "232": "unused",
+      "233": "unused",
+      "234": "FlyingScimitar",
+      "235": "Zakarumite",
+      "236": "Faithful",
+      "237": "Zealot",
+      "238": "Sexton",
+      "239": "Cantor",
+      "240": "Heirophant",
+      "241": "Heirophant",
+      "242": "Mephisto",
+      "243": "Diablo",
+      "244": "DeckardCain",
+      "245": "DeckardCain",
+      "246": "DeckardCain",
+      "247": "Swamp Dweller",
+      "248": "Bog Creature",
+      "249": "Slime Prince",
+      "250": "Summoner",
+      "251": "tyrael",
+      "252": "asheara",
+      "253": "hratli",
+      "254": "alkor",
+      "255": "ormus",
+      "256": "izual",
+      "257": "halbu",
+      "258": "WaterWatcherLimb",
+      "259": "RiverStalkerLimb",
+      "260": "StygianWatcherLimb",
+      "261": "WaterWatcherHead",
+      "262": "RiverStalkerHead",
+      "263": "StygianWatcherHead",
+      "264": "meshif",
+      "265": "DeckardCain",
+      "266": "navi",
+      "267": "Bloodraven",
+      "268": "Bug",
+      "269": "Scorpion",
+      "270": "RogueScout",
+      "271": "Rogue",
+      "272": "Rogue3",
+      "273": "GargoyleTrap",
+      "274": "ReturnedMage",
+      "275": "BoneMage",
+      "276": "BurningDeadMage",
+      "277": "HorrorMage",
+      "278": "RatManShaman",
+      "279": "FetishShaman",
+      "280": "FlayerShaman",
+      "281": "SoulKillerShaman",
+      "282": "StygianDollShaman",
+      "283": "larva",
+      "284": "SandMaggotQueen",
+      "285": "RockWormQueen",
+      "286": "DevourerQueen",
+      "287": "GiantLampreyQueen",
+      "288": "WorldKillerQueen",
+      "289": "ClayGolem",
+      "290": "BloodGolem",
+      "291": "IronGolem",
+      "292": "FireGolem",
+      "293": "Familiar",
+      "294": "Act3Male",
+      "295": "NightMarauder",
+      "296": "Act3Female",
+      "297": "Natalya",
+      "298": "FleshSpawner",
+      "299": "StygianHag",
+      "300": "Grotesque",
+      "301": "FleshBeast",
+      "302": "StygianDog",
+      "303": "GrotesqueWyrm",
+      "304": "Groper",
+      "305": "Strangler",
+      "306": "StormCaster",
+      "307": "Corpulent",
+      "308": "CorpseSpitter",
+      "309": "MawFiend",
+      "310": "DoomKnight",
+      "311": "AbyssKnight",
+      "312": "OblivionKnight",
+      "313": "QuillBear",
+      "314": "SpikeGiant",
+      "315": "ThornBrute",
+      "316": "RazorBeast",
+      "317": "GiantUrchin",
+      "318": "Snake",
+      "319": "Parrot",
+      "320": "Fish",
+      "321": "EvilHole",
+      "322": "EvilHole2",
+      "323": "EvilHole3",
+      "324": "EvilHole4",
+      "325": "EvilHole5",
+      "326": "a trap",
+      "327": "a trap",
+      "328": "a trap",
+      "329": "a trap",
+      "330": "a trap",
+      "331": "Kaelan",
+      "332": "InvisoSpawner",
+      "333": "Diablo",
+      "334": "SuckerNest",
+      "335": "FeederNest",
+      "336": "BloodHookNest",
+      "337": "BloodWingNest",
+      "338": "DesertMerc",
+      "339": "MiniSper",
+      "340": "skillname88",
+      "341": "skillname88",
+      "342": "skillname88",
+      "343": "skillname88",
+      "344": "BoneWall",
+      "345": "Council Member",
+      "346": "Council Member",
+      "347": "Council Member",
+      "348": "Turret",
+      "349": "Turret",
+      "350": "Turret",
+      "351": "Hydra",
+      "352": "Hydra",
+      "353": "Hydra",
+      "354": "a trap",
+      "355": "SevenTombs",
+      "356": "Dopplezon",
+      "357": "Valkyrie",
+      "358": "Act2Guard3",
+      "359": "Iron Wolf",
+      "360": "Balrog",
+      "361": "PitLord",
+      "362": "VenomLord",
+      "363": "skeleton",
+      "364": "skillan80",
+      "365": "Griswold",
+      "366": "compellingorb",
+      "367": "tyrael",
+      "368": "youngdiablo",
+      "369": "a trap",
+      "370": "SpiritMummy",
+      "371": "LightningSpire",
+      "372": "FireTower",
+      "373": "Slinger",
+      "374": "SpearCat",
+      "375": "NightSlinger",
+      "376": "HellSlinger",
+      "377": "Act2Guard4",
+      "378": "Act2Guard5",
+      "379": "ReturnedMage",
+      "380": "BoneMage",
+      "381": "BaalColdMage",
+      "382": "HorrorMage",
+      "383": "ReturnedMage",
+      "384": "BoneMage",
+      "385": "BurningDeadMage",
+      "386": "HorrorMage",
+      "387": "ReturnedMage",
+      "388": "BoneMage",
+      "389": "BurningDeadMage",
+      "390": "HorrorMage",
+      "391": "Hell Bovine",
+      "392": "StrMonsterWindow",
+      "393": "StrMonsterWindow",
+      "394": "SpearCat",
+      "395": "NightSlinger",
+      "396": "RatMan",
+      "397": "Fetish",
+      "398": "Flayer",
+      "399": "SoulKiller",
+      "400": "StygianDoll",
+      "401": "MephistoSpirit",
+      "402": "The Smith",
+      "403": "TrappedSoul",
+      "404": "TrappedSoul",
+      "405": "Jamella",
+      "406": "Izual",
+      "407": "RatMan",
+      "408": "Malachai",
+      "409": "The Feature Creep",
+      "410": "Wake of Destruction",
+      "411": "Charged Bolt Sentry",
+      "412": "Lightning Sentry",
+      "413": "Blade Creeper",
+      "414": "Invis Pet",
+      "415": "Inferno Sentry",
+      "416": "Death Sentry",
+      "417": "Shadow Warrior",
+      "418": "Shadow Master",
+      "419": "Druid Hawk",
+      "420": "Druid Spirit Wolf",
+      "421": "Druid Fenris",
+      "422": "Spirit of Barbs",
+      "423": "Heart of Wolverine",
+      "424": "Oak Sage",
+      "425": "Druid Plague Poppy",
+      "426": "Druid Cycle of Life",
+      "427": "Vine Creature",
+      "428": "Druid Bear",
+      "429": "Eagleexp",
+      "430": "Wolf",
+      "431": "Bear",
+      "432": "Barricade Door",
+      "433": "Barricade Door",
+      "434": "Prison Door",
+      "435": "Barricade Tower",
+      "436": "RotWalker",
+      "437": "ReanimatedHorde",
+      "438": "ProwlingDead",
+      "439": "UnholyCorpse",
+      "440": "DefiledWarrior",
+      "441": "Siege Beast",
+      "442": "CrushBiest",
+      "443": "BloodBringer",
+      "444": "GoreBearer",
+      "445": "DeamonSteed",
+      "446": "SnowYeti1",
+      "447": "SnowYeti2",
+      "448": "SnowYeti3",
+      "449": "SnowYeti4",
+      "450": "WolfRider1",
+      "451": "WolfRider2",
+      "452": "WolfRider3",
+      "453": "Minionexp",
+      "454": "Slayerexp",
+      "455": "IceBoar",
+      "456": "FireBoar",
+      "457": "HellSpawn",
+      "458": "IceSpawn",
+      "459": "GreaterHellSpawn",
+      "460": "GreaterIceSpawn",
+      "461": "FanaticMinion",
+      "462": "BerserkSlayer",
+      "463": "ConsumedIceBoar",
+      "464": "ConsumedFireBoar",
+      "465": "FrenziedHellSpawn",
+      "466": "FrenziedIceSpawn",
+      "467": "InsaneHellSpawn",
+      "468": "InsaneIceSpawn",
+      "469": "Succubusexp",
+      "470": "VileTemptress",
+      "471": "StygianHarlot",
+      "472": "Hell Temptress",
+      "473": "Blood Temptress",
+      "474": "Dominus",
+      "475": "VileWitch",
+      "476": "StygianFury",
+      "477": "Blood Witch",
+      "478": "Hell Witch",
+      "479": "OverSeer",
+      "480": "Lasher",
+      "481": "OverLord",
+      "482": "BloodBoss",
+      "483": "HellWhip",
+      "484": "MinionSpawner",
+      "485": "MinionSlayerSpawner",
+      "486": "MinionIce/fireBoarSpawner",
+      "487": "MinionIce/fireBoarSpawner",
+      "488": "Minionice/hellSpawnSpawner",
+      "489": "MinionIce/fireBoarSpawner",
+      "490": "MinionIce/fireBoarSpawner",
+      "491": "Minionice/hellSpawnSpawner",
+      "492": "Imp1",
+      "493": "Imp2",
+      "494": "Imp3",
+      "495": "Imp4",
+      "496": "Imp5",
+      "497": "CatapultS",
+      "498": "CatapultE",
+      "499": "CatapultSiege",
+      "500": "CatapultW",
+      "501": "Frozen Horror1",
+      "502": "Frozen Horror2",
+      "503": "Frozen Horror3",
+      "504": "Frozen Horror4",
+      "505": "Frozen Horror5",
+      "506": "Blood Lord1",
+      "507": "Blood Lord2",
+      "508": "Blood Lord3",
+      "509": "Blood Lord4",
+      "510": "Blood Lord5",
+      "511": "Larzuk",
+      "512": "Drehya",
+      "513": "Malah",
+      "514": "Nihlathak Town",
+      "515": "Qual-Kehk",
+      "516": "Catapult Spotter S",
+      "517": "Catapult Spotter E",
+      "518": "Catapult Spotter Siege",
+      "519": "Catapult Spotter W",
+      "520": "DeckardCain",
+      "521": "tyrael",
+      "522": "Act 5 Combatant",
+      "523": "Act 5 Combatant",
+      "524": "Barricade Wall Right",
+      "525": "Barricade Wall Left",
+      "526": "Nihlathak",
+      "527": "Drehya",
+      "528": "Evil hut",
+      "529": "Death Mauler1",
+      "530": "Death Mauler2",
+      "531": "Death Mauler3",
+      "532": "Death Mauler4",
+      "533": "Death Mauler5",
+      "534": "POW",
+      "535": "Act 5 Townguard",
+      "536": "Act 5 Townguard",
+      "537": "Ancient Statue 1",
+      "538": "Ancient Statue 2",
+      "539": "Ancient Statue 3",
+      "540": "Ancient Barbarian 1",
+      "541": "Ancient Barbarian 2",
+      "542": "Ancient Barbarian 3",
+      "543": "Baal Throne",
+      "544": "Baal Crab",
+      "545": "Baal Taunt",
+      "546": "Putrid Defiler1",
+      "547": "Putrid Defiler2",
+      "548": "Putrid Defiler3",
+      "549": "Putrid Defiler4",
+      "550": "Putrid Defiler5",
+      "551": "Pain Worm1",
+      "552": "Pain Worm2",
+      "553": "Pain Worm3",
+      "554": "Pain Worm4",
+      "555": "Pain Worm5",
+      "556": "Bunny",
+      "557": "Council Member",
+      "558": "VenomLord",
+      "559": "Baal Crab to Stairs",
+      "560": "Barbarian",
+      "561": "Barbarian",
+      "562": "Baal Tentacle",
+      "563": "Baal Tentacle",
+      "564": "Baal Tentacle",
+      "565": "Baal Tentacle",
+      "566": "Baal Tentacle",
+      "567": "Injured Barbarian 1",
+      "568": "Injured Barbarian 2",
+      "569": "Injured Barbarian 3",
+      "570": "Baal Crab Clone",
+      "571": "Baals Minion",
+      "572": "Baals Minion",
+      "573": "Baals Minion",
+      "574": "Worldstone Effect",
+      "575": "BurningDeadArcher",
+      "576": "BoneArcher",
+      "577": "BurningDeadArcher",
+      "578": "ReturnedArcher",
+      "579": "HorrorArcher",
+      "580": "Afflicted",
+      "581": "Tainted",
+      "582": "Misshapen",
+      "583": "Disfigured",
+      "584": "Damned",
+      "585": "MoonClan",
+      "586": "NightClan",
+      "587": "HellClan",
+      "588": "BloodClan",
+      "589": "DeathClan",
+      "590": "FoulCrow",
+      "591": "BloodHawk",
+      "592": "BlackRaptor",
+      "593": "CloudStalker",
+      "594": "ClawViper",
+      "595": "PitViper",
+      "596": "Salamander",
+      "597": "TombViper",
+      "598": "SerpentMagus",
+      "599": "Marauder",
+      "600": "Infidel",
+      "601": "SandRaider",
+      "602": "Invader",
+      "603": "Assailant",
+      "604": "Death Mauler1",
+      "605": "QuillRat",
+      "606": "SpikeFiend",
+      "607": "RazorSpine",
+      "608": "CarrionBird",
+      "609": "ThornedHulk",
+      "610": "Slinger",
+      "611": "Slinger",
+      "612": "Slinger",
+      "613": "VileArcher",
+      "614": "DarkArcher",
+      "615": "VileLancer",
+      "616": "DarkLancer",
+      "617": "BlackLancer",
+      "618": "Blunderbore",
+      "619": "Mauler",
+      "620": "ReturnedMage",
+      "621": "BurningDeadMage",
+      "622": "ReturnedMage",
+      "623": "HorrorMage",
+      "624": "BoneMage",
+      "625": "HorrorMage",
+      "626": "HorrorMage",
+      "627": "Huntress",
+      "628": "SaberCat",
+      "629": "CaveLeaper",
+      "630": "TombCreeper",
+      "631": "Ghost",
+      "632": "Wraith",
+      "633": "Specter",
+      "634": "Succubusexp",
+      "635": "Hell Temptress",
+      "636": "Dominus",
+      "637": "Hell Witch",
+      "638": "VileWitch",
+      "639": "Gloam",
+      "640": "BlackSoul",
+      "641": "BurningSoul",
+      "642": "Carver",
+      "643": "Devilkin",
+      "644": "DarkOne",
+      "645": "CarverShaman",
+      "646": "DevilkinShaman",
+      "647": "DarkShaman",
+      "648": "BoneWarrior",
+      "649": "Returned",
+      "650": "Gloombat",
+      "651": "Fiend",
+      "652": "Blood Lord1",
+      "653": "Blood Lord4",
+      "654": "Scarab",
+      "655": "SteelWeevil",
+      "656": "Flayer",
+      "657": "StygianDoll",
+      "658": "SoulKiller",
+      "659": "Flayer",
+      "660": "StygianDoll",
+      "661": "SoulKiller",
+      "662": "FlayerShaman",
+      "663": "StygianDollShaman",
+      "664": "SoulKillerShaman",
+      "665": "TempleGuard",
+      "666": "TempleGuard",
+      "667": "Guardian",
+      "668": "Unraveler",
+      "669": "Horadrim Ancient",
+      "670": "Horadrim Ancient",
+      "671": "Zealot",
+      "672": "Zealot",
+      "673": "Heirophant",
+      "674": "Heirophant",
+      "675": "Grotesque",
+      "676": "FleshSpawner",
+      "677": "GrotesqueWyrm",
+      "678": "FleshBeast",
+      "679": "WorldKiller",
+      "680": "WorldKillerYoung",
+      "681": "WorldKillerEgg",
+      "682": "Slayerexp",
+      "683": "HellSpawn",
+      "684": "GreaterHellSpawn",
+      "685": "Arach",
+      "686": "Balrog",
+      "687": "PitLord",
+      "688": "Imp1",
+      "689": "Imp4",
+      "690": "Undead StygianDoll",
+      "691": "Undead SoulKiller",
+      "692": "Strangler",
+      "693": "StormCaster",
+      "694": "MawFiend",
+      "695": "BloodLord",
+      "696": "GhoulLord",
+      "697": "DarkLord",
+      "698": "UnholyCorpse",
+      "699": "DoomKnight",
+      "700": "DoomKnight",
+      "701": "OblivionKnight",
+      "702": "OblivionKnight",
+      "703": "Cadaver",
+      "704": "Mephisto",
+      "705": "Diablo",
+      "706": "izual",
+      "707": "Lilith",
+      "708": "Duriel",
+      "709": "Baal Crab",
+      "710": "Evil hut",
+      "711": "DemonHole",
+      "712": "PitLord",
+      "713": "OblivionKnight",
+      "714": "Imp4",
+      "715": "HellSwarm",
+      "716": "WorldKiller",
+      "717": "Arach",
+      "718": "SteelWeevil",
+      "719": "Hell Temptress",
+      "720": "VileWitch",
+      "721": "FleshHunter",
+      "722": "DarkArcher",
+      "723": "BlackLancer",
+      "724": "HellWhip",
+      "725": "Returned",
+      "726": "HorrorArcher",
+      "727": "BurningDeadMage",
+      "728": "HorrorMage",
+      "729": "BoneMage",
+      "730": "HorrorMage",
+      "731": "DarkLord",
+      "732": "Specter",
+      "733": "BurningSoul",
+      "734": "horse",
+      "735": "Hell Bovine",
+      "736": "PlagueBearer",
+      "737": "pig",
+      "738": "seagull",
+      "739": "BerserkSlayer",
+      "740": "FrenziedHellSpawn",
+      "741": "InsaneHellSpawn",
+      "742": "WarGoatman",
+      "743": "Tainted",
+      "744": "WarDefiler",
+      "745": "Ancient Barbarian 1",
+      "746": "Ancient Barbarian 2",
+      "747": "Ancient Barbarian 3",
+      "748": "DefenderSpirit",
+      "749": "GuardianSpirit",
+      "750": "ProtectorSpirit"
+    },
+    "objects": {
+      "0": "Dummy",
+      "1": "Casket",
+      "2": "Shrine",
+      "3": "Casket",
+      "4": "LargeUrn",
+      "5": "chest",
+      "6": "chest",
+      "7": "Barrel",
+      "8": "TowerTome",
+      "9": "Urn",
+      "10": "Dummy",
+      "11": "Barrel",
+      "12": "Dummy",
+      "13": "Door",
+      "14": "Door",
+      "15": "Door",
+      "16": "Door",
+      "17": "StoneAlpha",
+      "18": "StoneBeta",
+      "19": "StoneGamma",
+      "20": "StoneDelta",
+      "21": "StoneLambda",
+      "22": "StoneTheta",
+      "23": "Door",
+      "24": "Door",
+      "25": "Door",
+      "26": "Gibbet",
+      "27": "Door",
+      "28": "HoleAnim",
+      "29": "Dummy",
+      "30": "Inifuss",
+      "31": "Dummy",
+      "32": "Dummy",
+      "33": "Dummy",
+      "34": "Dummy",
+      "35": "Dummy",
+      "36": "Dummy",
+      "37": "Dummy",
+      "38": "Dummy",
+      "39": "fire",
+      "40": "Dummy",
+      "41": "Dummy",
+      "42": "Dummy",
+      "43": "Dummy",
+      "44": "Dummy",
+      "45": "AmbientSound",
+      "46": "Crate",
+      "47": "Door",
+      "48": "Dummy",
+      "49": "Dummy",
+      "50": "Casket",
+      "51": "Casket",
+      "52": "Urn",
+      "53": "Casket",
+      "54": "RogueCorpse",
+      "55": "RogueCorpse",
+      "56": "RogueCorpse",
+      "57": "CorpseOnStick",
+      "58": "CorpseOnStick",
+      "59": "Portal",
+      "60": "Portal",
+      "61": "Dummy",
+      "62": "Door",
+      "63": "Door",
+      "64": "Door",
+      "65": "Dummy",
+      "66": "Dummy",
+      "67": "Dummy",
+      "68": "Dummy",
+      "69": "Dummy",
+      "70": "Dummy",
+      "71": "Dummy",
+      "72": "Dummy",
+      "73": "Dummy",
+      "74": "TrappDoor",
+      "75": "Door",
+      "76": "Dummy",
+      "77": "Shrine",
+      "78": "Dummy",
+      "79": "Casket",
+      "80": "Obelisk",
+      "81": "Shrine",
+      "82": "Dummy",
+      "83": "Shrine",
+      "84": "Shrine",
+      "85": "Shrine",
+      "86": "Dummy",
+      "87": "Chest3",
+      "88": "Chest3",
+      "89": "Sarcophagus",
+      "90": "Obelisk",
+      "91": "Door",
+      "92": "Door",
+      "93": "Shrine",
+      "94": "LargeUrn",
+      "95": "LargeUrn",
+      "96": "Shrine",
+      "97": "Shrine",
+      "98": "Door",
+      "99": "Door",
+      "100": "Duriel's Lair",
+      "101": "Dummy",
+      "102": "Dummy",
+      "103": "Dummy",
+      "104": "ArmorStand",
+      "105": "ArmorStand",
+      "106": "WeaponRack",
+      "107": "WeaponRack",
+      "108": "Malus",
+      "109": "Shrine",
+      "110": "not used",
+      "111": "well",
+      "112": "not used",
+      "113": "well",
+      "114": "not used",
+      "115": "well",
+      "116": "Shrine",
+      "117": "Dummy",
+      "118": "Well",
+      "119": "Waypoint",
+      "120": "Dummy",
+      "121": "jerhyn",
+      "122": "jerhyn",
+      "123": "Shrine",
+      "124": "Shrine",
+      "125": "hidden stash",
+      "126": "skull pile",
+      "127": "hidden stash",
+      "128": "hidden stash",
+      "129": "Door",
+      "130": "Well",
+      "131": "Dummy",
+      "132": "Well",
+      "133": "shrine",
+      "134": "shrine",
+      "135": "shrine",
+      "136": "shrine",
+      "137": "Well",
+      "138": "Well",
+      "139": "chest",
+      "140": "chest",
+      "141": "chest",
+      "142": "jug",
+      "143": "jug",
+      "144": "chest",
+      "145": "Waypoint",
+      "146": "chest",
+      "147": "chest",
+      "148": "chest",
+      "149": "taintedsunaltar",
+      "150": "shrine",
+      "151": "shrine",
+      "152": "orifice",
+      "153": "Door",
+      "154": "corpse",
+      "155": "hidden stash",
+      "156": "Waypoint",
+      "157": "Waypoint",
+      "158": "skeleton",
+      "159": "hidden stash",
+      "160": "fire",
+      "161": "fire",
+      "162": "fire",
+      "163": "hiding spot",
+      "164": "Shrine",
+      "165": "Shrine",
+      "166": "Shrine",
+      "167": "Shrine",
+      "168": "Shrine",
+      "169": "hollow log",
+      "170": "Shrine",
+      "171": "skeleton",
+      "172": "Shrine",
+      "173": "Shrine",
+      "174": "loose rock",
+      "175": "loose boulder",
+      "176": "chest",
+      "177": "chest",
+      "178": "GuardCorpse",
+      "179": "bookshelf",
+      "180": "bookshelf",
+      "181": "chest",
+      "182": "coffin",
+      "183": "chest",
+      "184": "Shrine",
+      "185": "stash",
+      "186": "stash",
+      "187": "stash",
+      "188": "stash",
+      "189": "Dummy",
+      "190": "Shrine",
+      "191": "Shrine",
+      "192": "teleport pad",
+      "193": "LamTome",
+      "194": "stair",
+      "195": "stair",
+      "196": "a trap",
+      "197": "Shrine",
+      "198": "chest",
+      "199": "Shrine",
+      "200": "Shrine",
+      "201": "Shrine",
+      "202": "Shrine",
+      "203": "stash",
+      "204": "stash",
+      "205": "stash",
+      "206": "Shrine",
+      "207": "dummy",
+      "208": "Basket",
+      "209": "Basket",
+      "210": "Dummy",
+      "211": "Dummy",
+      "212": "Dummy",
+      "213": "Dummy",
+      "214": "Dummy",
+      "215": "Dummy",
+      "216": "Dummy",
+      "217": "Dummy",
+      "218": "Dummy",
+      "219": "Dummy",
+      "220": "Dummy",
+      "221": "Dummy",
+      "222": "pillar",
+      "223": "cocoon",
+      "224": "cocoon",
+      "225": "skullpile",
+      "226": "Shrine",
+      "227": "dummy",
+      "228": "dummy",
+      "229": "door",
+      "230": "door",
+      "231": "Shrine",
+      "232": "Shrine",
+      "233": "pillar",
+      "234": "dummy",
+      "235": "dummy",
+      "236": "Shrine",
+      "237": "Waypoint",
+      "238": "Waypoint",
+      "239": "body",
+      "240": "chest",
+      "241": "chest",
+      "242": "chest",
+      "243": "chest",
+      "244": "ratnest",
+      "245": "body",
+      "246": "ratnest",
+      "247": "bed",
+      "248": "bed",
+      "249": "manashrine",
+      "250": "a trap",
+      "251": "gidbinn altar",
+      "252": "gidbinn",
+      "253": "Dummy",
+      "254": "Dummy",
+      "255": "Dummy",
+      "256": "Dummy",
+      "257": "Dummy",
+      "258": "Dummy",
+      "259": "Dummy",
+      "260": "Shrine",
+      "261": "a trap",
+      "262": "Shrine",
+      "263": "Shrine",
+      "264": "Shrine",
+      "265": "Shrine",
+      "266": "goo pile",
+      "267": "bank",
+      "268": "wirt's body",
+      "269": "dummy",
+      "270": "corpse",
+      "271": "corpse",
+      "272": "corpse",
+      "273": "Dummy",
+      "274": "hidden stash",
+      "275": "Shrine",
+      "276": "Shrine",
+      "277": "Shrine",
+      "278": "Shrine",
+      "279": "Shrine",
+      "280": "Shrine",
+      "281": "Shrine",
+      "282": "Shrine",
+      "283": "dummy",
+      "284": "sarcophagus",
+      "285": "dummy",
+      "286": "Dummy",
+      "287": "Dummy",
+      "288": "Waypoint",
+      "289": "bed",
+      "290": "door",
+      "291": "door",
+      "292": "door",
+      "293": "door",
+      "294": "door",
+      "295": "door",
+      "296": "Dummy",
+      "297": "Dummy",
+      "298": "portal",
+      "299": "magic shrine",
+      "300": "magic shrine",
+      "301": "Dummy",
+      "302": "manashrine",
+      "303": "magic shrine",
+      "304": "teleportation pad",
+      "305": "teleportation pad",
+      "306": "teleportation pad",
+      "307": "Dummy",
+      "308": "Dummy",
+      "309": "Dummy",
+      "310": "Dummy",
+      "311": "Dummy",
+      "312": "Dummy",
+      "313": "Dummy",
+      "314": "dead guard",
+      "315": "dead guard",
+      "316": "dead guard",
+      "317": "dead guard",
+      "318": "eunuch",
+      "319": "Dummy",
+      "320": "manashrine",
+      "321": "Dummy",
+      "322": "Well",
+      "323": "Waypoint",
+      "324": "Waypoint",
+      "325": "magic shrine",
+      "326": "dead body",
+      "327": "dummy",
+      "328": "dummy",
+      "329": "chest",
+      "330": "chest",
+      "331": "chest",
+      "332": "chest",
+      "333": "chest",
+      "334": "chest",
+      "335": "chest",
+      "336": "chest",
+      "337": "Steeg Stone",
+      "338": "Guild Vault",
+      "339": "Trophy Case",
+      "340": "Message Board",
+      "341": "Dummy",
+      "342": "portal",
+      "343": "Shrine",
+      "344": "Shrine",
+      "345": "Dummy",
+      "346": "Dummy",
+      "347": "Dummy",
+      "348": "Dummy",
+      "349": "Dummy",
+      "350": "Dummy",
+      "351": "Dummy",
+      "352": "Dummy",
+      "353": "Dummy",
+      "354": "chest",
+      "355": "chest",
+      "356": "chest",
+      "357": "Tome",
+      "358": "fire",
+      "359": "fire",
+      "360": "RockPIle",
+      "361": "magic shrine",
+      "362": "basket",
+      "363": "HungSkeleton",
+      "364": "Dummy",
+      "365": "casket",
+      "366": "sewer stairs",
+      "367": "sewer lever",
+      "368": "darkwanderer",
+      "369": "dummy",
+      "370": "Dummy",
+      "371": "chest",
+      "372": "BoneChest",
+      "373": "Dummy",
+      "374": "Dummy",
+      "375": "Dummy",
+      "376": "Hellforge",
+      "377": "Guild Portal",
+      "378": "Dummy",
+      "379": "Dummy",
+      "380": "TrappedSoul",
+      "381": "TrappedSoul",
+      "382": "Dummy",
+      "383": "TrappedSoul",
+      "384": "TrappedSoul",
+      "385": "Dummy",
+      "386": "Dummy",
+      "387": "chest",
+      "388": "casket",
+      "389": "chest",
+      "390": "chest",
+      "391": "chest",
+      "392": "Seal",
+      "393": "Seal",
+      "394": "Seal",
+      "395": "Seal",
+      "396": "Seal",
+      "397": "chest",
+      "398": "Waypoint",
+      "399": "fissure",
+      "400": "Dummy",
+      "401": "Dummy",
+      "402": "Waypoint",
+      "403": "fire",
+      "404": "compellingorb",
+      "405": "chest",
+      "406": "chest",
+      "407": "chest",
+      "408": "Dummy",
+      "409": "Dummy",
+      "410": "Siege Control",
+      "411": "ptox",
+      "412": "pyox",
+      "413": "chestR",
+      "414": "Shrine3wilderness",
+      "415": "Shrine2wilderness",
+      "416": "hiddenstash",
+      "417": "flag wilderness",
+      "418": "barrel wilderness",
+      "419": "barrel wilderness",
+      "420": "woodchestL",
+      "421": "Shrine3wilderness",
+      "422": "manashrine",
+      "423": "healthshrine",
+      "424": "burialchestL",
+      "425": "burialchestR",
+      "426": "well",
+      "427": "Shrine2wilderness",
+      "428": "Shrine2wilderness",
+      "429": "Waypoint",
+      "430": "ChestL",
+      "431": "woodchestR",
+      "432": "ChestSL",
+      "433": "ChestSR",
+      "434": "etorch1",
+      "435": "ecfra",
+      "436": "ettr",
+      "437": "etorch2",
+      "438": "burningbodies",
+      "439": "burningpit",
+      "440": "tribal flag",
+      "441": "eflg",
+      "442": "chan",
+      "443": "jar1",
+      "444": "jar2",
+      "445": "jar3",
+      "446": "swingingheads",
+      "447": "pole",
+      "448": "animated skulland rockpile",
+      "449": "gate",
+      "450": "pileofskullsandrocks",
+      "451": "hellgate",
+      "452": "banner 1",
+      "453": "banner 2",
+      "454": "explodingchest",
+      "455": "chest",
+      "456": "deathpole",
+      "457": "Ldeathpole",
+      "458": "Altar",
+      "459": "dummy",
+      "460": "dummy",
+      "461": "dummy",
+      "462": "dummy",
+      "463": "hidden stash",
+      "464": "healthshrine",
+      "465": "manashrine",
+      "466": "evilurn",
+      "467": "icecavejar1",
+      "468": "icecavejar2",
+      "469": "icecavejar3",
+      "470": "icecavejar4",
+      "471": "icecavejar4",
+      "472": "icecaveshrine2",
+      "473": "cagedwussie1",
+      "474": "Ancient Statue 3",
+      "475": "Ancient Statue 1",
+      "476": "Ancient Statue 2",
+      "477": "deadbarbarian",
+      "478": "clientsmoke",
+      "479": "icecaveshrine2",
+      "480": "icecave_torch1",
+      "481": "icecave_torch2",
+      "482": "ttor",
+      "483": "manashrine",
+      "484": "healthshrine",
+      "485": "tomb1",
+      "486": "tomb2",
+      "487": "tomb3",
+      "488": "magic shrine",
+      "489": "torch1",
+      "490": "torch2",
+      "491": "manashrine",
+      "492": "healthshrine",
+      "493": "well",
+      "494": "Waypoint",
+      "495": "magic shrine",
+      "496": "Waypoint",
+      "497": "magic shrine",
+      "498": "well",
+      "499": "magic shrine2",
+      "500": "object1",
+      "501": "woodchestL",
+      "502": "woodchestR",
+      "503": "magic shrine",
+      "504": "woodchest2L",
+      "505": "woodchest2R",
+      "506": "swingingheads",
+      "507": "debris",
+      "508": "pene",
+      "509": "magic shrine",
+      "510": "mrpole",
+      "511": "Waypoint",
+      "512": "magic shrine",
+      "513": "well",
+      "514": "torch1",
+      "515": "torch1",
+      "516": "object1",
+      "517": "object2",
+      "518": "mrbox",
+      "519": "well",
+      "520": "magic shrine",
+      "521": "healthshrine",
+      "522": "manashrine",
+      "523": "red light",
+      "524": "tomb1L",
+      "525": "tomb2L",
+      "526": "tomb3L",
+      "527": "ubub",
+      "528": "sbub",
+      "529": "tomb1",
+      "530": "tomb1L",
+      "531": "tomb2",
+      "532": "tomb2L",
+      "533": "tomb3",
+      "534": "tomb3L",
+      "535": "mrbox",
+      "536": "torch1",
+      "537": "torch2",
+      "538": "candles",
+      "539": "Waypoint",
+      "540": "deadperson",
+      "541": "groundtomb",
+      "542": "Dummy",
+      "543": "Dummy",
+      "544": "groundtombL",
+      "545": "deadperson2",
+      "546": "ancientsaltar",
+      "547": "To The Worldstone Keep Level 1",
+      "548": "eweaponrackR",
+      "549": "eweaponrackL",
+      "550": "earmorstandR",
+      "551": "earmorstandL",
+      "552": "torch2",
+      "553": "funeralpire",
+      "554": "burninglogs",
+      "555": "stma",
+      "556": "deadperson2",
+      "557": "Dummy",
+      "558": "fana",
+      "559": "BBQB",
+      "560": "btor",
+      "561": "Dummy",
+      "562": "Dummy",
+      "563": "The Worldstone Chamber",
+      "564": "Glacial Caves Level 1",
+      "565": "strlastcinematic",
+      "566": "Harrogath",
+      "567": "Zoo",
+      "568": "Keeper",
+      "569": "Throne of Destruction",
+      "570": "Dummy",
+      "571": "Dummy",
+      "572": "Dummy",
+      "573": "ancientsaltar",
+      "574": "Ancient Statue 1",
+      "575": "Ancient Statue 2",
+      "576": "Ancient Statue 3",
+      "577": "ControlObject",
+      "578": "DesertShrineArmor",
+      "579": "DesertShrineCombat",
+      "580": "DesertShrineResist",
+      "581": "DesertShrineSkill",
+      "582": "DesertShrineRecharge",
+      "583": "DesertShrineStamina",
+      "584": "PlaceUniqueChest",
+      "585": "PlaceRandomTreasureChest",
+      "586": "PlaceArcaneThingamajig"
+    },
+    "items": {
+      "0": {
+        "code": "hax",
+        "name": "Hand Axe"
+      },
+      "1": {
+        "code": "axe",
+        "name": "Axe"
+      },
+      "2": {
+        "code": "2ax",
+        "name": "Double Axe"
+      },
+      "3": {
+        "code": "mpi",
+        "name": "Military Pick"
+      },
+      "4": {
+        "code": "wax",
+        "name": "War Axe"
+      },
+      "5": {
+        "code": "lax",
+        "name": "Large Axe"
+      },
+      "6": {
+        "code": "bax",
+        "name": "Broad Axe"
+      },
+      "7": {
+        "code": "btx",
+        "name": "Battle Axe"
+      },
+      "8": {
+        "code": "gax",
+        "name": "Great Axe"
+      },
+      "9": {
+        "code": "gix",
+        "name": "Giant Axe"
+      },
+      "10": {
+        "code": "wnd",
+        "name": "Wand"
+      },
+      "11": {
+        "code": "ywn",
+        "name": "Yew Wand"
+      },
+      "12": {
+        "code": "bwn",
+        "name": "Bone Wand"
+      },
+      "13": {
+        "code": "gwn",
+        "name": "Grim Wand"
+      },
+      "14": {
+        "code": "clb",
+        "name": "Club"
+      },
+      "15": {
+        "code": "scp",
+        "name": "Scepter"
+      },
+      "16": {
+        "code": "gsc",
+        "name": "Grand Scepter"
+      },
+      "17": {
+        "code": "wsp",
+        "name": "War Scepter"
+      },
+      "18": {
+        "code": "spc",
+        "name": "Spiked Club"
+      },
+      "19": {
+        "code": "mac",
+        "name": "Mace"
+      },
+      "20": {
+        "code": "mst",
+        "name": "Morning Star"
+      },
+      "21": {
+        "code": "fla",
+        "name": "Flail"
+      },
+      "22": {
+        "code": "whm",
+        "name": "War Hammer"
+      },
+      "23": {
+        "code": "mau",
+        "name": "Maul"
+      },
+      "24": {
+        "code": "gma",
+        "name": "Great Maul"
+      },
+      "25": {
+        "code": "ssd",
+        "name": "Short Sword"
+      },
+      "26": {
+        "code": "scm",
+        "name": "Scimitar"
+      },
+      "27": {
+        "code": "sbr",
+        "name": "Saber"
+      },
+      "28": {
+        "code": "flc",
+        "name": "Falchion"
+      },
+      "29": {
+        "code": "crs",
+        "name": "Crystal Sword"
+      },
+      "30": {
+        "code": "bsd",
+        "name": "Broad Sword"
+      },
+      "31": {
+        "code": "lsd",
+        "name": "Long Sword"
+      },
+      "32": {
+        "code": "wsd",
+        "name": "War Sword"
+      },
+      "33": {
+        "code": "2hs",
+        "name": "Two-Handed Sword"
+      },
+      "34": {
+        "code": "clm",
+        "name": "Claymore"
+      },
+      "35": {
+        "code": "gis",
+        "name": "Giant Sword"
+      },
+      "36": {
+        "code": "bsw",
+        "name": "Bastard Sword"
+      },
+      "37": {
+        "code": "flb",
+        "name": "Flamberge"
+      },
+      "38": {
+        "code": "gsd",
+        "name": "Great Sword"
+      },
+      "39": {
+        "code": "dgr",
+        "name": "Dagger"
+      },
+      "40": {
+        "code": "dir",
+        "name": "Dirk"
+      },
+      "41": {
+        "code": "kri",
+        "name": "Kriss"
+      },
+      "42": {
+        "code": "bld",
+        "name": "Blade"
+      },
+      "43": {
+        "code": "tkf",
+        "name": "Throwing Knife"
+      },
+      "44": {
+        "code": "tax",
+        "name": "Throwing Axe"
+      },
+      "45": {
+        "code": "bkf",
+        "name": "Balanced Knife"
+      },
+      "46": {
+        "code": "bal",
+        "name": "Balanced Axe"
+      },
+      "47": {
+        "code": "jav",
+        "name": "Javelin"
+      },
+      "48": {
+        "code": "pil",
+        "name": "Pilum"
+      },
+      "49": {
+        "code": "ssp",
+        "name": "Short Spear"
+      },
+      "50": {
+        "code": "glv",
+        "name": "Glaive"
+      },
+      "51": {
+        "code": "tsp",
+        "name": "Throwing Spear"
+      },
+      "52": {
+        "code": "spr",
+        "name": "Spear"
+      },
+      "53": {
+        "code": "tri",
+        "name": "Trident"
+      },
+      "54": {
+        "code": "brn",
+        "name": "Brandistock"
+      },
+      "55": {
+        "code": "spt",
+        "name": "Spetum"
+      },
+      "56": {
+        "code": "pik",
+        "name": "Pike"
+      },
+      "57": {
+        "code": "bar",
+        "name": "Bardiche"
+      },
+      "58": {
+        "code": "vou",
+        "name": "Voulge"
+      },
+      "59": {
+        "code": "scy",
+        "name": "Scythe"
+      },
+      "60": {
+        "code": "pax",
+        "name": "Poleaxe"
+      },
+      "61": {
+        "code": "hal",
+        "name": "Halberd"
+      },
+      "62": {
+        "code": "wsc",
+        "name": "War Scythe"
+      },
+      "63": {
+        "code": "sst",
+        "name": "Short Staff"
+      },
+      "64": {
+        "code": "lst",
+        "name": "Long Staff"
+      },
+      "65": {
+        "code": "cst",
+        "name": "Gnarled Staff"
+      },
+      "66": {
+        "code": "bst",
+        "name": "Battle Staff"
+      },
+      "67": {
+        "code": "wst",
+        "name": "War Staff"
+      },
+      "68": {
+        "code": "sbw",
+        "name": "Short Bow"
+      },
+      "69": {
+        "code": "hbw",
+        "name": "Hunter's Bow"
+      },
+      "70": {
+        "code": "lbw",
+        "name": "Long Bow"
+      },
+      "71": {
+        "code": "cbw",
+        "name": "Composite Bow"
+      },
+      "72": {
+        "code": "sbb",
+        "name": "Short Battle Bow"
+      },
+      "73": {
+        "code": "lbb",
+        "name": "Long Battle Bow"
+      },
+      "74": {
+        "code": "swb",
+        "name": "Short War Bow"
+      },
+      "75": {
+        "code": "lwb",
+        "name": "Long War Bow"
+      },
+      "76": {
+        "code": "lxb",
+        "name": "Light Crossbow"
+      },
+      "77": {
+        "code": "mxb",
+        "name": "Crossbow"
+      },
+      "78": {
+        "code": "hxb",
+        "name": "Heavy Crossbow"
+      },
+      "79": {
+        "code": "rxb",
+        "name": "Repeating Crossbow"
+      },
+      "80": {
+        "code": "gps",
+        "name": "Rancid Gas Potion"
+      },
+      "81": {
+        "code": "ops",
+        "name": "Oil Potion"
+      },
+      "82": {
+        "code": "gpm",
+        "name": "Choking Gas Potion"
+      },
+      "83": {
+        "code": "opm",
+        "name": "Exploding Potion"
+      },
+      "84": {
+        "code": "gpl",
+        "name": "Strangling Gas Potion"
+      },
+      "85": {
+        "code": "opl",
+        "name": "Fulminating Potion"
+      },
+      "86": {
+        "code": "d33",
+        "name": "Decoy Gidbinn"
+      },
+      "87": {
+        "code": "g33",
+        "name": "The Gidbinn"
+      },
+      "88": {
+        "code": "leg",
+        "name": "Wirt's Leg"
+      },
+      "89": {
+        "code": "hdm",
+        "name": "Horadric Malus"
+      },
+      "90": {
+        "code": "hfh",
+        "name": "Hellforge Hammer"
+      },
+      "91": {
+        "code": "hst",
+        "name": "Horadric Staff"
+      },
+      "92": {
+        "code": "msf",
+        "name": "Staff of Kings"
+      },
+      "93": {
+        "code": "9ha",
+        "name": "Hatchet"
+      },
+      "94": {
+        "code": "9ax",
+        "name": "Cleaver"
+      },
+      "95": {
+        "code": "92a",
+        "name": "Twin Axe"
+      },
+      "96": {
+        "code": "9mp",
+        "name": "Crowbill"
+      },
+      "97": {
+        "code": "9wa",
+        "name": "Naga"
+      },
+      "98": {
+        "code": "9la",
+        "name": "Military Axe"
+      },
+      "99": {
+        "code": "9ba",
+        "name": "Bearded Axe"
+      },
+      "100": {
+        "code": "9bt",
+        "name": "Tabar"
+      },
+      "101": {
+        "code": "9ga",
+        "name": "Gothic Axe"
+      },
+      "102": {
+        "code": "9gi",
+        "name": "Ancient Axe"
+      },
+      "103": {
+        "code": "9wn",
+        "name": "Burnt Wand"
+      },
+      "104": {
+        "code": "9yw",
+        "name": "Petrified Wand"
+      },
+      "105": {
+        "code": "9bw",
+        "name": "Tomb Wand"
+      },
+      "106": {
+        "code": "9gw",
+        "name": "Grave Wand"
+      },
+      "107": {
+        "code": "9cl",
+        "name": "Cudgel"
+      },
+      "108": {
+        "code": "9sc",
+        "name": "Rune Scepter"
+      },
+      "109": {
+        "code": "9qs",
+        "name": "Holy Water Sprinkler"
+      },
+      "110": {
+        "code": "9ws",
+        "name": "Divine Scepter"
+      },
+      "111": {
+        "code": "9sp",
+        "name": "Barbed Club"
+      },
+      "112": {
+        "code": "9ma",
+        "name": "Flanged Mace"
+      },
+      "113": {
+        "code": "9mt",
+        "name": "Jagged Star"
+      },
+      "114": {
+        "code": "9fl",
+        "name": "Knout"
+      },
+      "115": {
+        "code": "9wh",
+        "name": "Battle Hammer"
+      },
+      "116": {
+        "code": "9m9",
+        "name": "War Club"
+      },
+      "117": {
+        "code": "9gm",
+        "name": "Martel de Fer"
+      },
+      "118": {
+        "code": "9ss",
+        "name": "Gladius"
+      },
+      "119": {
+        "code": "9sm",
+        "name": "Cutlass"
+      },
+      "120": {
+        "code": "9sb",
+        "name": "Shamshir"
+      },
+      "121": {
+        "code": "9fc",
+        "name": "Tulwar"
+      },
+      "122": {
+        "code": "9cr",
+        "name": "Dimensional Blade"
+      },
+      "123": {
+        "code": "9bs",
+        "name": "Battle Sword"
+      },
+      "124": {
+        "code": "9ls",
+        "name": "Rune Sword"
+      },
+      "125": {
+        "code": "9wd",
+        "name": "Ancient Sword"
+      },
+      "126": {
+        "code": "92h",
+        "name": "Espandon"
+      },
+      "127": {
+        "code": "9cm",
+        "name": "Dacian Falx"
+      },
+      "128": {
+        "code": "9gs",
+        "name": "Tusk Sword"
+      },
+      "129": {
+        "code": "9b9",
+        "name": "Gothic Sword"
+      },
+      "130": {
+        "code": "9fb",
+        "name": "Zweihander"
+      },
+      "131": {
+        "code": "9gd",
+        "name": "Executioner Sword"
+      },
+      "132": {
+        "code": "9dg",
+        "name": "Poignard"
+      },
+      "133": {
+        "code": "9di",
+        "name": "Rondel"
+      },
+      "134": {
+        "code": "9kr",
+        "name": "Cinquedeas"
+      },
+      "135": {
+        "code": "9bl",
+        "name": "Stilleto"
+      },
+      "136": {
+        "code": "9tk",
+        "name": "Battle Dart"
+      },
+      "137": {
+        "code": "9ta",
+        "name": "Francisca"
+      },
+      "138": {
+        "code": "9bk",
+        "name": "War Dart"
+      },
+      "139": {
+        "code": "9b8",
+        "name": "Hurlbat"
+      },
+      "140": {
+        "code": "9ja",
+        "name": "War Javelin"
+      },
+      "141": {
+        "code": "9pi",
+        "name": "Great Pilum"
+      },
+      "142": {
+        "code": "9s9",
+        "name": "Simbilan"
+      },
+      "143": {
+        "code": "9gl",
+        "name": "Spiculum"
+      },
+      "144": {
+        "code": "9ts",
+        "name": "Harpoon"
+      },
+      "145": {
+        "code": "9sr",
+        "name": "War Spear"
+      },
+      "146": {
+        "code": "9tr",
+        "name": "Fuscina"
+      },
+      "147": {
+        "code": "9br",
+        "name": "War Fork"
+      },
+      "148": {
+        "code": "9st",
+        "name": "Yari"
+      },
+      "149": {
+        "code": "9p9",
+        "name": "Lance"
+      },
+      "150": {
+        "code": "9b7",
+        "name": "Lochaber Axe"
+      },
+      "151": {
+        "code": "9vo",
+        "name": "Bill"
+      },
+      "152": {
+        "code": "9s8",
+        "name": "Battle Scythe"
+      },
+      "153": {
+        "code": "9pa",
+        "name": "Partizan"
+      },
+      "154": {
+        "code": "9h9",
+        "name": "Bec-de-Corbin"
+      },
+      "155": {
+        "code": "9wc",
+        "name": "Grim Scythe"
+      },
+      "156": {
+        "code": "8ss",
+        "name": "Jo Staff"
+      },
+      "157": {
+        "code": "8ls",
+        "name": "Quarterstaff"
+      },
+      "158": {
+        "code": "8cs",
+        "name": "Cedar Staff"
+      },
+      "159": {
+        "code": "8bs",
+        "name": "Gothic Staff"
+      },
+      "160": {
+        "code": "8ws",
+        "name": "Rune Staff"
+      },
+      "161": {
+        "code": "8sb",
+        "name": "Edge Bow"
+      },
+      "162": {
+        "code": "8hb",
+        "name": "Razor Bow"
+      },
+      "163": {
+        "code": "8lb",
+        "name": "Cedar Bow"
+      },
+      "164": {
+        "code": "8cb",
+        "name": "Double Bow"
+      },
+      "165": {
+        "code": "8s8",
+        "name": "Short Siege Bow"
+      },
+      "166": {
+        "code": "8l8",
+        "name": "Long Siege Bow"
+      },
+      "167": {
+        "code": "8sw",
+        "name": "Rune Bow"
+      },
+      "168": {
+        "code": "8lw",
+        "name": "Gothic Bow"
+      },
+      "169": {
+        "code": "8lx",
+        "name": "Arbalest"
+      },
+      "170": {
+        "code": "8mx",
+        "name": "Siege Crossbow"
+      },
+      "171": {
+        "code": "8hx",
+        "name": "Ballista"
+      },
+      "172": {
+        "code": "8rx",
+        "name": "Chu-Ko-Nu"
+      },
+      "173": {
+        "code": "qf1",
+        "name": "Khalim's Flail"
+      },
+      "174": {
+        "code": "qf2",
+        "name": "Khalim's Will"
+      },
+      "175": {
+        "code": "ktr",
+        "name": "Katar"
+      },
+      "176": {
+        "code": "wrb",
+        "name": "Wrist Blade"
+      },
+      "177": {
+        "code": "axf",
+        "name": "Hatchet Hands"
+      },
+      "178": {
+        "code": "ces",
+        "name": "Cestus"
+      },
+      "179": {
+        "code": "clw",
+        "name": "Claws"
+      },
+      "180": {
+        "code": "btl",
+        "name": "Blade Talons"
+      },
+      "181": {
+        "code": "skr",
+        "name": "Scissors Katar"
+      },
+      "182": {
+        "code": "9ar",
+        "name": "Quhab"
+      },
+      "183": {
+        "code": "9wb",
+        "name": "Wrist Spike"
+      },
+      "184": {
+        "code": "9xf",
+        "name": "Fascia"
+      },
+      "185": {
+        "code": "9cs",
+        "name": "Hand Scythe"
+      },
+      "186": {
+        "code": "9lw",
+        "name": "Greater Claws"
+      },
+      "187": {
+        "code": "9tw",
+        "name": "Greater Talons"
+      },
+      "188": {
+        "code": "9qr",
+        "name": "Scissors Quhab"
+      },
+      "189": {
+        "code": "7ar",
+        "name": "Suwayyah"
+      },
+      "190": {
+        "code": "7wb",
+        "name": "Wrist Sword"
+      },
+      "191": {
+        "code": "7xf",
+        "name": "War Fist"
+      },
+      "192": {
+        "code": "7cs",
+        "name": "Battle Cestus"
+      },
+      "193": {
+        "code": "7lw",
+        "name": "Feral Claws"
+      },
+      "194": {
+        "code": "7tw",
+        "name": "Runic Talons"
+      },
+      "195": {
+        "code": "7qr",
+        "name": "Scissors Suwayyah"
+      },
+      "196": {
+        "code": "7ha",
+        "name": "Tomahawk"
+      },
+      "197": {
+        "code": "7ax",
+        "name": "Small Crescent"
+      },
+      "198": {
+        "code": "72a",
+        "name": "Ettin Axe"
+      },
+      "199": {
+        "code": "7mp",
+        "name": "War Spike"
+      },
+      "200": {
+        "code": "7wa",
+        "name": "Berserker Axe"
+      },
+      "201": {
+        "code": "7la",
+        "name": "Feral Axe"
+      },
+      "202": {
+        "code": "7ba",
+        "name": "Silver-edged Axe"
+      },
+      "203": {
+        "code": "7bt",
+        "name": "Decapitator"
+      },
+      "204": {
+        "code": "7ga",
+        "name": "Champion Axe"
+      },
+      "205": {
+        "code": "7gi",
+        "name": "Glorious Axe"
+      },
+      "206": {
+        "code": "7wn",
+        "name": "Polished Wand"
+      },
+      "207": {
+        "code": "7yw",
+        "name": "Ghost Wand"
+      },
+      "208": {
+        "code": "7bw",
+        "name": "Lich Wand"
+      },
+      "209": {
+        "code": "7gw",
+        "name": "Unearthed Wand"
+      },
+      "210": {
+        "code": "7cl",
+        "name": "Truncheon"
+      },
+      "211": {
+        "code": "7sc",
+        "name": "Mighty Scepter"
+      },
+      "212": {
+        "code": "7qs",
+        "name": "Seraph Rod"
+      },
+      "213": {
+        "code": "7ws",
+        "name": "Caduceus"
+      },
+      "214": {
+        "code": "7sp",
+        "name": "Tyrant Club"
+      },
+      "215": {
+        "code": "7ma",
+        "name": "Reinforced Mace"
+      },
+      "216": {
+        "code": "7mt",
+        "name": "Devil Star"
+      },
+      "217": {
+        "code": "7fl",
+        "name": "Scourge"
+      },
+      "218": {
+        "code": "7wh",
+        "name": "Legendary Mallet"
+      },
+      "219": {
+        "code": "7m7",
+        "name": "Ogre Maul"
+      },
+      "220": {
+        "code": "7gm",
+        "name": "Thunder Maul"
+      },
+      "221": {
+        "code": "7ss",
+        "name": "Falcata"
+      },
+      "222": {
+        "code": "7sm",
+        "name": "Ataghan"
+      },
+      "223": {
+        "code": "7sb",
+        "name": "Elegant Blade"
+      },
+      "224": {
+        "code": "7fc",
+        "name": "Hydra Edge"
+      },
+      "225": {
+        "code": "7cr",
+        "name": "Phase Blade"
+      },
+      "226": {
+        "code": "7bs",
+        "name": "Conquest Sword"
+      },
+      "227": {
+        "code": "7ls",
+        "name": "Cryptic Sword"
+      },
+      "228": {
+        "code": "7wd",
+        "name": "Mythical Sword"
+      },
+      "229": {
+        "code": "72h",
+        "name": "Legend Sword"
+      },
+      "230": {
+        "code": "7cm",
+        "name": "Highland Blade"
+      },
+      "231": {
+        "code": "7gs",
+        "name": "Balrog Blade"
+      },
+      "232": {
+        "code": "7b7",
+        "name": "Champion Sword"
+      },
+      "233": {
+        "code": "7fb",
+        "name": "Colossus Sword"
+      },
+      "234": {
+        "code": "7gd",
+        "name": "Colossus Blade"
+      },
+      "235": {
+        "code": "7dg",
+        "name": "Bone Knife"
+      },
+      "236": {
+        "code": "7di",
+        "name": "Mithral Point"
+      },
+      "237": {
+        "code": "7kr",
+        "name": "Fanged Knife"
+      },
+      "238": {
+        "code": "7bl",
+        "name": "Legend Spike"
+      },
+      "239": {
+        "code": "7tk",
+        "name": "Flying Knife"
+      },
+      "240": {
+        "code": "7ta",
+        "name": "Flying Axe"
+      },
+      "241": {
+        "code": "7bk",
+        "name": "Winged Knife"
+      },
+      "242": {
+        "code": "7b8",
+        "name": "Winged Axe"
+      },
+      "243": {
+        "code": "7ja",
+        "name": "Hyperion Javelin"
+      },
+      "244": {
+        "code": "7pi",
+        "name": "Stygian Pilum"
+      },
+      "245": {
+        "code": "7s7",
+        "name": "Balrog Spear"
+      },
+      "246": {
+        "code": "7gl",
+        "name": "Ghost Glaive"
+      },
+      "247": {
+        "code": "7ts",
+        "name": "Winged Harpoon"
+      },
+      "248": {
+        "code": "7sr",
+        "name": "Hyperion Spear"
+      },
+      "249": {
+        "code": "7tr",
+        "name": "Stygian Pike"
+      },
+      "250": {
+        "code": "7br",
+        "name": "Mancatcher"
+      },
+      "251": {
+        "code": "7st",
+        "name": "Ghost Spear"
+      },
+      "252": {
+        "code": "7p7",
+        "name": "War Pike"
+      },
+      "253": {
+        "code": "7o7",
+        "name": "Ogre Axe"
+      },
+      "254": {
+        "code": "7vo",
+        "name": "Colossus Voulge"
+      },
+      "255": {
+        "code": "7s8",
+        "name": "Thresher"
+      },
+      "256": {
+        "code": "7pa",
+        "name": "Cryptic Axe"
+      },
+      "257": {
+        "code": "7h7",
+        "name": "Great Poleaxe"
+      },
+      "258": {
+        "code": "7wc",
+        "name": "Giant Thresher"
+      },
+      "259": {
+        "code": "6ss",
+        "name": "Walking Stick"
+      },
+      "260": {
+        "code": "6ls",
+        "name": "Stalagmite"
+      },
+      "261": {
+        "code": "6cs",
+        "name": "Elder Staff"
+      },
+      "262": {
+        "code": "6bs",
+        "name": "Shillelagh"
+      },
+      "263": {
+        "code": "6ws",
+        "name": "Archon Staff"
+      },
+      "264": {
+        "code": "6sb",
+        "name": "Spider Bow"
+      },
+      "265": {
+        "code": "6hb",
+        "name": "Blade Bow"
+      },
+      "266": {
+        "code": "6lb",
+        "name": "Shadow Bow"
+      },
+      "267": {
+        "code": "6cb",
+        "name": "Great Bow"
+      },
+      "268": {
+        "code": "6s7",
+        "name": "Diamond Bow"
+      },
+      "269": {
+        "code": "6l7",
+        "name": "Crusader Bow"
+      },
+      "270": {
+        "code": "6sw",
+        "name": "Ward Bow"
+      },
+      "271": {
+        "code": "6lw",
+        "name": "Hydra Bow"
+      },
+      "272": {
+        "code": "6lx",
+        "name": "Pellet Bow"
+      },
+      "273": {
+        "code": "6mx",
+        "name": "Gorgon Crossbow"
+      },
+      "274": {
+        "code": "6hx",
+        "name": "Colossus Crossbow"
+      },
+      "275": {
+        "code": "6rx",
+        "name": "Demon Crossbow"
+      },
+      "276": {
+        "code": "ob1",
+        "name": "Eagle Orb"
+      },
+      "277": {
+        "code": "ob2",
+        "name": "Sacred Globe"
+      },
+      "278": {
+        "code": "ob3",
+        "name": "Smoked Sphere"
+      },
+      "279": {
+        "code": "ob4",
+        "name": "Clasped Orb"
+      },
+      "280": {
+        "code": "ob5",
+        "name": "Jared's Stone"
+      },
+      "281": {
+        "code": "am1",
+        "name": "Stag Bow"
+      },
+      "282": {
+        "code": "am2",
+        "name": "Reflex Bow"
+      },
+      "283": {
+        "code": "am3",
+        "name": "Maiden Spear"
+      },
+      "284": {
+        "code": "am4",
+        "name": "Maiden Pike"
+      },
+      "285": {
+        "code": "am5",
+        "name": "Maiden Javelin"
+      },
+      "286": {
+        "code": "ob6",
+        "name": "Glowing Orb"
+      },
+      "287": {
+        "code": "ob7",
+        "name": "Crystalline Globe"
+      },
+      "288": {
+        "code": "ob8",
+        "name": "Cloudy Sphere"
+      },
+      "289": {
+        "code": "ob9",
+        "name": "Sparkling Ball"
+      },
+      "290": {
+        "code": "oba",
+        "name": "Swirling Crystal"
+      },
+      "291": {
+        "code": "am6",
+        "name": "Ashwood Bow"
+      },
+      "292": {
+        "code": "am7",
+        "name": "Ceremonial Bow"
+      },
+      "293": {
+        "code": "am8",
+        "name": "Ceremonial Spear"
+      },
+      "294": {
+        "code": "am9",
+        "name": "Ceremonial Pike"
+      },
+      "295": {
+        "code": "ama",
+        "name": "Ceremonial Javelin"
+      },
+      "296": {
+        "code": "obb",
+        "name": "Heavenly Stone"
+      },
+      "297": {
+        "code": "obc",
+        "name": "Eldritch Orb"
+      },
+      "298": {
+        "code": "obd",
+        "name": "Demon Heart"
+      },
+      "299": {
+        "code": "obe",
+        "name": "Vortex Orb"
+      },
+      "300": {
+        "code": "obf",
+        "name": "Dimensional Shard"
+      },
+      "301": {
+        "code": "amb",
+        "name": "Matriarchal Bow"
+      },
+      "302": {
+        "code": "amc",
+        "name": "Grand Matron Bow"
+      },
+      "303": {
+        "code": "amd",
+        "name": "Matriarchal Spear"
+      },
+      "304": {
+        "code": "ame",
+        "name": "Matriarchal Pike"
+      },
+      "305": {
+        "code": "amf",
+        "name": "Matriarchal Javelin"
+      },
+      "306": {
+        "code": "cap",
+        "name": "Cap"
+      },
+      "307": {
+        "code": "skp",
+        "name": "Skull Cap"
+      },
+      "308": {
+        "code": "hlm",
+        "name": "Helm"
+      },
+      "309": {
+        "code": "fhl",
+        "name": "Full Helm"
+      },
+      "310": {
+        "code": "ghm",
+        "name": "Great Helm"
+      },
+      "311": {
+        "code": "crn",
+        "name": "Crown"
+      },
+      "312": {
+        "code": "msk",
+        "name": "Mask"
+      },
+      "313": {
+        "code": "qui",
+        "name": "Quilted Armor"
+      },
+      "314": {
+        "code": "lea",
+        "name": "Leather Armor"
+      },
+      "315": {
+        "code": "hla",
+        "name": "Hard Leather Armor"
+      },
+      "316": {
+        "code": "stu",
+        "name": "Studded Leather"
+      },
+      "317": {
+        "code": "rng",
+        "name": "Ring Mail"
+      },
+      "318": {
+        "code": "scl",
+        "name": "Scale Mail"
+      },
+      "319": {
+        "code": "chn",
+        "name": "Chain Mail"
+      },
+      "320": {
+        "code": "brs",
+        "name": "Breast Plate"
+      },
+      "321": {
+        "code": "spl",
+        "name": "Splint Mail"
+      },
+      "322": {
+        "code": "plt",
+        "name": "Plate Mail"
+      },
+      "323": {
+        "code": "fld",
+        "name": "Field Plate"
+      },
+      "324": {
+        "code": "gth",
+        "name": "Gothic Plate"
+      },
+      "325": {
+        "code": "ful",
+        "name": "Full Plate Mail"
+      },
+      "326": {
+        "code": "aar",
+        "name": "Ancient Armor"
+      },
+      "327": {
+        "code": "ltp",
+        "name": "Light Plate"
+      },
+      "328": {
+        "code": "buc",
+        "name": "Buckler"
+      },
+      "329": {
+        "code": "sml",
+        "name": "Small Shield"
+      },
+      "330": {
+        "code": "lrg",
+        "name": "Large Shield"
+      },
+      "331": {
+        "code": "kit",
+        "name": "Kite Shield"
+      },
+      "332": {
+        "code": "tow",
+        "name": "Tower Shield"
+      },
+      "333": {
+        "code": "gts",
+        "name": "Gothic Shield"
+      },
+      "334": {
+        "code": "lgl",
+        "name": "Leather Gloves"
+      },
+      "335": {
+        "code": "vgl",
+        "name": "Heavy Gloves"
+      },
+      "336": {
+        "code": "mgl",
+        "name": "Chain Gloves"
+      },
+      "337": {
+        "code": "tgl",
+        "name": "Light Gauntlets"
+      },
+      "338": {
+        "code": "hgl",
+        "name": "Gauntlets"
+      },
+      "339": {
+        "code": "lbt",
+        "name": "Boots"
+      },
+      "340": {
+        "code": "vbt",
+        "name": "Heavy Boots"
+      },
+      "341": {
+        "code": "mbt",
+        "name": "Chain Boots"
+      },
+      "342": {
+        "code": "tbt",
+        "name": "Light Plated Boots"
+      },
+      "343": {
+        "code": "hbt",
+        "name": "Greaves"
+      },
+      "344": {
+        "code": "lbl",
+        "name": "Sash"
+      },
+      "345": {
+        "code": "vbl",
+        "name": "Light Belt"
+      },
+      "346": {
+        "code": "mbl",
+        "name": "Belt"
+      },
+      "347": {
+        "code": "tbl",
+        "name": "Heavy Belt"
+      },
+      "348": {
+        "code": "hbl",
+        "name": "Plated Belt"
+      },
+      "349": {
+        "code": "bhm",
+        "name": "Bone Helm"
+      },
+      "350": {
+        "code": "bsh",
+        "name": "Bone Shield"
+      },
+      "351": {
+        "code": "spk",
+        "name": "Spiked Shield"
+      },
+      "352": {
+        "code": "xap",
+        "name": "War Hat"
+      },
+      "353": {
+        "code": "xkp",
+        "name": "Sallet"
+      },
+      "354": {
+        "code": "xlm",
+        "name": "Casque"
+      },
+      "355": {
+        "code": "xhl",
+        "name": "Basinet"
+      },
+      "356": {
+        "code": "xhm",
+        "name": "Winged Helm"
+      },
+      "357": {
+        "code": "xrn",
+        "name": "Grand Crown"
+      },
+      "358": {
+        "code": "xsk",
+        "name": "Death Mask"
+      },
+      "359": {
+        "code": "xui",
+        "name": "Ghost Armor"
+      },
+      "360": {
+        "code": "xea",
+        "name": "Serpentskin Armor"
+      },
+      "361": {
+        "code": "xla",
+        "name": "Demonhide Armor"
+      },
+      "362": {
+        "code": "xtu",
+        "name": "Trellised Armor"
+      },
+      "363": {
+        "code": "xng",
+        "name": "Linked Mail"
+      },
+      "364": {
+        "code": "xcl",
+        "name": "Tigulated Mail"
+      },
+      "365": {
+        "code": "xhn",
+        "name": "Mesh Armor"
+      },
+      "366": {
+        "code": "xrs",
+        "name": "Cuirass"
+      },
+      "367": {
+        "code": "xpl",
+        "name": "Russet Armor"
+      },
+      "368": {
+        "code": "xlt",
+        "name": "Templar Coat"
+      },
+      "369": {
+        "code": "xld",
+        "name": "Sharktooth Armor"
+      },
+      "370": {
+        "code": "xth",
+        "name": "Embossed Plate"
+      },
+      "371": {
+        "code": "xul",
+        "name": "Chaos Armor"
+      },
+      "372": {
+        "code": "xar",
+        "name": "Ornate Plate"
+      },
+      "373": {
+        "code": "xtp",
+        "name": "Mage Plate"
+      },
+      "374": {
+        "code": "xuc",
+        "name": "Defender"
+      },
+      "375": {
+        "code": "xml",
+        "name": "Round Shield"
+      },
+      "376": {
+        "code": "xrg",
+        "name": "Scutum"
+      },
+      "377": {
+        "code": "xit",
+        "name": "Dragon Shield"
+      },
+      "378": {
+        "code": "xow",
+        "name": "Pavise"
+      },
+      "379": {
+        "code": "xts",
+        "name": "Ancient Shield"
+      },
+      "380": {
+        "code": "xlg",
+        "name": "Demonhide Gloves"
+      },
+      "381": {
+        "code": "xvg",
+        "name": "Sharkskin Gloves"
+      },
+      "382": {
+        "code": "xmg",
+        "name": "Heavy Bracers"
+      },
+      "383": {
+        "code": "xtg",
+        "name": "Battle Gauntlets"
+      },
+      "384": {
+        "code": "xhg",
+        "name": "War Gauntlets"
+      },
+      "385": {
+        "code": "xlb",
+        "name": "Demonhide Boots"
+      },
+      "386": {
+        "code": "xvb",
+        "name": "Sharkskin Boots"
+      },
+      "387": {
+        "code": "xmb",
+        "name": "Mesh Boots"
+      },
+      "388": {
+        "code": "xtb",
+        "name": "Battle Boots"
+      },
+      "389": {
+        "code": "xhb",
+        "name": "War Boots"
+      },
+      "390": {
+        "code": "zlb",
+        "name": "Demonhide Sash"
+      },
+      "391": {
+        "code": "zvb",
+        "name": "Sharkskin Belt"
+      },
+      "392": {
+        "code": "zmb",
+        "name": "Mesh Belt"
+      },
+      "393": {
+        "code": "ztb",
+        "name": "Battle Belt"
+      },
+      "394": {
+        "code": "zhb",
+        "name": "War Belt"
+      },
+      "395": {
+        "code": "xh9",
+        "name": "Grim Helm"
+      },
+      "396": {
+        "code": "xsh",
+        "name": "Grim Shield"
+      },
+      "397": {
+        "code": "xpk",
+        "name": "Barbed Shield"
+      },
+      "398": {
+        "code": "dr1",
+        "name": "Wolf Head"
+      },
+      "399": {
+        "code": "dr2",
+        "name": "Hawk Helm"
+      },
+      "400": {
+        "code": "dr3",
+        "name": "Antlers"
+      },
+      "401": {
+        "code": "dr4",
+        "name": "Falcon Mask"
+      },
+      "402": {
+        "code": "dr5",
+        "name": "Spirit Mask"
+      },
+      "403": {
+        "code": "ba1",
+        "name": "Jawbone Cap"
+      },
+      "404": {
+        "code": "ba2",
+        "name": "Fanged Helm"
+      },
+      "405": {
+        "code": "ba3",
+        "name": "Horned Helm"
+      },
+      "406": {
+        "code": "ba4",
+        "name": "Assault Helmet"
+      },
+      "407": {
+        "code": "ba5",
+        "name": "Avenger Guard"
+      },
+      "408": {
+        "code": "pa1",
+        "name": "Targe"
+      },
+      "409": {
+        "code": "pa2",
+        "name": "Rondache"
+      },
+      "410": {
+        "code": "pa3",
+        "name": "Heraldic Shield"
+      },
+      "411": {
+        "code": "pa4",
+        "name": "Aerin Shield"
+      },
+      "412": {
+        "code": "pa5",
+        "name": "Crown Shield"
+      },
+      "413": {
+        "code": "ne1",
+        "name": "Preserved Head"
+      },
+      "414": {
+        "code": "ne2",
+        "name": "Zombie Head"
+      },
+      "415": {
+        "code": "ne3",
+        "name": "Unraveller Head"
+      },
+      "416": {
+        "code": "ne4",
+        "name": "Gargoyle Head"
+      },
+      "417": {
+        "code": "ne5",
+        "name": "Demon Head Shield"
+      },
+      "418": {
+        "code": "ci0",
+        "name": "Circlet"
+      },
+      "419": {
+        "code": "ci1",
+        "name": "Coronet"
+      },
+      "420": {
+        "code": "ci2",
+        "name": "Tiara"
+      },
+      "421": {
+        "code": "ci3",
+        "name": "Diadem"
+      },
+      "422": {
+        "code": "uap",
+        "name": "Shako"
+      },
+      "423": {
+        "code": "ukp",
+        "name": "Hydraskull"
+      },
+      "424": {
+        "code": "ulm",
+        "name": "Armet"
+      },
+      "425": {
+        "code": "uhl",
+        "name": "Giant Conch"
+      },
+      "426": {
+        "code": "uhm",
+        "name": "Spired Helm"
+      },
+      "427": {
+        "code": "urn",
+        "name": "Corona"
+      },
+      "428": {
+        "code": "usk",
+        "name": "Demonhead"
+      },
+      "429": {
+        "code": "uui",
+        "name": "Dusk Shroud"
+      },
+      "430": {
+        "code": "uea",
+        "name": "Wyrmhide"
+      },
+      "431": {
+        "code": "ula",
+        "name": "Scarab Husk"
+      },
+      "432": {
+        "code": "utu",
+        "name": "Wire Fleece"
+      },
+      "433": {
+        "code": "ung",
+        "name": "Diamond Mail"
+      },
+      "434": {
+        "code": "ucl",
+        "name": "Loricated Mail"
+      },
+      "435": {
+        "code": "uhn",
+        "name": "Boneweave"
+      },
+      "436": {
+        "code": "urs",
+        "name": "Great Hauberk"
+      },
+      "437": {
+        "code": "upl",
+        "name": "Balrog Skin"
+      },
+      "438": {
+        "code": "ult",
+        "name": "Hellforge Plate"
+      },
+      "439": {
+        "code": "uld",
+        "name": "Kraken Shell"
+      },
+      "440": {
+        "code": "uth",
+        "name": "Lacquered Plate"
+      },
+      "441": {
+        "code": "uul",
+        "name": "Shadow Plate"
+      },
+      "442": {
+        "code": "uar",
+        "name": "Sacred Armor"
+      },
+      "443": {
+        "code": "utp",
+        "name": "Archon Plate"
+      },
+      "444": {
+        "code": "uuc",
+        "name": "Heater"
+      },
+      "445": {
+        "code": "uml",
+        "name": "Luna"
+      },
+      "446": {
+        "code": "urg",
+        "name": "Hyperion"
+      },
+      "447": {
+        "code": "uit",
+        "name": "Monarch"
+      },
+      "448": {
+        "code": "uow",
+        "name": "Aegis"
+      },
+      "449": {
+        "code": "uts",
+        "name": "Ward"
+      },
+      "450": {
+        "code": "ulg",
+        "name": "Bramble Mitts"
+      },
+      "451": {
+        "code": "uvg",
+        "name": "Vampirebone Gloves"
+      },
+      "452": {
+        "code": "umg",
+        "name": "Vambraces"
+      },
+      "453": {
+        "code": "utg",
+        "name": "Crusader Gauntlets"
+      },
+      "454": {
+        "code": "uhg",
+        "name": "Ogre Gauntlets"
+      },
+      "455": {
+        "code": "ulb",
+        "name": "Wyrmhide Boots"
+      },
+      "456": {
+        "code": "uvb",
+        "name": "Scarabshell Boots"
+      },
+      "457": {
+        "code": "umb",
+        "name": "Boneweave Boots"
+      },
+      "458": {
+        "code": "utb",
+        "name": "Mirrored Boots"
+      },
+      "459": {
+        "code": "uhb",
+        "name": "Myrmidon Greaves"
+      },
+      "460": {
+        "code": "ulc",
+        "name": "Spiderweb Sash"
+      },
+      "461": {
+        "code": "uvc",
+        "name": "Vampirefang Belt"
+      },
+      "462": {
+        "code": "umc",
+        "name": "Mithril Coil"
+      },
+      "463": {
+        "code": "utc",
+        "name": "Troll Belt"
+      },
+      "464": {
+        "code": "uhc",
+        "name": "Colossus Girdle"
+      },
+      "465": {
+        "code": "uh9",
+        "name": "Bone Visage"
+      },
+      "466": {
+        "code": "ush",
+        "name": "Troll Nest"
+      },
+      "467": {
+        "code": "upk",
+        "name": "Blade Barrier"
+      },
+      "468": {
+        "code": "dr6",
+        "name": "Alpha Helm"
+      },
+      "469": {
+        "code": "dr7",
+        "name": "Griffon Headress"
+      },
+      "470": {
+        "code": "dr8",
+        "name": "Hunter's Guise"
+      },
+      "471": {
+        "code": "dr9",
+        "name": "Sacred Feathers"
+      },
+      "472": {
+        "code": "dra",
+        "name": "Totemic Mask"
+      },
+      "473": {
+        "code": "ba6",
+        "name": "Jawbone Visor"
+      },
+      "474": {
+        "code": "ba7",
+        "name": "Lion Helm"
+      },
+      "475": {
+        "code": "ba8",
+        "name": "Rage Mask"
+      },
+      "476": {
+        "code": "ba9",
+        "name": "Savage Helmet"
+      },
+      "477": {
+        "code": "baa",
+        "name": "Slayer Guard"
+      },
+      "478": {
+        "code": "pa6",
+        "name": "Akaran Targe"
+      },
+      "479": {
+        "code": "pa7",
+        "name": "Akaran Rondache"
+      },
+      "480": {
+        "code": "pa8",
+        "name": "Protector Shield"
+      },
+      "481": {
+        "code": "pa9",
+        "name": "Gilded Shield"
+      },
+      "482": {
+        "code": "paa",
+        "name": "Royal Shield"
+      },
+      "483": {
+        "code": "ne6",
+        "name": "Mummified Trophy"
+      },
+      "484": {
+        "code": "ne7",
+        "name": "Fetish Trophy"
+      },
+      "485": {
+        "code": "ne8",
+        "name": "Sexton Trophy"
+      },
+      "486": {
+        "code": "ne9",
+        "name": "Cantor Trophy"
+      },
+      "487": {
+        "code": "nea",
+        "name": "Hierophant Trophy"
+      },
+      "488": {
+        "code": "drb",
+        "name": "Blood Spirit"
+      },
+      "489": {
+        "code": "drc",
+        "name": "Sun Spirit"
+      },
+      "490": {
+        "code": "drd",
+        "name": "Earth Spirit"
+      },
+      "491": {
+        "code": "dre",
+        "name": "Sky Spirit"
+      },
+      "492": {
+        "code": "drf",
+        "name": "Dream Spirit"
+      },
+      "493": {
+        "code": "bab",
+        "name": "Carnage Helm"
+      },
+      "494": {
+        "code": "bac",
+        "name": "Fury Visor"
+      },
+      "495": {
+        "code": "bad",
+        "name": "Destroyer Helm"
+      },
+      "496": {
+        "code": "bae",
+        "name": "Conqueror Crown"
+      },
+      "497": {
+        "code": "baf",
+        "name": "Guardian Crown"
+      },
+      "498": {
+        "code": "pab",
+        "name": "Sacred Targe"
+      },
+      "499": {
+        "code": "pac",
+        "name": "Sacred Rondache"
+      },
+      "500": {
+        "code": "pad",
+        "name": "Kurast Shield"
+      },
+      "501": {
+        "code": "pae",
+        "name": "Zakarum Shield"
+      },
+      "502": {
+        "code": "paf",
+        "name": "Vortex Shield"
+      },
+      "503": {
+        "code": "neb",
+        "name": "Minion Skull"
+      },
+      "504": {
+        "code": "neg",
+        "name": "Hellspawn Skull"
+      },
+      "505": {
+        "code": "ned",
+        "name": "Overseer Skull"
+      },
+      "506": {
+        "code": "nee",
+        "name": "Succubus Skull"
+      },
+      "507": {
+        "code": "nef",
+        "name": "Bloodlord Skull"
+      },
+      "508": {
+        "code": "wa1",
+        "name": "Old Book"
+      },
+      "509": {
+        "code": "wa2",
+        "name": "Tome"
+      },
+      "510": {
+        "code": "wa3",
+        "name": "Codex"
+      },
+      "511": {
+        "code": "wa4",
+        "name": "Compendium"
+      },
+      "512": {
+        "code": "wa5",
+        "name": "Grimoire"
+      },
+      "513": {
+        "code": "wa6",
+        "name": "Burnt Text"
+      },
+      "514": {
+        "code": "wa7",
+        "name": "Dark Tome"
+      },
+      "515": {
+        "code": "wa8",
+        "name": "Dark Codex"
+      },
+      "516": {
+        "code": "wa9",
+        "name": "Possessed Compendium"
+      },
+      "517": {
+        "code": "waa",
+        "name": "Possessed Grimoire"
+      },
+      "518": {
+        "code": "wab",
+        "name": "Forgotten Volume"
+      },
+      "519": {
+        "code": "wac",
+        "name": "Occult Tome"
+      },
+      "520": {
+        "code": "wad",
+        "name": "Occult Codex"
+      },
+      "521": {
+        "code": "wae",
+        "name": "Blasphemous Compendium"
+      },
+      "522": {
+        "code": "waf",
+        "name": "Blasphemous Grimoire"
+      },
+      "523": {
+        "code": "elx",
+        "name": "Elixir"
+      },
+      "524": {
+        "code": "hpo",
+        "name": "Healing Potion Non Spawnable"
+      },
+      "525": {
+        "code": "mpo",
+        "name": "Mana Potion Non Spawnable"
+      },
+      "526": {
+        "code": "hpf",
+        "name": "Full Healing Potion"
+      },
+      "527": {
+        "code": "mpf",
+        "name": "Full Mana Potion"
+      },
+      "528": {
+        "code": "vps",
+        "name": "Stamina Potion"
+      },
+      "529": {
+        "code": "yps",
+        "name": "Antidote Potion"
+      },
+      "530": {
+        "code": "rvs",
+        "name": "Rejuvenation Potion"
+      },
+      "531": {
+        "code": "rvl",
+        "name": "Full Rejuvenation Potion"
+      },
+      "532": {
+        "code": "wms",
+        "name": "Thawing Potion"
+      },
+      "533": {
+        "code": "tbk",
+        "name": "Tome of Town Portal"
+      },
+      "534": {
+        "code": "ibk",
+        "name": "Tome of Identify"
+      },
+      "535": {
+        "code": "amu",
+        "name": "Amulet"
+      },
+      "536": {
+        "code": "vip",
+        "name": "Amulet of the Viper"
+      },
+      "537": {
+        "code": "rin",
+        "name": "Ring"
+      },
+      "538": {
+        "code": "gld",
+        "name": "Gold"
+      },
+      "539": {
+        "code": "bks",
+        "name": "Scroll of Inifuss"
+      },
+      "540": {
+        "code": "bkd",
+        "name": "Key to the Cairn Stones"
+      },
+      "541": {
+        "code": "aqv",
+        "name": "Arrows"
+      },
+      "542": {
+        "code": "tch",
+        "name": "Torch"
+      },
+      "543": {
+        "code": "cqv",
+        "name": "Bolts"
+      },
+      "544": {
+        "code": "tsc",
+        "name": "Scroll of Town Portal"
+      },
+      "545": {
+        "code": "isc",
+        "name": "Scroll of Identify"
+      },
+      "546": {
+        "code": "hrt",
+        "name": "Heart"
+      },
+      "547": {
+        "code": "brz",
+        "name": "Brain"
+      },
+      "548": {
+        "code": "jaw",
+        "name": "Jawbone"
+      },
+      "549": {
+        "code": "eyz",
+        "name": "Eye"
+      },
+      "550": {
+        "code": "hrn",
+        "name": "Horn"
+      },
+      "551": {
+        "code": "tal",
+        "name": "Tail"
+      },
+      "552": {
+        "code": "flg",
+        "name": "Flag"
+      },
+      "553": {
+        "code": "fng",
+        "name": "Fang"
+      },
+      "554": {
+        "code": "qll",
+        "name": "Quill"
+      },
+      "555": {
+        "code": "sol",
+        "name": "Soul"
+      },
+      "556": {
+        "code": "scz",
+        "name": "Scalp"
+      },
+      "557": {
+        "code": "spe",
+        "name": "Spleen"
+      },
+      "558": {
+        "code": "key",
+        "name": "Key"
+      },
+      "559": {
+        "code": "luv",
+        "name": "The Black Tower Key"
+      },
+      "560": {
+        "code": "xyz",
+        "name": "Potion of Life"
+      },
+      "561": {
+        "code": "j34",
+        "name": "A Jade Figurine"
+      },
+      "562": {
+        "code": "g34",
+        "name": "The Golden Bird"
+      },
+      "563": {
+        "code": "bbb",
+        "name": "Lam Esen's Tome"
+      },
+      "564": {
+        "code": "box",
+        "name": "Horadric Cube"
+      },
+      "565": {
+        "code": "tr1",
+        "name": "Horadric Scroll"
+      },
+      "566": {
+        "code": "mss",
+        "name": "Mephisto's Soulstone"
+      },
+      "567": {
+        "code": "ass",
+        "name": "Book of Skill"
+      },
+      "568": {
+        "code": "qey",
+        "name": "Khalim's Eye"
+      },
+      "569": {
+        "code": "qhr",
+        "name": "Khalim's Heart"
+      },
+      "570": {
+        "code": "qbr",
+        "name": "Khalim's Brain"
+      },
+      "571": {
+        "code": "ear",
+        "name": "Ear"
+      },
+      "572": {
+        "code": "gcv",
+        "name": "Chipped Amethyst"
+      },
+      "573": {
+        "code": "gfv",
+        "name": "Flawed Amethyst"
+      },
+      "574": {
+        "code": "gsv",
+        "name": "Amethyst"
+      },
+      "575": {
+        "code": "gzv",
+        "name": "Flawless Amethyst"
+      },
+      "576": {
+        "code": "gpv",
+        "name": "Perfect Amethyst"
+      },
+      "577": {
+        "code": "gcy",
+        "name": "Chipped Topaz"
+      },
+      "578": {
+        "code": "gfy",
+        "name": "Flawed Topaz"
+      },
+      "579": {
+        "code": "gsy",
+        "name": "Topaz"
+      },
+      "580": {
+        "code": "gly",
+        "name": "Flawless Topaz"
+      },
+      "581": {
+        "code": "gpy",
+        "name": "Perfect Topaz"
+      },
+      "582": {
+        "code": "gcb",
+        "name": "Chipped Sapphire"
+      },
+      "583": {
+        "code": "gfb",
+        "name": "Flawed Sapphire"
+      },
+      "584": {
+        "code": "gsb",
+        "name": "Sapphire"
+      },
+      "585": {
+        "code": "glb",
+        "name": "Flawless Sapphire"
+      },
+      "586": {
+        "code": "gpb",
+        "name": "Perfect Sapphire"
+      },
+      "587": {
+        "code": "gcg",
+        "name": "Chipped Emerald"
+      },
+      "588": {
+        "code": "gfg",
+        "name": "Flawed Emerald"
+      },
+      "589": {
+        "code": "gsg",
+        "name": "Emerald"
+      },
+      "590": {
+        "code": "glg",
+        "name": "Flawless Emerald"
+      },
+      "591": {
+        "code": "gpg",
+        "name": "Perfect Emerald"
+      },
+      "592": {
+        "code": "gcr",
+        "name": "Chipped Ruby"
+      },
+      "593": {
+        "code": "gfr",
+        "name": "Flawed Ruby"
+      },
+      "594": {
+        "code": "gsr",
+        "name": "Ruby"
+      },
+      "595": {
+        "code": "glr",
+        "name": "Flawless Ruby"
+      },
+      "596": {
+        "code": "gpr",
+        "name": "Perfect Ruby"
+      },
+      "597": {
+        "code": "gcw",
+        "name": "Chipped Diamond"
+      },
+      "598": {
+        "code": "gfw",
+        "name": "Flawed Diamond"
+      },
+      "599": {
+        "code": "gsw",
+        "name": "Diamond"
+      },
+      "600": {
+        "code": "glw",
+        "name": "Flawless Diamond"
+      },
+      "601": {
+        "code": "gpw",
+        "name": "Perfect Diamond"
+      },
+      "602": {
+        "code": "hp1",
+        "name": "Minor Healing Potion"
+      },
+      "603": {
+        "code": "hp2",
+        "name": "Light Healing Potion"
+      },
+      "604": {
+        "code": "hp3",
+        "name": "Healing Potion"
+      },
+      "605": {
+        "code": "hp4",
+        "name": "Greater Healing Potion"
+      },
+      "606": {
+        "code": "hp5",
+        "name": "Super Healing Potion"
+      },
+      "607": {
+        "code": "mp1",
+        "name": "Minor Mana Potion"
+      },
+      "608": {
+        "code": "mp2",
+        "name": "Light Mana Potion"
+      },
+      "609": {
+        "code": "mp3",
+        "name": "Mana Potion"
+      },
+      "610": {
+        "code": "mp4",
+        "name": "Greater Mana Potion"
+      },
+      "611": {
+        "code": "mp5",
+        "name": "Super Mana Potion"
+      },
+      "612": {
+        "code": "skc",
+        "name": "Chipped Skull"
+      },
+      "613": {
+        "code": "skf",
+        "name": "Flawed Skull"
+      },
+      "614": {
+        "code": "sku",
+        "name": "Skull"
+      },
+      "615": {
+        "code": "skl",
+        "name": "Flawless Skull"
+      },
+      "616": {
+        "code": "skz",
+        "name": "Perfect Skull"
+      },
+      "617": {
+        "code": "hrb",
+        "name": "Herb"
+      },
+      "618": {
+        "code": "cm1",
+        "name": "Small Charm"
+      },
+      "619": {
+        "code": "cm2",
+        "name": "Large Charm"
+      },
+      "620": {
+        "code": "cm3",
+        "name": "Grand Charm"
+      },
+      "621": {
+        "code": "rps",
+        "name": "Small Red Potion"
+      },
+      "622": {
+        "code": "rpl",
+        "name": "Large Red Potion"
+      },
+      "623": {
+        "code": "bps",
+        "name": "Small Blue Potion"
+      },
+      "624": {
+        "code": "bpl",
+        "name": "Large Blue Potion"
+      },
+      "625": {
+        "code": "r01",
+        "name": "El Rune"
+      },
+      "626": {
+        "code": "r02",
+        "name": "Eld Rune"
+      },
+      "627": {
+        "code": "r03",
+        "name": "Tir Rune"
+      },
+      "628": {
+        "code": "r04",
+        "name": "Nef Rune"
+      },
+      "629": {
+        "code": "r05",
+        "name": "Eth Rune"
+      },
+      "630": {
+        "code": "r06",
+        "name": "Ith Rune"
+      },
+      "631": {
+        "code": "r07",
+        "name": "Tal Rune"
+      },
+      "632": {
+        "code": "r08",
+        "name": "Ral Rune"
+      },
+      "633": {
+        "code": "r09",
+        "name": "Ort Rune"
+      },
+      "634": {
+        "code": "r10",
+        "name": "Thul Rune"
+      },
+      "635": {
+        "code": "r11",
+        "name": "Amn Rune"
+      },
+      "636": {
+        "code": "r12",
+        "name": "Sol Rune"
+      },
+      "637": {
+        "code": "r13",
+        "name": "Shael Rune"
+      },
+      "638": {
+        "code": "r14",
+        "name": "Dol Rune"
+      },
+      "639": {
+        "code": "r15",
+        "name": "Hel Rune"
+      },
+      "640": {
+        "code": "r16",
+        "name": "Io Rune"
+      },
+      "641": {
+        "code": "r17",
+        "name": "Lum Rune"
+      },
+      "642": {
+        "code": "r18",
+        "name": "Ko Rune"
+      },
+      "643": {
+        "code": "r19",
+        "name": "Fal Rune"
+      },
+      "644": {
+        "code": "r20",
+        "name": "Lem Rune"
+      },
+      "645": {
+        "code": "r21",
+        "name": "Pul Rune"
+      },
+      "646": {
+        "code": "r22",
+        "name": "Um Rune"
+      },
+      "647": {
+        "code": "r23",
+        "name": "Mal Rune"
+      },
+      "648": {
+        "code": "r24",
+        "name": "Ist Rune"
+      },
+      "649": {
+        "code": "r25",
+        "name": "Gul Rune"
+      },
+      "650": {
+        "code": "r26",
+        "name": "Vex Rune"
+      },
+      "651": {
+        "code": "r27",
+        "name": "Ohm Rune"
+      },
+      "652": {
+        "code": "r28",
+        "name": "Lo Rune"
+      },
+      "653": {
+        "code": "r29",
+        "name": "Sur Rune"
+      },
+      "654": {
+        "code": "r30",
+        "name": "Ber Rune"
+      },
+      "655": {
+        "code": "r31",
+        "name": "Jah Rune"
+      },
+      "656": {
+        "code": "r32",
+        "name": "Cham Rune"
+      },
+      "657": {
+        "code": "r33",
+        "name": "Zod Rune"
+      },
+      "658": {
+        "code": "jew",
+        "name": "Jewel"
+      },
+      "659": {
+        "code": "ice",
+        "name": "Malah's Potion"
+      },
+      "660": {
+        "code": "0sc",
+        "name": "Scroll of Knowledge"
+      },
+      "661": {
+        "code": "tr2",
+        "name": "Scroll of Resistance"
+      },
+      "662": {
+        "code": "pk1",
+        "name": "Key of Terror"
+      },
+      "663": {
+        "code": "pk2",
+        "name": "Key of Hate"
+      },
+      "664": {
+        "code": "pk3",
+        "name": "Key of Destruction"
+      },
+      "665": {
+        "code": "dhn",
+        "name": "Diablo's Horn"
+      },
+      "666": {
+        "code": "bey",
+        "name": "Baal's Eye"
+      },
+      "667": {
+        "code": "mbr",
+        "name": "Mephisto's Brain"
+      },
+      "668": {
+        "code": "toa",
+        "name": "Token of Absolution"
+      },
+      "669": {
+        "code": "tes",
+        "name": "Twisted Essence of Suffering"
+      },
+      "670": {
+        "code": "ceh",
+        "name": "Charged Essence of Hatred"
+      },
+      "671": {
+        "code": "bet",
+        "name": "Burning Essence of Terror"
+      },
+      "672": {
+        "code": "fed",
+        "name": "Festering Essence of Destruction"
+      },
+      "673": {
+        "code": "std",
+        "name": "Standard of Heroes"
+      },
+      "674": {
+        "code": "xa1",
+        "name": "Western Worldstone Shard"
+      },
+      "675": {
+        "code": "xa2",
+        "name": "Eastern Worldstone Shard"
+      },
+      "676": {
+        "code": "xa3",
+        "name": "Southern Worldstone Shard"
+      },
+      "677": {
+        "code": "xa4",
+        "name": "Deep Worldstone Shard"
+      },
+      "678": {
+        "code": "xa5",
+        "name": "Northern Worldstone Shard"
+      },
+      "679": {
+        "code": "ua1",
+        "name": "Uber Ancient Summon Material Act 1"
+      },
+      "680": {
+        "code": "ua2",
+        "name": "Uber Ancient Summon Material Act 2"
+      },
+      "681": {
+        "code": "ua3",
+        "name": "Uber Ancient Summon Material Act 3"
+      },
+      "682": {
+        "code": "ua4",
+        "name": "Uber Ancient Summon Material Act 4"
+      },
+      "683": {
+        "code": "ua5",
+        "name": "Uber Ancient Summon Material Act5"
+      },
+      "684": {
+        "code": "um1",
+        "name": "Uber Ancient Upgrade Material  Fire"
+      },
+      "685": {
+        "code": "um2",
+        "name": "Uber Ancient Upgrade Material Poison"
+      },
+      "686": {
+        "code": "um3",
+        "name": "Uber Ancient Upgrade Material  Cold"
+      },
+      "687": {
+        "code": "um4",
+        "name": "Uber Ancient Upgrade Material Physical"
+      },
+      "688": {
+        "code": "um5",
+        "name": "Uber Ancient Upgrade Material Lightning"
+      },
+      "689": {
+        "code": "um6",
+        "name": "Uber Ancient Upgrade Material Magic"
+      },
+      "690": {
+        "code": "cjw",
+        "name": "Colossal Jewel"
+      },
+      "691": {
+        "code": "cs2",
+        "name": "Crafted Sunder Charm"
+      }
+    },
+    "waypointOrder": [
+      1,
+      3,
+      4,
+      5,
+      6,
+      27,
+      29,
+      32,
+      35,
+      40,
+      48,
+      42,
+      57,
+      43,
+      44,
+      52,
+      74,
+      46,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      83,
+      101,
+      103,
+      106,
+      107,
+      109,
+      111,
+      112,
+      113,
+      115,
+      123,
+      117,
+      118,
+      129
+    ]
+  },
+  "items": {
+    "itemDataReadSize": "0xb8",
+    "maxItems": 2048,
+    "qualityOffset": "0x00",
+    "ownerNpcOffset": "0x0c",
+    "flagsOffset": "0x18",
+    "equipSlotOffset": "0x54",
+    "invPageOffset": "0x55",
+    "stackQuantityOffset": "0x9c",
+    "extraDataOffset": "0xa0",
+    "extraParentUnitOffset": "0x08",
+    "stashOrderOffset": "0xd8",
+    "sharedStashStateId": 186,
+    "maxSharedPagesHD": 5,
+    "maxSharedPagesLegacy": 3,
+    "equipSlotTag": "0xff00",
+    "mercFlag": "0x800000",
+    "vendorFlag": "0x2000",
+    "vendorOwnerNpc": 4294967295,
+    "invPageInventory": 0,
+    "invPageCube": 3,
+    "invPageCategory": 4,
+    "rotwCategoryCodes": {
+      "bet": "materials_tab",
+      "bey": "materials_tab",
+      "ceh": "materials_tab",
+      "dhn": "materials_tab",
+      "fed": "materials_tab",
+      "gcb": "gems_tab",
+      "gcg": "gems_tab",
+      "gcr": "gems_tab",
+      "gcv": "gems_tab",
+      "gcw": "gems_tab",
+      "gcy": "gems_tab",
+      "gfb": "gems_tab",
+      "gfg": "gems_tab",
+      "gfr": "gems_tab",
+      "gfv": "gems_tab",
+      "gfw": "gems_tab",
+      "gfy": "gems_tab",
+      "glb": "gems_tab",
+      "glg": "gems_tab",
+      "glr": "gems_tab",
+      "glw": "gems_tab",
+      "gly": "gems_tab",
+      "gpb": "gems_tab",
+      "gpg": "gems_tab",
+      "gpr": "gems_tab",
+      "gpv": "gems_tab",
+      "gpw": "gems_tab",
+      "gpy": "gems_tab",
+      "gsb": "gems_tab",
+      "gsg": "gems_tab",
+      "gsr": "gems_tab",
+      "gsv": "gems_tab",
+      "gsw": "gems_tab",
+      "gsy": "gems_tab",
+      "gzv": "gems_tab",
+      "mbr": "materials_tab",
+      "pk1": "materials_tab",
+      "pk2": "materials_tab",
+      "pk3": "materials_tab",
+      "r01": "runes_tab",
+      "r02": "runes_tab",
+      "r03": "runes_tab",
+      "r04": "runes_tab",
+      "r05": "runes_tab",
+      "r06": "runes_tab",
+      "r07": "runes_tab",
+      "r08": "runes_tab",
+      "r09": "runes_tab",
+      "r10": "runes_tab",
+      "r11": "runes_tab",
+      "r12": "runes_tab",
+      "r13": "runes_tab",
+      "r14": "runes_tab",
+      "r15": "runes_tab",
+      "r16": "runes_tab",
+      "r17": "runes_tab",
+      "r18": "runes_tab",
+      "r19": "runes_tab",
+      "r20": "runes_tab",
+      "r21": "runes_tab",
+      "r22": "runes_tab",
+      "r23": "runes_tab",
+      "r24": "runes_tab",
+      "r25": "runes_tab",
+      "r26": "runes_tab",
+      "r27": "runes_tab",
+      "r28": "runes_tab",
+      "r29": "runes_tab",
+      "r30": "runes_tab",
+      "r31": "runes_tab",
+      "r32": "runes_tab",
+      "r33": "runes_tab",
+      "rvl": "materials_tab",
+      "rvs": "materials_tab",
+      "skc": "gems_tab",
+      "skf": "gems_tab",
+      "skl": "gems_tab",
+      "sku": "gems_tab",
+      "skz": "gems_tab",
+      "tes": "materials_tab",
+      "toa": "materials_tab",
+      "ua1": "materials_tab",
+      "ua2": "materials_tab",
+      "ua3": "materials_tab",
+      "ua4": "materials_tab",
+      "ua5": "materials_tab",
+      "xa1": "materials_tab",
+      "xa2": "materials_tab",
+      "xa3": "materials_tab",
+      "xa4": "materials_tab",
+      "xa5": "materials_tab"
+    }
+  },
+  "quests": {
+    "global": "QuestInfo",
+    "recordBytes": 96,
+    "completionMask": "0xf003",
+    "slots": {
+      "Act1DenOfEvil": {
+        "wordIndex": 1,
+        "byteOffset": "0x2"
+      },
+      "Act1SistersBurialGrounds": {
+        "wordIndex": 2,
+        "byteOffset": "0x4"
+      },
+      "Act1ToolsOfTheTrade": {
+        "wordIndex": 3,
+        "byteOffset": "0x6"
+      },
+      "Act1TheSearchForCain": {
+        "wordIndex": 4,
+        "byteOffset": "0x8"
+      },
+      "Act1TheForgottenTower": {
+        "wordIndex": 5,
+        "byteOffset": "0xa"
+      },
+      "Act1SistersToTheSlaughter": {
+        "wordIndex": 6,
+        "byteOffset": "0xc"
+      },
+      "Act2RadamentsLair": {
+        "wordIndex": 9,
+        "byteOffset": "0x12"
+      },
+      "Act2TheHoradricStaff": {
+        "wordIndex": 10,
+        "byteOffset": "0x14"
+      },
+      "Act2TaintedSun": {
+        "wordIndex": 11,
+        "byteOffset": "0x16"
+      },
+      "Act2Sanctuary": {
+        "wordIndex": 12,
+        "byteOffset": "0x18"
+      },
+      "Act2TheSummoner": {
+        "wordIndex": 13,
+        "byteOffset": "0x1a"
+      },
+      "Act2TheSevenTombs": {
+        "wordIndex": 14,
+        "byteOffset": "0x1c"
+      },
+      "Act3LamEsensTome": {
+        "wordIndex": 17,
+        "byteOffset": "0x22"
+      },
+      "Act3KhalimsWill": {
+        "wordIndex": 18,
+        "byteOffset": "0x24"
+      },
+      "Act3BladeOfTheOldReligion": {
+        "wordIndex": 19,
+        "byteOffset": "0x26"
+      },
+      "Act3TheGoldenBird": {
+        "wordIndex": 20,
+        "byteOffset": "0x28"
+      },
+      "Act3TheBlackenedTemple": {
+        "wordIndex": 21,
+        "byteOffset": "0x2a"
+      },
+      "Act3TheGuardian": {
+        "wordIndex": 22,
+        "byteOffset": "0x2c"
+      },
+      "Act4TheFallenAngel": {
+        "wordIndex": 25,
+        "byteOffset": "0x32"
+      },
+      "Act4TerrorsEnd": {
+        "wordIndex": 26,
+        "byteOffset": "0x34"
+      },
+      "Act4HellForge": {
+        "wordIndex": 27,
+        "byteOffset": "0x36"
+      },
+      "Act5SiegeOnHarrogath": {
+        "wordIndex": 35,
+        "byteOffset": "0x46"
+      },
+      "Act5RescueOnMountArreat": {
+        "wordIndex": 36,
+        "byteOffset": "0x48"
+      },
+      "Act5PrisonOfIce": {
+        "wordIndex": 37,
+        "byteOffset": "0x4a"
+      },
+      "Act5BetrayalOfHarrogath": {
+        "wordIndex": 38,
+        "byteOffset": "0x4c"
+      },
+      "Act5RiteOfPassage": {
+        "wordIndex": 39,
+        "byteOffset": "0x4e"
+      },
+      "Act5EveOfDestruction": {
+        "wordIndex": 40,
+        "byteOffset": "0x50"
+      }
+    }
+  },
+  "waypoints": {
+    "global": "WaypointTableOffset",
+    "readSize": "0x100",
+    "headerByte0": 2,
+    "headerByte1": 1,
+    "maskOffset": "0x02",
+    "maskBytes": 5
+  },
+  "roster": {
+    "global": "RosterOffset",
+    "nodeReadSize": "0x150",
+    "firstNodeOffset": "0x148",
+    "nextOffset": "0x148",
+    "nameOffset": "0x00",
+    "nameMax": 16,
+    "playerIdOffset": "0x48",
+    "areaOffset": "0x5c",
+    "xOffset": "0x60",
+    "yOffset": "0x64",
+    "maxNodes": 64,
+    "minArea": 1,
+    "maxArea": 200
+  },
+  "mapSeed": {
+    "actMiscOffset": "0x1c8",
+    "initHashOffset": "0x840",
+    "endHashOffset": "0x860",
+    "multiplier": "0x6ac690c5",
+    "addend": 666,
+    "multiplierInverse": "0x8a3e6e0d"
+  },
+  "keyBindings": {
+    "blobRva": "0x19e85e4",
+    "blobReadBytes": "0x560",
+    "rawRecordCount": 138,
+    "rawRecordStride": "0x0a",
+    "actionIdCount": 69,
+    "primaryBindingType": 1,
+    "secondaryBindingType": 0,
+    "actionIds": {
+      "CharacterScreen": 0,
+      "Inventory": 1,
+      "PartyScreen": 2,
+      "MessageLog": 3,
+      "QuestLog": 4,
+      "Chat": 5,
+      "HelpScreen": 6,
+      "Automap": 7,
+      "CenterAutomap": 8,
+      "FadeAutomap": 9,
+      "PartyOnAutomap": 10,
+      "NamesOnAutomap": 11,
+      "SkillTree": 12,
+      "SkillSpeedBar": 13,
+      "ShowBelt": 22,
+      "UseBelt0": 23,
+      "UseBelt1": 24,
+      "UseBelt2": 25,
+      "UseBelt3": 26,
+      "SayHelp": 27,
+      "SayFollowMe": 28,
+      "SayThisIsForYou": 29,
+      "SayThanks": 30,
+      "SaySorry": 31,
+      "SayBye": 32,
+      "SayNowYouDie": 33,
+      "Run": 34,
+      "ToggleRunWalk": 35,
+      "StandStill": 36,
+      "ShowItems": 37,
+      "ClearScreen": 38,
+      "SelectPreviousSkill": 39,
+      "SelectNextSkill": 40,
+      "ClearMessages": 41,
+      "ShowPortraits": 43,
+      "SwapWeapons": 44,
+      "ToggleMiniMap": 45,
+      "MercenaryScreen": 54,
+      "SayRetreat": 55,
+      "Zoom": 57,
+      "LegacyToggle": 58,
+      "ForceMove": 59,
+      "HoradricCube": 60
+    },
+    "skillSlotActionIds": {
+      "skillSlot0": 14,
+      "skillSlot1": 15,
+      "skillSlot2": 16,
+      "skillSlot3": 17,
+      "skillSlot4": 18,
+      "skillSlot5": 19,
+      "skillSlot6": 20,
+      "skillSlot7": 21,
+      "skillSlot8": 46,
+      "skillSlot9": 47,
+      "skillSlot10": 48,
+      "skillSlot11": 49,
+      "skillSlot12": 50,
+      "skillSlot13": 51,
+      "skillSlot14": 52,
+      "skillSlot15": 53
+    }
+  },
+  "hotbar": {
+    "persistedBaseGlobal": "KeyBindingsSkillsOffset",
+    "selectorGlobal": "SkillBindingsSelector",
+    "bankRecordCount": 16,
+    "bankRecordStride": "0x1c",
+    "skillIdOffset": "0x00",
+    "emptySkillId": 4294967295
+  },
+  "mercenary": {
+    "monsterIds": [
+      271,
+      338,
+      359,
+      560,
+      561
+    ],
+    "hasMercMenuOffset": "0x12",
+    "maxMonsterScan": 2048
   }
 }

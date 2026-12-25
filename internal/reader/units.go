@@ -12,8 +12,11 @@ import (
 )
 
 type walkedUnit struct {
-	u      Unit
-	invPtr uint64
+	u       Unit
+	addr    uint64
+	invPtr  uint64
+	pathPtr uint64
+	dataPtr uint64
 }
 
 func fieldValue(buf []byte, f profile.Field) uint64 {
@@ -105,7 +108,13 @@ func (r *Reader) walkUnitType(ctx context.Context, unitType uint32, limit int) (
 			u, warnsU := r.parseUnit(ub)
 			warns = append(warns, warnsU...)
 			invPtr := r.fieldU64(ub, "inventoryPtr")
-			out = append(out, walkedUnit{u: u, invPtr: invPtr})
+			out = append(out, walkedUnit{
+				u:       u,
+				addr:    ptr,
+				invPtr:  invPtr,
+				pathPtr: r.fieldU64(ub, "pathPtr"),
+				dataPtr: r.fieldU64(ub, "unitDataPtr"),
+			})
 			ptr = nextPtr
 		}
 	}
@@ -134,10 +143,25 @@ func (r *Reader) parseUnit(ub []byte) (Unit, []string) {
 		StateIDs:   []uint16{},
 		Skills:     map[uint16]Skill{},
 		SkillList:  []Skill{},
+		UnitData: UnitData{
+			StateNames: map[uint16]string{},
+			StateList:  []StateInfo{},
+		},
 	}
 	if u.UnitType == 2 {
 		if mask := uint32(r.p.Unit.ObjectTxtMask); mask != 0 {
 			u.TxtFileNo &= mask
+		}
+	}
+	switch u.UnitType {
+	case 1:
+		u.Name = r.p.Display.Monsters[u.TxtFileNo]
+	case 2:
+		u.Name = r.p.Display.Objects[u.TxtFileNo]
+	case 4:
+		if im, ok := r.p.Display.Items[u.TxtFileNo]; ok {
+			u.ItemCode = im.Code
+			u.ItemName = im.Name
 		}
 	}
 
@@ -169,6 +193,9 @@ func (r *Reader) parseUnit(ub []byte) (Unit, []string) {
 			u.Area = r.readPlayerArea(pathPtr)
 		}
 	}
+	u.AreaName = areaDisplayName(r.p.Display.Areas, u.Area)
+	u.ClassName = classDisplayName(u.UnitType, u.Class, r.p.Display.Classes)
+	u.ModeName = modeDisplayName(u.UnitType, u.Mode, r.p.Display)
 
 	u.IsCorpse = unitIsCorpse(u.UnitType, corpseFlag, r.fieldU64(ub, "inventoryPtr"), u.X, u.Y)
 
@@ -183,6 +210,7 @@ func (r *Reader) parseUnit(ub []byte) (Unit, []string) {
 		words := r.p.States.Words
 		if sb, err := r.read(stEx+uint64(r.p.States.Offset), words*4); err == nil {
 			u.StateMasks, u.StateIDs = parseStates(sb, words)
+			u.StateNames, u.StateList = buildStateDisplay(u.StateIDs, r.p.Display.States)
 		} else {
 			warns = append(warns, "unit states read failed")
 		}
@@ -193,6 +221,9 @@ func (r *Reader) parseUnit(ub []byte) (Unit, []string) {
 		u.Skills = sk
 		u.SkillList = buildSkillList(sk)
 		warns = append(warns, sWarns...)
+		left, right, lrWarns := r.readLeftRightSkills(sl)
+		u.LeftSkill, u.RightSkill = left, right
+		warns = append(warns, lrWarns...)
 	}
 	return u, warns
 }

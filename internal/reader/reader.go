@@ -233,6 +233,7 @@ func (r *Reader) Snapshot(ctx context.Context, types []uint32, limit int) (Snaps
 	}
 	snap.Warnings = append(snap.Warnings, pWarns...)
 
+	var mainPathPtr uint64
 	mainIdx := -1
 	if r.characterName != "" {
 		for i, w := range players {
@@ -263,11 +264,19 @@ func (r *Reader) Snapshot(ctx context.Context, types []uint32, limit int) (Snaps
 		mu := players[mainIdx].u
 		mu.IsMain = true
 		snap.MainPlayer = &mu
+		mainPathPtr = players[mainIdx].pathPtr
 	}
 
 	client, cWarns := r.readClient(isReadyMain(snap.MainPlayer))
-	snap.Client = client
 	snap.Warnings = append(snap.Warnings, cWarns...)
+
+	kb, kbWarns := r.readKeyBindings()
+	snap.Warnings = append(snap.Warnings, kbWarns...)
+	client.KeyBindings = kb
+	hot, hotWarns := r.readHotbar(kb)
+	snap.Warnings = append(snap.Warnings, hotWarns...)
+	client.Hotbar = hot
+	snap.Client = client
 
 	if len(types) == 0 {
 		types = []uint32{0, 1, 2, 4, 5}
@@ -277,6 +286,8 @@ func (r *Reader) Snapshot(ctx context.Context, types []uint32, limit int) (Snaps
 	}
 	seenTypes := map[uint32]bool{}
 	limitHit := false
+	var type1Walked []walkedUnit
+	type1Complete := false
 	for _, t := range types {
 		if seenTypes[t] {
 			continue
@@ -290,6 +301,10 @@ func (r *Reader) Snapshot(ctx context.Context, types []uint32, limit int) (Snaps
 		walked, wWarns, truncated := r.walkUnitType(ctx, t, remaining)
 		if ctx.Err() != nil {
 			return Snapshot{}, ctx.Err()
+		}
+		if t == 1 && !truncated {
+			type1Walked = walked
+			type1Complete = true
 		}
 		snap.Warnings = append(snap.Warnings, wWarns...)
 		for _, w := range walked {
@@ -305,6 +320,36 @@ func (r *Reader) Snapshot(ctx context.Context, types []uint32, limit int) (Snaps
 	}
 	if limitHit {
 		snap.Warnings = append(snap.Warnings, "unit limit reached: unit results truncated")
+	}
+	if mp := snap.MainPlayer; mp != nil {
+		legacyGraphics := false
+		if client.LegacyGraphics != nil {
+			legacyGraphics = *client.LegacyGraphics
+		}
+		inv, eq, mercEq, iWarns := r.readInventoryItems(ctx, legacyGraphics, mp, players)
+		snap.Warnings = append(snap.Warnings, iWarns...)
+		mp.Inventory, mp.EquippedItems = inv, eq
+		mp.Corpse = buildCorpseInfo(players, client.Hover, r.p.Display)
+
+		merc, mWarns := r.readMercenary(ctx, mp, mercEq, type1Walked, type1Complete)
+		snap.Warnings = append(snap.Warnings, mWarns...)
+		mp.Mercenary = merc
+
+		qs, qWarns := r.readQuests()
+		snap.Warnings = append(snap.Warnings, qWarns...)
+		mp.Quests = qs
+
+		wp, wpWarns := r.readWaypoints()
+		snap.Warnings = append(snap.Warnings, wpWarns...)
+		mp.Waypoints = wp
+
+		ros, rWarns := r.readRoster(mp, players)
+		snap.Warnings = append(snap.Warnings, rWarns...)
+		mp.Roster = ros
+
+		seed, seedWarns := r.readMapSeed(mainPathPtr)
+		snap.Warnings = append(snap.Warnings, seedWarns...)
+		mp.MapSeed = seed
 	}
 	snap.Warnings = dedupWarnings(snap.Warnings, maxSnapshotWarns)
 	return snap, nil

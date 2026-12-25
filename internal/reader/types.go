@@ -22,6 +22,7 @@ type Client struct {
 	LegacyGraphics *bool           `json:"legacyGraphics"`
 	Menus          map[string]bool `json:"menus"`
 	Hover          Hover           `json:"hover"`
+	ClientData
 }
 
 type Hover struct {
@@ -56,6 +57,7 @@ type Unit struct {
 	StateIDs   []uint16         `json:"stateIds"`
 	Skills     map[uint16]Skill `json:"skills"`
 	SkillList  []Skill          `json:"skillList"`
+	UnitData
 }
 
 type Stat struct {

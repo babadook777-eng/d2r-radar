@@ -141,5 +141,5 @@ func (p *Profile) Validate() error {
 			return fmt.Errorf("client menu %q offset %#x exceeds menuBufferSize", name, off)
 		}
 	}
-	return nil
+	return p.validateSections()
 }

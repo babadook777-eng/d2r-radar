@@ -169,6 +169,15 @@ type Profile struct {
 	States        States            `json:"states"`
 	Skills        Skills            `json:"skills"`
 	Client        ClientConfig      `json:"client"`
+	Display       DisplayConfig     `json:"display"`
+	Items         ItemsConfig       `json:"items"`
+	Quests        QuestsConfig      `json:"quests"`
+	Waypoints     WaypointsConfig   `json:"waypoints"`
+	Roster        RosterConfig      `json:"roster"`
+	MapSeed       MapSeedConfig     `json:"mapSeed"`
+	KeyBindings   KeyBindingsConfig `json:"keyBindings"`
+	Hotbar        HotbarConfig      `json:"hotbar"`
+	Mercenary     MercenaryConfig   `json:"mercenary"`
 }
 
 // Load reads and strictly validates a runtime profile from path.
@@ -236,5 +245,6 @@ func (p *Profile) Clone() *Profile {
 	for k, v := range p.Client.Menus {
 		c.Client.Menus[k] = v
 	}
+	c.cloneSections(p)
 	return &c
 }

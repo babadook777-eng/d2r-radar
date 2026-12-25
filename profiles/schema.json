@@ -4,109 +4,975 @@
   "title": "d2rradar runtime profile",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion","kind","build","fileVersion","processName","moduleName","sizeOfImage","globals","unitTable","unit","paths","stats","states","skills","client"],
+  "required": [
+    "schemaVersion",
+    "kind",
+    "build",
+    "fileVersion",
+    "processName",
+    "moduleName",
+    "sizeOfImage",
+    "globals",
+    "unitTable",
+    "unit",
+    "paths",
+    "stats",
+    "states",
+    "skills",
+    "client",
+    "display",
+    "items",
+    "quests",
+    "waypoints",
+    "roster",
+    "mapSeed",
+    "keyBindings",
+    "hotbar",
+    "mercenary"
+  ],
   "properties": {
-    "schemaVersion": {"const":1},
-    "kind": {"const":"d2rradar.runtimeProfile"},
-    "build": {"type":"integer","minimum":1},
-    "fileVersion": {"type":"string","minLength":1},
-    "processName": {"type":"string","minLength":1},
-    "moduleName": {"type":"string","minLength":1},
-    "sizeOfImage": {"$ref":"#/$defs/hex"},
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "d2rradar.runtimeProfile"
+    },
+    "build": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "fileVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "processName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "moduleName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sizeOfImage": {
+      "$ref": "#/$defs/hex"
+    },
     "globals": {
-      "type":"object","minProperties":1,
-      "additionalProperties": {"$ref":"#/$defs/global"}
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/global"
+      }
     },
     "unitTable": {
-      "type":"object","additionalProperties":false,
-      "required":["global","categoryStride","buckets","nextField","maxNodesPerBucket"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "global",
+        "categoryStride",
+        "buckets",
+        "nextField",
+        "maxNodesPerBucket"
+      ],
       "properties": {
-        "global":{"type":"string"},"categoryStride":{"$ref":"#/$defs/hex"},
-        "buckets":{"type":"integer","minimum":1,"maximum":4096},
-        "nextField":{"type":"string"},"maxNodesPerBucket":{"type":"integer","minimum":1,"maximum":65536}
+        "global": {
+          "type": "string"
+        },
+        "categoryStride": {
+          "$ref": "#/$defs/hex"
+        },
+        "buckets": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "nextField": {
+          "type": "string"
+        },
+        "maxNodesPerBucket": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        }
       }
     },
     "unit": {
-      "type":"object","additionalProperties":false,
-      "required":["readSize","fields","playerNameMax","objectTxtMask","mainFlags"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "readSize",
+        "fields",
+        "playerNameMax",
+        "objectTxtMask",
+        "mainFlags"
+      ],
       "properties": {
-        "readSize":{"$ref":"#/$defs/hex"},
-        "fields":{"type":"object","minProperties":1,"additionalProperties":{"$ref":"#/$defs/field"}},
-        "playerNameMax":{"type":"integer","minimum":1,"maximum":4096},
-        "objectTxtMask":{"$ref":"#/$defs/hex"},
-        "mainFlags":{
-          "type":"object","additionalProperties":false,
-          "required":["flag30Offset","flag70Offset","mask","legacyValue"],
-          "properties":{
-            "flag30Offset":{"$ref":"#/$defs/hex"},"flag70Offset":{"$ref":"#/$defs/hex"},
-            "mask":{"$ref":"#/$defs/hex"},"legacyValue":{"type":"integer","minimum":0,"maximum":65535}
+        "readSize": {
+          "$ref": "#/$defs/hex"
+        },
+        "fields": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "playerNameMax": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "objectTxtMask": {
+          "$ref": "#/$defs/hex"
+        },
+        "mainFlags": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "flag30Offset",
+            "flag70Offset",
+            "mask",
+            "legacyValue"
+          ],
+          "properties": {
+            "flag30Offset": {
+              "$ref": "#/$defs/hex"
+            },
+            "flag70Offset": {
+              "$ref": "#/$defs/hex"
+            },
+            "mask": {
+              "$ref": "#/$defs/hex"
+            },
+            "legacyValue": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            }
           }
         }
       }
     },
-    "paths":{
-      "type":"object","additionalProperties":false,
-      "required":["readSize","dynamicX","dynamicY","staticX","staticY","roomOffset","roomExtOffset","levelOffset","areaOffset"],
-      "properties":{
-        "readSize":{"$ref":"#/$defs/hex"},"dynamicX":{"$ref":"#/$defs/hex"},"dynamicY":{"$ref":"#/$defs/hex"},
-        "staticX":{"$ref":"#/$defs/hex"},"staticY":{"$ref":"#/$defs/hex"},"roomOffset":{"$ref":"#/$defs/hex"},
-        "roomExtOffset":{"$ref":"#/$defs/hex"},"levelOffset":{"$ref":"#/$defs/hex"},"areaOffset":{"$ref":"#/$defs/hex"}
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "readSize",
+        "dynamicX",
+        "dynamicY",
+        "staticX",
+        "staticY",
+        "roomOffset",
+        "roomExtOffset",
+        "levelOffset",
+        "areaOffset"
+      ],
+      "properties": {
+        "readSize": {
+          "$ref": "#/$defs/hex"
+        },
+        "dynamicX": {
+          "$ref": "#/$defs/hex"
+        },
+        "dynamicY": {
+          "$ref": "#/$defs/hex"
+        },
+        "staticX": {
+          "$ref": "#/$defs/hex"
+        },
+        "staticY": {
+          "$ref": "#/$defs/hex"
+        },
+        "roomOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "roomExtOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "levelOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "areaOffset": {
+          "$ref": "#/$defs/hex"
+        }
       }
     },
-    "stats":{
-      "type":"object","additionalProperties":false,
-      "required":["basePtr","baseCount","fullPtr","fullCount","recordSize","maxCount","ids","fixedPointShift"],
-      "properties":{
-        "basePtr":{"$ref":"#/$defs/hex"},"baseCount":{"$ref":"#/$defs/hex"},
-        "fullPtr":{"$ref":"#/$defs/hex"},"fullCount":{"$ref":"#/$defs/hex"},
-        "recordSize":{"const":8},"maxCount":{"type":"integer","minimum":1,"maximum":65536},
-        "ids":{"type":"object","minProperties":1,"additionalProperties":{"type":"integer","minimum":0,"maximum":65535}},
-        "fixedPointShift":{"type":"object","additionalProperties":{"type":"integer","minimum":0,"maximum":31}}
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "basePtr",
+        "baseCount",
+        "fullPtr",
+        "fullCount",
+        "recordSize",
+        "maxCount",
+        "ids",
+        "fixedPointShift"
+      ],
+      "properties": {
+        "basePtr": {
+          "$ref": "#/$defs/hex"
+        },
+        "baseCount": {
+          "$ref": "#/$defs/hex"
+        },
+        "fullPtr": {
+          "$ref": "#/$defs/hex"
+        },
+        "fullCount": {
+          "$ref": "#/$defs/hex"
+        },
+        "recordSize": {
+          "const": 8
+        },
+        "maxCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        },
+        "ids": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          }
+        },
+        "fixedPointShift": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
+          }
+        }
       }
     },
-    "states":{
-      "type":"object","additionalProperties":false,"required":["offset","words"],
-      "properties":{"offset":{"$ref":"#/$defs/hex"},"words":{"type":"integer","minimum":1,"maximum":64}}
-    },
-    "skills":{
-      "type":"object","additionalProperties":false,
-      "required":["headOffset","nextOffset","textPtrOffset","levelOffset","quantityOffset","chargesOffset","leftOffset","rightOffset","maxNodes"],
-      "properties":{
-        "headOffset":{"$ref":"#/$defs/hex"},"nextOffset":{"$ref":"#/$defs/hex"},"textPtrOffset":{"$ref":"#/$defs/hex"},
-        "levelOffset":{"$ref":"#/$defs/hex"},"quantityOffset":{"$ref":"#/$defs/hex"},"chargesOffset":{"$ref":"#/$defs/hex"},
-        "leftOffset":{"$ref":"#/$defs/hex"},"rightOffset":{"$ref":"#/$defs/hex"},
-        "maxNodes":{"type":"integer","minimum":1,"maximum":4096},
-        "names":{"type":"object","maxProperties":8192,"additionalProperties":{"type":"string","minLength":1,"maxLength":256}}
+    "states": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "offset",
+        "words"
+      ],
+      "properties": {
+        "offset": {
+          "$ref": "#/$defs/hex"
+        },
+        "words": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
       }
     },
-    "client":{
-      "type":"object","additionalProperties":false,
-      "required":["pingOffset","expansionOffset","hoverReadSize","hoverFlagOffset","hoverTypeOffset","hoverIDOffset","menuBufferSize","menus"],
-      "properties":{
-        "pingOffset":{"$ref":"#/$defs/hex"},"expansionOffset":{"$ref":"#/$defs/hex"},
-        "hoverReadSize":{"type":"integer","minimum":12,"maximum":4096},
-        "hoverFlagOffset":{"$ref":"#/$defs/hex"},"hoverTypeOffset":{"$ref":"#/$defs/hex"},"hoverIDOffset":{"$ref":"#/$defs/hex"},
-        "menuBufferSize":{"$ref":"#/$defs/hex"},
-        "menus":{"type":"object","minProperties":1,"additionalProperties":{"$ref":"#/$defs/hex"}}
+    "skills": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "headOffset",
+        "nextOffset",
+        "textPtrOffset",
+        "levelOffset",
+        "quantityOffset",
+        "chargesOffset",
+        "leftOffset",
+        "rightOffset",
+        "maxNodes"
+      ],
+      "properties": {
+        "headOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "nextOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "textPtrOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "levelOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "quantityOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "chargesOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "leftOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "rightOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "maxNodes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "names": {
+          "type": "object",
+          "maxProperties": 8192,
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      }
+    },
+    "client": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pingOffset",
+        "expansionOffset",
+        "hoverReadSize",
+        "hoverFlagOffset",
+        "hoverTypeOffset",
+        "hoverIDOffset",
+        "menuBufferSize",
+        "menus"
+      ],
+      "properties": {
+        "pingOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "expansionOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "hoverReadSize": {
+          "type": "integer",
+          "minimum": 12,
+          "maximum": 4096
+        },
+        "hoverFlagOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "hoverTypeOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "hoverIDOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "menuBufferSize": {
+          "$ref": "#/$defs/hex"
+        },
+        "menus": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/hex"
+          }
+        }
+      }
+    },
+    "display": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "states",
+        "areas",
+        "classes",
+        "playerModes",
+        "npcModes",
+        "objectModes",
+        "monsters",
+        "objects",
+        "items",
+        "waypointOrder"
+      ],
+      "properties": {
+        "states": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "areas": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "classes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "playerModes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "npcModes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "objectModes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "monsters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "objects": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "items": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "name"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            }
+          }
+        },
+        "waypointOrder": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "itemDataReadSize",
+        "maxItems",
+        "qualityOffset",
+        "ownerNpcOffset",
+        "flagsOffset",
+        "equipSlotOffset",
+        "invPageOffset",
+        "stackQuantityOffset",
+        "extraDataOffset",
+        "extraParentUnitOffset",
+        "stashOrderOffset",
+        "sharedStashStateId",
+        "maxSharedPagesHD",
+        "maxSharedPagesLegacy",
+        "equipSlotTag",
+        "mercFlag",
+        "vendorFlag",
+        "vendorOwnerNpc",
+        "invPageInventory",
+        "invPageCube",
+        "invPageCategory",
+        "rotwCategoryCodes"
+      ],
+      "properties": {
+        "itemDataReadSize": {
+          "$ref": "#/$defs/hex"
+        },
+        "maxItems": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "qualityOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "ownerNpcOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "flagsOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "equipSlotOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "invPageOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "stackQuantityOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "extraDataOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "extraParentUnitOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "stashOrderOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "sharedStashStateId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "maxSharedPagesHD": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "maxSharedPagesLegacy": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "equipSlotTag": {
+          "$ref": "#/$defs/hex"
+        },
+        "mercFlag": {
+          "$ref": "#/$defs/hex"
+        },
+        "vendorFlag": {
+          "$ref": "#/$defs/hex"
+        },
+        "vendorOwnerNpc": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "invPageInventory": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "invPageCube": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "invPageCategory": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "rotwCategoryCodes": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "gems_tab",
+              "materials_tab",
+              "runes_tab"
+            ]
+          }
+        }
+      }
+    },
+    "quests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "global",
+        "recordBytes",
+        "completionMask",
+        "slots"
+      ],
+      "properties": {
+        "global": {
+          "type": "string",
+          "minLength": 1
+        },
+        "recordBytes": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 65536
+        },
+        "completionMask": {
+          "$ref": "#/$defs/hex"
+        },
+        "slots": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "wordIndex",
+              "byteOffset"
+            ],
+            "properties": {
+              "wordIndex": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32767
+              },
+              "byteOffset": {
+                "$ref": "#/$defs/hex"
+              }
+            }
+          }
+        }
+      }
+    },
+    "waypoints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "global",
+        "readSize",
+        "headerByte0",
+        "headerByte1",
+        "maskOffset",
+        "maskBytes"
+      ],
+      "properties": {
+        "global": {
+          "type": "string",
+          "minLength": 1
+        },
+        "readSize": {
+          "$ref": "#/$defs/hex"
+        },
+        "headerByte0": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "headerByte1": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "maskOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "maskBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        }
+      }
+    },
+    "roster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "global",
+        "nodeReadSize",
+        "firstNodeOffset",
+        "nextOffset",
+        "nameOffset",
+        "nameMax",
+        "playerIdOffset",
+        "areaOffset",
+        "xOffset",
+        "yOffset",
+        "maxNodes",
+        "minArea",
+        "maxArea"
+      ],
+      "properties": {
+        "global": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nodeReadSize": {
+          "$ref": "#/$defs/hex"
+        },
+        "firstNodeOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "nextOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "nameOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "nameMax": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "playerIdOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "areaOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "xOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "yOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "maxNodes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "minArea": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "maxArea": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      }
+    },
+    "mapSeed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actMiscOffset",
+        "initHashOffset",
+        "endHashOffset",
+        "multiplier",
+        "addend",
+        "multiplierInverse"
+      ],
+      "properties": {
+        "actMiscOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "initHashOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "endHashOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "multiplier": {
+          "$ref": "#/$defs/hex"
+        },
+        "addend": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "multiplierInverse": {
+          "$ref": "#/$defs/hex"
+        }
+      }
+    },
+    "keyBindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "blobRva",
+        "blobReadBytes",
+        "rawRecordCount",
+        "rawRecordStride",
+        "actionIdCount",
+        "primaryBindingType",
+        "secondaryBindingType",
+        "actionIds",
+        "skillSlotActionIds"
+      ],
+      "properties": {
+        "blobRva": {
+          "$ref": "#/$defs/hex"
+        },
+        "blobReadBytes": {
+          "$ref": "#/$defs/hex"
+        },
+        "rawRecordCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "rawRecordStride": {
+          "$ref": "#/$defs/hex"
+        },
+        "actionIdCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "primaryBindingType": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "secondaryBindingType": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "actionIds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095
+          }
+        },
+        "skillSlotActionIds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095
+          }
+        }
+      }
+    },
+    "hotbar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "persistedBaseGlobal",
+        "selectorGlobal",
+        "bankRecordCount",
+        "bankRecordStride",
+        "skillIdOffset",
+        "emptySkillId"
+      ],
+      "properties": {
+        "persistedBaseGlobal": {
+          "type": "string",
+          "minLength": 1
+        },
+        "selectorGlobal": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bankRecordCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "bankRecordStride": {
+          "$ref": "#/$defs/hex"
+        },
+        "skillIdOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "emptySkillId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      }
+    },
+    "mercenary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "monsterIds",
+        "hasMercMenuOffset",
+        "maxMonsterScan"
+      ],
+      "properties": {
+        "monsterIds": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        },
+        "hasMercMenuOffset": {
+          "$ref": "#/$defs/hex"
+        },
+        "maxMonsterScan": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        }
       }
     }
   },
   "$defs": {
-    "hex":{"type":"string","pattern":"^0x[0-9a-fA-F]+$"},
-    "global":{
-      "type":"object","additionalProperties":false,
-      "required":["rva","access","valueType","description","evidence"],
-      "properties":{
-        "rva":{"$ref":"#/$defs/hex"},
-        "access":{"enum":["direct","pointer","doublePointer","unavailable"]},
-        "valueType":{"type":"string","minLength":1},
-        "description":{"type":"string","minLength":1},
-        "evidence":{"type":"string","minLength":1}
+    "hex": {
+      "type": "string",
+      "pattern": "^0x[0-9a-fA-F]+$"
+    },
+    "global": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rva",
+        "access",
+        "valueType",
+        "description",
+        "evidence"
+      ],
+      "properties": {
+        "rva": {
+          "$ref": "#/$defs/hex"
+        },
+        "access": {
+          "enum": [
+            "direct",
+            "pointer",
+            "doublePointer",
+            "unavailable"
+          ]
+        },
+        "valueType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
-    "field":{
-      "type":"object","additionalProperties":false,"required":["offset","type"],
-      "properties":{"offset":{"$ref":"#/$defs/hex"},"type":{"enum":["u8","u16","u32","u64","i32"]}}
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "offset",
+        "type"
+      ],
+      "properties": {
+        "offset": {
+          "$ref": "#/$defs/hex"
+        },
+        "type": {
+          "enum": [
+            "u8",
+            "u16",
+            "u32",
+            "u64",
+            "i32"
+          ]
+        }
+      }
     }
   }
 }

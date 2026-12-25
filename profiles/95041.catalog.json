@@ -745,7 +745,7 @@
         "Native item ID remap: map ItemData/unit+4 from the native row ID to retail canonical IDs 0..691. The 95041 RoTW pack inserted 15 rows before misc potions, shifting 151 IDs (hpo canonical 524). Never use legacy 93787 numeric item IDs; use generated item.Name or native code."
       ],
       "executionLimitations": [
-        "The 91 RoTW category codes and the native-row-to-canonical-ID mapping are not embedded. Classification steps requiring them are reference rules, not executable catalog operations, until those tables are added."
+        "The 692-entry retail item code and base-name table is embedded in runtime display.items and the 91 RoTW category code-to-tab mappings are embedded in runtime items.rotwCategoryCodes. Native retail item row IDs index display.items directly; out-of-range row IDs leave item code and name unresolved instead of guessing."
       ]
     },
     "PathAndLevelChain": {
@@ -1279,7 +1279,7 @@
       "ptr": "structAddr = u64[base+0x1D6F5E0]",
       "header": "u8[structAddr+0]==0x02 && u8[structAddr+1]==0x01",
       "bitmask": "Five bytes at structAddr+2..+7 form a 40-bit mask for 39 waypoint-order entries; bit index selects the waypoint order entry.",
-      "waypointOrderStatus": "The ordered 39-entry waypoint-name table is not embedded. Bit positions and mask decoding are documented, but mapping a bit to a named waypoint is reference-only until that order is added."
+      "waypointOrderStatus": "The ordered 39-entry waypoint area table is stored once in the runtime profile display.waypointOrder table; bit index selects that entry. Header bytes must be 0x02 and 0x01 at offsets 0 and 1."
     },
     "LastGameStringObject": {
       "validity": "u8[base+0x25D3040] != 0",
@@ -1440,7 +1440,7 @@
         }
       },
       "caveats": [
-        "Completion = (status & 0xF003)!=0. Never use bit 0x8000 alone or generic nonzero as completion.",
+        "Completion = (status & 0xF003) != 0 (the mask includes bits 0x0001, 0x0002, 0x1000, 0x2000, 0x4000 and 0x8000 CompletedBefore). Do not use generic nonzero status; Started-only bits such as 0x0004 are not completion.",
         "Act4HellForge=word 27 and Act4TerrorsEnd=word 26; do not infer word order from symbolic name order.",
         "Staff slot 10 native persistence can clear 0x8000 CompletedBefore after completion/rejoin (0x2079->0x1079). Staff completion is unreliable alone; corroborate it with Tal Rasha orifice object state.",
         "41-byte byte-arrays at 0x1EDA028/0x1EDA060 are per-quest UI/cache bytes, NOT the wire record."
@@ -1975,6 +1975,116 @@
       "426": "Charged Bolt Disk",
       "427": "Korlic's Bash",
       "428": "HeraldThorns"
+    },
+    "mapSeed": {
+      "actMiscOffset": "0x1c8",
+      "initHashOffset": "0x840",
+      "endHashOffset": "0x860",
+      "multiplier": "0x6ac690c5",
+      "addend": 666,
+      "multiplierInverse": "0x8a3e6e0d",
+      "formula": "mapSeed = ((endHash - 666) mod 2^32) * multiplierInverse mod 2^32; accept only when (mapSeed * multiplier + 666) mod 2^32 equals endHash and (initHash XOR mapSeed) is nonzero.",
+      "chain": "unit path -> room (+Paths.roomOffset) -> roomExt (+Paths.roomExtOffset) -> level (+Paths.levelOffset) -> actMisc (+mapSeed.actMiscOffset); never substitute endHash for mapSeed."
+    },
+    "rosterLayout": {
+      "firstNodeOffset": "0x148",
+      "nextOffset": "0x148",
+      "nameOffset": "0x00",
+      "nameMax": 16,
+      "playerIdOffset": "0x48",
+      "areaOffset": "0x5c",
+      "xOffset": "0x60",
+      "yOffset": "0x64",
+      "maxNodes": 64,
+      "minArea": 1,
+      "maxArea": 200,
+      "rule": "List container pointer resolves through RosterOffset; skip list head via firstNodeOffset. Area accepted only in [minArea,maxArea] before case-sensitive player-unit position merge."
+    },
+    "hotbarLayout": {
+      "bankRecordCount": 16,
+      "bankRecordStride": "0x1c",
+      "skillIdOffset": "0x00",
+      "emptySkillId": 4294967295,
+      "selectorRva": "0x1EBD4B7",
+      "persistedBaseRva": "0x1E114F0",
+      "bankRule": "Active bank address = persistedBase - bankBytes when selector byte is 0; persistedBase + bankBytes when selector is nonzero and expansion flag byte is 1; otherwise persistedBase. bankBytes = bankRecordCount * bankRecordStride.",
+      "keyRule": "Skill bar slot i maps to action ID 14+i for i<8 and 46+(i-8) for i>=8; key bytes come from the 138-record action scan, not record+4."
+    },
+    "mercenaryRules": {
+      "monsterIds": [
+        271,
+        338,
+        359,
+        560,
+        561
+      ],
+      "hasMercMenuOffset": "0x12",
+      "rule": "Mercenary equipped items have native itemLoc 1 and flags bit 0x800000. A mercenary unit match requires monster txtFileNo in monsterIds and matching main-player area; when more than one candidate matches, unit identity is left unobserved rather than guessed."
+    },
+    "leftRightSkillChain": {
+      "leftOffset": "0x08",
+      "rightOffset": "0x10",
+      "chain": "p1 = u64[skillList + buttonOffset]; p2 = u64[p1]; skillId = u16[p2]. Null or failed pointer steps yield null leftSkill/rightSkill rather than skill ID zero."
+    },
+    "displayMetadataSummary": {
+      "location": "Runtime profile display section holds the single authoritative copy of each versioned name table.",
+      "counts": {
+        "states": 188,
+        "areas": 138,
+        "classes": 8,
+        "playerModes": 20,
+        "npcModes": 16,
+        "objectModes": 8,
+        "monsters": 751,
+        "objects": 587,
+        "items": 692,
+        "waypointOrder": 39,
+        "rotwCategoryCodes": 91
+      },
+      "rules": "Area, class and unit-type-specific mode names return empty when unmapped; stateNames maps active state IDs to names and stateList sorts active states by ID; unknown item row IDs leave code and name omitted."
+    },
+    "gameDataExpansion": {
+      "location": "New DTO fields flatten into reader Unit (including mainPlayer and units) and reader Client (hotbar and keyBindings) JSON objects.",
+      "unitFields": {
+        "areaName": "Resolved from display.areas when unit Area is nonzero; omitted when unknown.",
+        "className": "Player class name from display.classes only on unitType 0; includes class ID 7 Warlock.",
+        "modeName": "unitType 0 uses display.playerModes, 1 uses display.npcModes, 2 uses display.objectModes; omitted for other types.",
+        "stateNames": "Map of active native state IDs to display.states names; unknown active IDs are omitted from this map.",
+        "stateList": "All active state IDs with names sorted ascending by ID; never null on parsed units.",
+        "itemCodeAndName": "itemCode and itemName resolve display.items by item txtFileNo and stay omitted outside the 0..691 table.",
+        "leftAndRightSkill": "Three-step chain sl+leftOffset or rightOffset -> p1 -> p2 -> u16 skillID. Null or unreadable step yields omitted field, never skill 0."
+      },
+      "mainPlayerFields": {
+        "inventoryLocations": [
+          "inventory",
+          "cube",
+          "belt",
+          "stash",
+          "shared_stash",
+          "gems_tab",
+          "materials_tab",
+          "runes_tab",
+          "cursor"
+        ],
+        "equippedItems": "Only classified main-player equipped items (itemLoc 1 passing main-owner rule); mercenary equipment is separate.",
+        "itemIdentity": "Item carries native unitId, txtFileNo, quality, flags, ownerNpc, itemLoc (native unit mode field), classified location, owner, page and bodyLocation from 0xFF00-tagged u16 at equipSlotOffset.",
+        "stackQuantityRule": "stackQuantity u8 at stackQuantityOffset is populated only for gems_tab/materials_tab/runes_tab items.",
+        "socketLink": "itemLoc 6 children resolve ItemData.extraDataOffset -> u64 at extraParentUnitOffset -> parent unitID and attach under parent sockets sorted by socket X position. Unlinked children are not emitted as loose inventory.",
+        "questSource": "Primary double-dereferenced QuestInfo record of quests.recordBytes bytes; quests map holds 27 configured slots with raw flags and completion = (flags & completionMask) != 0. QuestCompletionInfo is not read.",
+        "waypoints": "Nullable waypoints object with raw 40-bit mask, ordered unlocked areaIds and names; omitted on read failure or header mismatch. Valid zero mask yields non-null waypoints with empty areaIds.",
+        "rosterRule": "Main player entry (isMain true) followed by bounded RosterOffset list nodes after skipping head; playerId u32 at playerIdOffset, area accepted in minArea..maxArea then overwritten from exact case-sensitive player unit match.",
+        "corpseRule": "First type-0 player unit satisfying native player corpse rules; omitted when none. Monster corpses remain visible via unit isCorpse.",
+        "mapSeedRule": "Nullable mapSeed u32 from verified reverse hash chain; omitted when chain/hash checks fail. endHash and actMisc+0x868 are never reported as seed."
+      },
+      "clientFields": {
+        "keyBindings": "Map from configured actionIds and skillSlotActionIds names to key1/key2 two-byte arrays from the 138-record scan. Omitted on blob read failure.",
+        "hotbar": "16 active-bank records with slot index, int32 skillId (-1 for native 0xFFFFFFFF empty), skillName when in skills.names, and key1/key2. Omitted on bank read failure."
+      },
+      "mercenaryFields": {
+        "hasMerc": "Nullable bool from UI hired byte at menu base + hasMercMenuOffset; null when byte read fails.",
+        "equipped": "Items classified location mercenary (itemLoc 1, merc flag set, not main-owned).",
+        "unit": "Unique merc monster unit with txtFileNo in monsterIds in main-player area; omitted when zero or multiple candidates match or hasMerc is false."
+      }
     }
   },
   "dereferenceChains": {
