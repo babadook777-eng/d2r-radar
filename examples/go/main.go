@@ -13,6 +13,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -48,7 +49,8 @@ func (e *UnavailableError) Error() string {
 	return fmt.Sprintf("snapshot unavailable (HTTP %d); retry later", e.Status)
 }
 
-// SnapshotResponse models the fields this example consumes; other DTO fields are ignored.
+// SnapshotResponse models the consumed fields while preserving capturedAt, client
+// and any other server fields for lossless snapshot output.
 type SnapshotResponse struct {
 	SnapshotID uint64           `json:"snapshotId"`
 	Build      int              `json:"build"`
@@ -56,6 +58,45 @@ type SnapshotResponse struct {
 	MainPlayer map[string]any   `json:"mainPlayer"`
 	Units      []map[string]any `json:"units"`
 	Warnings   []string         `json:"warnings"`
+	extra      map[string]json.RawMessage
+}
+
+func (s *SnapshotResponse) UnmarshalJSON(data []byte) error {
+	type plain SnapshotResponse
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	*s = SnapshotResponse(p)
+	var all map[string]json.RawMessage
+	if err := json.Unmarshal(data, &all); err != nil {
+		return err
+	}
+	for _, key := range []string{"snapshotId", "build", "stale", "mainPlayer", "units", "warnings"} {
+		delete(all, key)
+	}
+	s.extra = all
+	return nil
+}
+
+func (s SnapshotResponse) MarshalJSON() ([]byte, error) {
+	type plain SnapshotResponse
+	knownBytes, err := json.Marshal(plain(s))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]json.RawMessage, len(s.extra)+6)
+	for k, v := range s.extra {
+		out[k] = v
+	}
+	var known map[string]json.RawMessage
+	if err := json.Unmarshal(knownBytes, &known); err != nil {
+		return nil, err
+	}
+	for k, v := range known {
+		out[k] = v
+	}
+	return json.Marshal(out)
 }
 
 // Player returns mainPlayer only and never guesses from player-category units
@@ -73,10 +114,17 @@ type Client struct {
 	httpClient *http.Client
 }
 
+func refuseRedirect(_ *http.Request, _ []*http.Request) error {
+	return http.ErrUseLastResponse
+}
+
 func NewClient(baseURL string, timeout time.Duration) (*Client, error) {
 	u, err := url.Parse(baseURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		return nil, errors.New("base URL must use http or https")
+	}
+	if u.User != nil {
+		return nil, errors.New("base URL must not contain userinfo")
 	}
 	host := u.Hostname()
 	ip := net.ParseIP(host)
@@ -89,7 +137,7 @@ func NewClient(baseURL string, timeout time.Duration) (*Client, error) {
 	if timeout <= 0 {
 		timeout = 5 * time.Second
 	}
-	return &Client{baseURL: baseURL, httpClient: &http.Client{Timeout: timeout}}, nil
+	return &Client{baseURL: baseURL, httpClient: &http.Client{Timeout: timeout, CheckRedirect: refuseRedirect}}, nil
 }
 
 type errorEnvelope struct {
@@ -206,26 +254,40 @@ func iterSSE(r io.Reader, maxLineBytes int, yield func(SSEEvent) bool) error {
 		maxLineBytes = 64 * 1024
 	}
 	const maxEventBytes = 4 << 20
-	br := bufio.NewReaderSize(r, maxLineBytes+1)
+	br := bufio.NewReaderSize(r, 32*1024)
 	eventType, lastID := "", ""
 	var dataLines []string
 	dataBytes := 0
 	for {
-		lineBytes, err := br.ReadBytes('\n')
-		if len(lineBytes) > maxLineBytes+1 || errors.Is(err, bufio.ErrBufferFull) {
-			return fmt.Errorf("%w: line exceeds %d byte limit", errSSESizeLimit, maxLineBytes)
-		}
-		if len(lineBytes) == 0 && err != nil {
+		var lineBytes []byte
+		for {
+			frag, err := br.ReadSlice('\n')
+			if errors.Is(err, bufio.ErrBufferFull) {
+				if len(lineBytes)+len(frag) > maxLineBytes {
+					return fmt.Errorf("%w: line exceeds %d byte limit", errSSESizeLimit, maxLineBytes)
+				}
+				lineBytes = append(lineBytes, frag...)
+				continue
+			}
+			if err != nil && !errors.Is(err, io.EOF) {
+				return err
+			}
+			content := frag
+			hasNewline := len(content) > 0 && content[len(content)-1] == '\n'
+			if hasNewline {
+				content = content[:len(content)-1]
+			}
+			if len(lineBytes)+len(content) > maxLineBytes {
+				return fmt.Errorf("%w: line exceeds %d byte limit", errSSESizeLimit, maxLineBytes)
+			}
+			lineBytes = append(lineBytes, content...)
 			if errors.Is(err, io.EOF) {
+				// Trailing line without newline never dispatches an event per SSE spec.
 				return nil
 			}
-			return err
+			break
 		}
-		if err != nil && !errors.Is(err, io.EOF) {
-			return err
-		}
-		line := strings.TrimSuffix(string(lineBytes), "\n")
-		line = strings.TrimSuffix(line, "\r")
+		line := strings.TrimSuffix(string(lineBytes), "\r")
 		if line == "" {
 			if len(dataLines) > 0 {
 				ev := eventType
@@ -259,10 +321,6 @@ func iterSSE(r io.Reader, maxLineBytes int, yield func(SSEEvent) bool) error {
 					lastID = value
 				}
 			}
-		}
-		if errors.Is(err, io.EOF) {
-			// Trailing line without newline never dispatches an event per SSE spec.
-			return nil
 		}
 	}
 }
@@ -323,6 +381,9 @@ func validateSSEURL(raw string) error {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		return errors.New("SSE URL must use http or https")
 	}
+	if u.User != nil {
+		return errors.New("SSE URL must not contain userinfo")
+	}
 	ip := net.ParseIP(u.Hostname())
 	if !strings.EqualFold(u.Hostname(), "localhost") && (ip == nil || !ip.IsLoopback()) {
 		return errors.New("SSE URL host must be loopback")
@@ -362,7 +423,7 @@ func (c *Client) StreamNativeSSE(ctx context.Context, opts NativeSSEOptions, yie
 	}
 
 	// Never apply the short JSON timeout to a long-lived SSE stream; ctx bounds it.
-	streamClient := &http.Client{Timeout: 0}
+	streamClient := &http.Client{Timeout: 0, CheckRedirect: refuseRedirect}
 	lastID := ""
 	recentIDs := make([]string, 0, 256)
 	recentSet := map[string]bool{}
@@ -392,7 +453,7 @@ func (c *Client) StreamNativeSSE(ctx context.Context, opts NativeSSEOptions, yie
 					return &APIError{Status: resp.StatusCode, Message: "SSE endpoint error (expected native /api/v1/events)"}
 				}
 				lastErr = &APIError{Status: resp.StatusCode, Message: "SSE endpoint retryable status"}
-			} else if !strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream") {
+			} else if mt, _, mtErr := mime.ParseMediaType(resp.Header.Get("Content-Type")); mtErr != nil || mt != "text/event-stream" {
 				resp.Body.Close()
 				return errors.New("SSE endpoint did not return text/event-stream")
 			} else {

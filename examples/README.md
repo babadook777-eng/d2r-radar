@@ -10,7 +10,10 @@ runtimes with **zero third-party dependencies**:
 | Go | `examples/go/main.go` | `go test ./examples/go/...` | Go 1.25 |
 
 All clients default to `--base-url http://127.0.0.1:8765` and reject non-loopback
-base URLs, non-HTTP(S) schemes, and URLs with paths/queries/fragments.
+base URLs, non-HTTP(S) schemes, URLs with paths/queries/fragments, and URLs with
+userinfo. HTTP redirects are refused (never followed), SSE responses must carry a
+parsed `text/event-stream` media type (prefix lookalikes are rejected), and the Go
+snapshot output preserves `capturedAt`, `client` and other unmodeled snapshot fields.
 
 ## Snapshot and mainPlayer safety
 

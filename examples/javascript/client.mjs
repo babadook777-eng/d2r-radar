@@ -35,21 +35,44 @@ export class StaleSnapshotError extends ApiError {
   }
 }
 
-function isLoopbackHost(hostname) {
-  const h = (hostname || '').toLowerCase();
-  if (h === 'localhost' || h === '127.0.0.1' || h === '::1') return true;
-  return h.startsWith('127.'); // IPv4 loopback range 127.0.0.0/8
+function rawAuthority(raw) {
+  const m = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/?#]*)/.exec(String(raw));
+  if (!m) return null;
+  const authority = m[1];
+  if (authority.includes('@')) return { userinfo: true, host: '' };
+  if (authority.startsWith('[')) {
+    const close = authority.indexOf(']');
+    if (close < 0) return { userinfo: false, host: '' };
+    const tail = authority.slice(close + 1);
+    return { userinfo: false, host: (!tail || tail.startsWith(':')) ? authority.slice(0, close + 1).toLowerCase() : '' };
+  }
+  const colon = authority.indexOf(':');
+  return { userinfo: false, host: (colon >= 0 ? authority.slice(0, colon) : authority).toLowerCase() };
+}
+
+function isLoopbackHost(host) {
+  if (host === 'localhost' || host === '::1' || host === '[::1]') return true;
+  const parts = host.split('.');
+  if (parts.length !== 4 || parts[0] !== '127') return false;
+  return parts.every((part) => /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255);
+}
+
+function validateLoopbackURL(raw, label) {
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new Error(`invalid ${label}`);
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error(`${label} must use http or https`);
+  const auth = rawAuthority(raw);
+  if (u.username || u.password || auth?.userinfo) throw new Error(`${label} must not contain userinfo`);
+  if (!auth || !isLoopbackHost(auth.host)) throw new Error(`${label} host must be loopback`);
+  return u;
 }
 
 export function validateBaseURL(baseURL = DEFAULT_BASE_URL) {
-  let u;
-  try {
-    u = new URL(baseURL);
-  } catch {
-    throw new Error('invalid base URL');
-  }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('base URL must use http or https');
-  if (!isLoopbackHost(u.hostname)) throw new Error('base URL host must be loopback');
+  const u = validateLoopbackURL(baseURL, 'base URL');
   if (u.pathname !== '' && u.pathname !== '/') throw new Error('base URL must not contain a path or query');
   if (u.search || u.hash) throw new Error('base URL must not contain query or fragment');
   return u.origin;
@@ -72,6 +95,7 @@ async function requestJSON({ baseURL = DEFAULT_BASE_URL, path, params, timeoutMs
   }
   const res = await fetchImpl(u, {
     method: 'GET',
+    redirect: 'error',
     headers: { Accept: 'application/json' },
     signal: AbortSignal.timeout(Math.max(1, Math.ceil(timeoutMs))),
   });
@@ -234,12 +258,13 @@ export function encodeSSE(event, payload, id) {
 }
 
 function validateSSEURL(raw) {
-  const u = new URL(raw);
-  if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !isLoopbackHost(u.hostname)) {
-    throw new Error('SSE URL must use http(s) on a loopback host');
-  }
+  const u = validateLoopbackURL(raw, 'SSE URL');
   if (u.hash) throw new Error('SSE URL must not contain a fragment');
   return u.toString();
+}
+
+function mediaType(headers) {
+  return (headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase();
 }
 
 /**
@@ -269,14 +294,14 @@ export async function* streamNativeSSE({
     try {
       const headers = { Accept: 'text/event-stream' };
       if (lastSentId) headers['Last-Event-ID'] = lastSentId;
-      const res = await fetchImpl(url, { method: 'GET', headers, signal: controller.signal });
+      const res = await fetchImpl(url, { method: 'GET', redirect: 'error', headers, signal: controller.signal });
       if (!res.ok) {
         const err = new ApiError(`SSE endpoint returned HTTP ${res.status} (expected native /api/v1/events)`, res.status);
-        if (res.status !== 429 && res.status < 500) throw err;
+        if (res.status !== 429 && (res.status < 500 || res.status >= 600)) throw err;
         lastError = err;
       } else {
-        const ctype = (res.headers.get('content-type') || '').toLowerCase();
-        if (!ctype.startsWith('text/event-stream')) {
+        const ctype = mediaType(res.headers);
+        if (ctype !== 'text/event-stream') {
           throw new ApiError(`SSE endpoint returned Content-Type ${ctype || '(none)'}`, res.status);
         }
         for await (const ev of parseSSE(res.body)) {

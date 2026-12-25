@@ -55,10 +55,28 @@ class StaleSnapshotError(ApiError):
         super().__init__(message, 200, "stale_snapshot")
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirectHandler())
+
+
+def _media_type(value: str) -> str:
+    return value.split(";", 1)[0].strip().lower()
+
+
+def _has_userinfo(parts: urllib.parse.SplitResult) -> bool:
+    return parts.username is not None or parts.password is not None or "@" in parts.netloc
+
+
 def validate_base_url(base_url: str) -> str:
     parts = urllib.parse.urlsplit(base_url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError("base URL must use http or https with a loopback host")
+    if _has_userinfo(parts):
+        raise ValueError("base URL must not contain userinfo")
     host = parts.hostname
     is_loopback = host.lower() == "localhost"
     try:
@@ -79,7 +97,7 @@ def _request_json(base_url: str, path: str, query: dict[str, Any] | None, timeou
         url += "?" + urllib.parse.urlencode(query)
     req = urllib.request.Request(url, method="GET", headers={"Accept": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _OPENER.open(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         raw = exc.read(MAX_ERROR_BODY)
@@ -212,6 +230,8 @@ def _validate_sse_url(sse_url: str) -> str:
         pass
     if parts.scheme not in ("http", "https") or not is_loopback:
         raise ValueError("SSE URL must use http(s) on a loopback host")
+    if _has_userinfo(parts):
+        raise ValueError("SSE URL must not contain userinfo")
     if parts.fragment:
         raise ValueError("SSE URL must not contain a fragment")
     return sse_url
@@ -241,13 +261,13 @@ def consume_sse(
         headers["Last-Event-ID"] = last_event_id
     req = urllib.request.Request(url, method="GET", headers=headers)
     try:
-        resp = urllib.request.urlopen(req, timeout=timeout)
+        resp = _OPENER.open(req, timeout=timeout)
     except urllib.error.HTTPError as exc:
         exc.close()
         raise ApiError(f"SSE endpoint returned HTTP {exc.code} (expected native /api/v1/events)", exc.code) from None
     with resp:
         ctype = resp.headers.get("Content-Type", "")
-        if not ctype.lower().startswith("text/event-stream"):
+        if _media_type(ctype) != "text/event-stream":
             raise ApiError(f"SSE endpoint returned Content-Type {ctype!r}, expected text/event-stream")
         count = 0
         for ev in iter_sse(resp):
@@ -292,10 +312,10 @@ def stream_native_sse(
             headers["Last-Event-ID"] = last_sent_id
         req = urllib.request.Request(url, method="GET", headers=headers)
         try:
-            resp = urllib.request.urlopen(req, timeout=timeout)
+            resp = _OPENER.open(req, timeout=timeout)
             with resp:
                 ctype = resp.headers.get("Content-Type", "")
-                if not ctype.lower().startswith("text/event-stream"):
+                if _media_type(ctype) != "text/event-stream":
                     raise ApiError(f"SSE endpoint returned Content-Type {ctype!r}, expected text/event-stream")
                 for ev in iter_sse(resp):
                     ev_id = ev["id"]
@@ -336,7 +356,7 @@ def stream_native_sse(
         if reconnects >= max_reconnects:
             detail = f": {last_error}" if last_error is not None else " (stream closed by peer)"
             raise ApiError(f"SSE stream disconnected and max reconnects ({max_reconnects}) exhausted{detail}")
-        delay = min(max_reconnect_delay, reconnect_delay * (2 ** reconnects))
+        delay = min(max_reconnect_delay, reconnect_delay * (2 ** min(reconnects, 16)))
         reconnects += 1
         if delay > 0:
             sleep(delay)

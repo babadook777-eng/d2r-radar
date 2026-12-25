@@ -237,3 +237,158 @@ func TestSourceUsesNativeSSE(t *testing.T) {
 		t.Fatalf("expected native /api/v1/events frame, got hit=%v out=%s", hitEvents.Load(), out.String())
 	}
 }
+
+type countingReader struct {
+	r io.Reader
+	n int64
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	return n, err
+}
+
+func TestParseSSERejectsOversizedNoNewlineIncrementally(t *testing.T) {
+	const maxLine = 64 * 1024
+	cr := &countingReader{r: strings.NewReader(strings.Repeat("x", 32<<20))}
+	_, err := ParseSSE(cr, maxLine)
+	if !errors.Is(err, errSSESizeLimit) {
+		t.Fatalf("expected size limit error, got %v", err)
+	}
+	if cr.n > maxLine*4 {
+		t.Fatalf("read %d bytes before enforcing %d-byte line limit", cr.n, maxLine)
+	}
+
+	// Valid large-ish boundary line still parses, and exact fragments reassemble.
+	okLine := "data: " + strings.Repeat("a", maxLine-6) + "\n\n"
+	evs, err := ParseSSE(strings.NewReader(okLine), maxLine)
+	if err != nil || len(evs) != 1 || len(evs[0].Data) != maxLine-6 {
+		t.Fatalf("boundary line failed: len=%d err=%v", len(evs), err)
+	}
+}
+
+func TestSnapshotPreservesCapturedAtClientAndUnknownFields(t *testing.T) {
+	raw := `{"snapshotId":7,"build":95041,"stale":true,"capturedAt":"2026-12-25T01:02:03Z","client":{"pid":4242,"name":"D2R"},"futureField":{"nested":[1,2]},"mainPlayer":null,"units":[]}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, raw)
+	}))
+	defer srv.Close()
+	c, err := NewClient(srv.URL, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := c.GetSnapshot(context.Background(), "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(encoded, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["capturedAt"] != "2026-12-25T01:02:03Z" {
+		t.Fatalf("capturedAt lost: %v", got)
+	}
+	clientMap, ok := got["client"].(map[string]any)
+	if !ok || clientMap["pid"] != float64(4242) {
+		t.Fatalf("client lost: %v", got["client"])
+	}
+	if _, ok := got["futureField"]; !ok {
+		t.Fatalf("unknown field dropped: %v", got)
+	}
+
+	var out, errOut bytes.Buffer
+	if err := run(context.Background(), []string{"-base-url", srv.URL, "-mode", "snapshot"}, &out, &errOut); err != nil {
+		t.Fatalf("run: %v (%s)", err, errOut.String())
+	}
+	var cliMap map[string]any
+	if err := json.Unmarshal(out.Bytes(), &cliMap); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"capturedAt", "client", "futureField"} {
+		if _, ok := cliMap[key]; !ok {
+			t.Fatalf("CLI snapshot missing %q: %s", key, out.String())
+		}
+	}
+}
+
+func TestUserinfoRejectedInBaseAndSSEURLs(t *testing.T) {
+	for _, bad := range []string{
+		"http://user:pass@127.0.0.1:8765", "http://user@localhost:8765", "http://@127.0.0.1:8765",
+	} {
+		if _, err := NewClient(bad, time.Second); err == nil {
+			t.Fatalf("expected base userinfo rejection: %s", bad)
+		}
+		c, err := NewClient("http://127.0.0.1:8765", time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = c.StreamNativeSSE(context.Background(), NativeSSEOptions{URL: bad + "/api/v1/events", MaxReconnects: 0}, func(SSEEvent) bool { return false })
+		if err == nil || !strings.Contains(err.Error(), "userinfo") {
+			t.Fatalf("expected SSE userinfo rejection for %s, got %v", bad, err)
+		}
+	}
+	if err := validateSSEURL("http://[::1]:8765/api/v1/events"); err != nil {
+		t.Fatalf("bracketed IPv6 loopback should be accepted: %v", err)
+	}
+}
+
+func TestGoClientsRefuseRedirects(t *testing.T) {
+	var targetHits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		targetHits.Add(1)
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "data: {}\n\n")
+	}))
+	defer target.Close()
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/api/v1/events", http.StatusFound)
+	}))
+	defer redirector.Close()
+	c, err := NewClient(redirector.URL, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.GetSnapshot(context.Background(), "", 0); err == nil {
+		t.Fatal("GetSnapshot followed redirect")
+	}
+	err = c.StreamNativeSSE(context.Background(), NativeSSEOptions{MaxReconnects: 0}, func(SSEEvent) bool { return true })
+	if err == nil {
+		t.Fatal("StreamNativeSSE followed redirect")
+	}
+	if targetHits.Load() != 0 {
+		t.Fatalf("redirect target hit %d times", targetHits.Load())
+	}
+}
+
+func TestGoSSEMediaTypeParsedStrictly(t *testing.T) {
+	for _, ctype := range []string{"text/event-streaming", "text/event-stream2; charset=utf-8"} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", ctype)
+			_, _ = io.WriteString(w, "data: {}\n\n")
+		}))
+		c, err := NewClient(srv.URL, time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = c.StreamNativeSSE(context.Background(), NativeSSEOptions{MaxEvents: 1, MaxReconnects: 0}, func(SSEEvent) bool { return false })
+		srv.Close()
+		if err == nil || !strings.Contains(err.Error(), "text/event-stream") {
+			t.Fatalf("expected media type rejection for %q, got %v", ctype, err)
+		}
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "Text/Event-Stream; charset=utf-8")
+		_, _ = io.WriteString(w, "data: {\"stale\":false}\n\n")
+	}))
+	defer srv.Close()
+	c, _ := NewClient(srv.URL, time.Second)
+	if err := c.StreamNativeSSE(context.Background(), NativeSSEOptions{MaxEvents: 1, MaxReconnects: 0}, func(SSEEvent) bool { return true }); err != nil {
+		t.Fatalf("valid parameterized media type rejected: %v", err)
+	}
+}

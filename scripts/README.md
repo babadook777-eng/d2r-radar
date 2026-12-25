@@ -17,7 +17,8 @@ Outputs in `<OutputDir>`:
   - `runtime/95041.runtime.json`, `catalog/95041.catalog.json`, `schema/schema.json`
   - `profiles/` copies of all three profile files so running `d2rradar.exe` from the
     package root works with its default relative flags without extra arguments
-  - `docs/*.md`, `LICENSE`, `version.json`, `SHA256SUMS`
+  - `docs/*.md`, `scripts/README.md` (target of the `../scripts/README.md` link from
+    packaged `docs/SOURCES.md`), `LICENSE`, `version.json`, `SHA256SUMS`
 - `d2rradar_<version>_windows_amd64.zip` — archive with top-level folder `d2rradar_<version>_windows_amd64/`
 - `d2rradar_<version>_windows_amd64.zip.sha256` — `<sha256>  <zipname>` line
 
@@ -30,7 +31,10 @@ Repeatability: the binary is built with `CGO_ENABLED=0`, `-mod=readonly`, `-trim
 `-buildvcs=false`, and `-ldflags '-s -w -buildid='`; ZIP entries use ordinal-sorted
 names and fixed `1980-01-01T00:00:00Z` timestamps. Two runs with identical `-Version`
 and `-Commit` inputs produce byte-identical `d2rradar.exe` and `.zip` files (verified by
-`scripts/tests/test_scripts.py`).
+`scripts/tests/test_scripts.py`). Builds stage in a temporary directory on the output
+volume and publish the staging folder, ZIP and `.sha256` sidecar with backups/rollback:
+a failed build or publish leaves any previously published zip/sidecar pair intact and
+never leaves a stale sidecar or partial temp artifacts behind.
 
 Verify hashes from Git Bash: `(cd <staging-dir> && sha256sum -c SHA256SUMS)` or compare
 `(Get-FileHash -Algorithm SHA256 d2rradar_*.zip).Hash.ToLower()` with the `.sha256` sidecar.

@@ -68,6 +68,64 @@ test('mainPlayer never guessed from units and loopback enforced', async () => {
   assert.throws(() => validateBaseURL('http://127.0.0.1:8765/path'), /path|query/i);
 });
 
+test('loopback URLs strictly parse IPv4/IPv6 and reject userinfo for base and SSE URLs', async () => {
+  for (const good of [
+    'http://127.0.0.1:8765', 'http://127.255.255.254', 'http://localhost:8765', 'http://[::1]:8765',
+  ]) {
+    assert.equal(validateBaseURL(good), new URL(good).origin);
+  }
+  for (const bad of [
+    'http://127.evil.example', 'http://127.0.0.256', 'http://127.1', 'http://127.0.0.01',
+    'http://0x7f.0.0.1', 'http://2130706433', 'http://user:pass@127.0.0.1',
+    'http://user@localhost:8765', 'http://@127.0.0.1:8765', 'http://[::1]x:8765',
+  ]) {
+    assert.throws(() => validateBaseURL(bad), undefined, `expected base rejection: ${bad}`);
+  }
+  for (const badSSE of [
+    'http://127.evil.example/api/v1/events', 'http://user:pass@127.0.0.1/api/v1/events',
+    'http://@127.0.0.1/api/v1/events', 'http://127.1/api/v1/events',
+  ]) {
+    await assert.rejects(async () => {
+      for await (const _ of streamNativeSSE({ sseURL: badSSE, maxReconnects: 0 })) void _;
+    }, undefined, `expected SSE rejection: ${badSSE}`);
+  }
+});
+
+test('HTTP and SSE clients refuse redirects without contacting redirect target', async () => {
+  let targetHits = 0;
+  const target = await startServer((req, res) => { targetHits += 1; sendJSON(res, 200, snap(false, 99)); });
+  const redirector = await startServer((req, res) => {
+    res.writeHead(302, { Location: `${target.url}/api/v1/events` });
+    res.end();
+  });
+  try {
+    await assert.rejects(getSnapshot({ baseURL: redirector.url }));
+    await assert.rejects(async () => {
+      for await (const _ of streamNativeSSE({ baseURL: redirector.url, maxReconnects: 0, sleep: async () => {} })) void _;
+    });
+    assert.equal(targetHits, 0);
+  } finally {
+    await redirector.close();
+    await target.close();
+  }
+});
+
+test('SSE media type must parse as text/event-stream, not a prefix lookalike', async () => {
+  for (const ctype of ['text/event-streaming', 'text/event-stream2; charset=utf-8', 'application/octet-stream']) {
+    const srv = await startServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': ctype });
+      res.end('event: snapshot\ndata: {"stale":false}\n\n');
+    });
+    try {
+      await assert.rejects(async () => {
+        for await (const _ of streamNativeSSE({ baseURL: srv.url, maxEvents: 1, maxReconnects: 0, sleep: async () => {} })) void _;
+      }, /Content-Type/i);
+    } finally {
+      await srv.close();
+    }
+  }
+});
+
 test('waitForFreshSnapshot polls through 503 and stale', async () => {
   const steps = [0, 1, 2];
   const srv = await startServer((req, res) => {

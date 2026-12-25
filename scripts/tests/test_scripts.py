@@ -80,6 +80,7 @@ class PackageReleaseTests(unittest.TestCase):
                 "profiles/95041.catalog.json",
                 "profiles/schema.json",
                 "docs/API.md",
+                "scripts/README.md",
                 "LICENSE",
                 "SHA256SUMS",
                 "version.json",
@@ -128,6 +129,12 @@ class PackageReleaseTests(unittest.TestCase):
                 expected = sorted(f"{base}/{rel}" for rel in disk_files + ["SHA256SUMS"])
                 self.assertEqual(names, expected)
                 self.assertIn(f"{base}/SHA256SUMS", zf.namelist())
+                # docs/SOURCES.md links ../scripts/README.md relative to docs/.
+                self.assertIn(f"{base}/scripts/README.md", names)
+                self.assertEqual(
+                    zf.read(f"{base}/scripts/README.md"),
+                    (REPO_ROOT / "scripts" / "README.md").read_bytes(),
+                )
 
             # Staged exe starts from package cwd with default profile/catalog paths.
             with socket.socket() as s:
@@ -173,6 +180,41 @@ class PackageReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="d2rradar-pkg-bad-") as td:
             r = ps_file(PKG_SCRIPT, "-Version", "../evil", "-OutputDir", td)
             self.assertNotEqual(r.returncode, 0)
+
+    def test_failed_rebuild_preserves_matching_pair_and_cleans_temp_files(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="d2rradar-pkg-fail-") as td:
+            tmp = Path(td)
+            out = tmp / "out"
+            common = ["-Version", "1.2.3-test.2", "-Commit", "0123456789abcdef"]
+            r1 = ps_file(PKG_SCRIPT, *common, "-OutputDir", str(out))
+            self.assertEqual(r1.returncode, 0, f"{r1.stdout}\n{r1.stderr}")
+            base = "d2rradar_1.2.3-test.2_windows_amd64"
+            zip_path = out / f"{base}.zip"
+            sidecar_path = out / f"{base}.zip.sha256"
+            old_zip = zip_path.read_bytes()
+            old_sidecar = sidecar_path.read_bytes()
+
+            fake_go = tmp / "fake-go.cmd"
+            fake_go.write_text(
+                "@echo off\r\n"
+                'if "%1"=="version" (\r\n'
+                "  echo go version go1.25.0 windows/amd64\r\n"
+                "  exit /b 0\r\n"
+                ")\r\n"
+                "echo simulated build failure 1>&2\r\n"
+                "exit /b 7\r\n",
+                encoding="utf-8",
+            )
+            r2 = ps_file(PKG_SCRIPT, *common, "-OutputDir", str(out), "-GoBinary", str(fake_go))
+            self.assertNotEqual(r2.returncode, 0)
+            # Existing published pair must either remain intact or both be absent (never stale sidecar).
+            self.assertEqual(zip_path.read_bytes() if zip_path.exists() else None, old_zip)
+            self.assertEqual(
+                sidecar_path.read_bytes() if sidecar_path.exists() else None, old_sidecar
+            )
+            self.assertEqual(sidecar_path.read_text(encoding="utf-8").split()[0], sha256_file(zip_path))
+            leftovers = [p.name for p in out.iterdir() if p.name not in {base, zip_path.name, sidecar_path.name}]
+            self.assertEqual(leftovers, [])
 
 
 @unittest.skipIf(POWERSHELL is None, "requires Windows PowerShell")

@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 import sys
 import threading
+import urllib.error
 import unittest
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -101,6 +103,78 @@ class ClientTests(unittest.TestCase):
             client.validate_base_url("http://example.com")
         with self.assertRaises(ValueError):
             client.validate_base_url("http://127.0.0.1:8765/")
+
+    def test_userinfo_rejected_in_base_and_sse_urls(self):
+        for bad in (
+            "http://user:pass@127.0.0.1:8765",
+            "http://user@localhost:8765",
+            "http://@127.0.0.1:8765",
+        ):
+            with self.assertRaises(ValueError, msg=bad):
+                client.validate_base_url(bad)
+            with self.assertRaises(ValueError, msg=bad):
+                client._validate_sse_url(bad + "/api/v1/events")
+        self.assertEqual(client.validate_base_url("http://[::1]:8765"), "http://[::1]:8765")
+
+    def test_redirects_refused_and_target_never_contacted(self):
+        hits = []
+        target = FakeAPI([snap_step(False, 99)])
+        with target:
+            class RedirectHandler(BaseHTTPRequestHandler):
+                def do_GET(self):
+                    hits.append(self.path)
+                    self.send_response(302)
+                    self.send_header("Location", target.url + "/api/v1/events")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+
+                def log_message(self, format, *args):
+                    pass
+
+            httpd = ThreadingHTTPServer(("127.0.0.1", 0), RedirectHandler)
+            t = threading.Thread(target=httpd.serve_forever, daemon=True)
+            t.start()
+            try:
+                base = f"http://127.0.0.1:{httpd.server_address[1]}"
+                with self.assertRaises(client.ApiError):
+                    client.get_snapshot(base)
+                with self.assertRaises(client.ApiError):
+                    list(client.consume_sse(base + "/api/v1/events", timeout=2))
+                with self.assertRaises(client.ApiError):
+                    list(client.stream_native_sse(base, max_reconnects=0))
+            finally:
+                httpd.shutdown()
+                httpd.server_close()
+                t.join(timeout=5)
+        self.assertGreater(len(hits), 0)
+        self.assertEqual(target.requests, [])
+
+    def test_sse_media_type_parsed_not_prefix_matched(self):
+        for ctype in ("text/event-streaming", "text/event-stream2; charset=utf-8", "application/octet-stream"):
+            body = b"event: snapshot\ndata: {\"stale\":false}\n\n"
+            with FakeAPI([(200, body, ctype)]) as api:
+                with self.assertRaises(client.ApiError, msg=ctype):
+                    list(client.consume_sse(api.url + "/api/v1/events", timeout=2))
+                with self.assertRaises(client.ApiError, msg=ctype):
+                    list(client.stream_native_sse(api.url, max_events=1, max_reconnects=0, sleep=lambda _s: None))
+        with FakeAPI([(200, b"data: ok\n\n", "Text/Event-Stream; charset=utf-8")]) as api:
+            events = list(client.stream_native_sse(api.url, max_events=1, max_reconnects=0))
+            self.assertEqual(events[0]["data"], "ok")
+
+    def test_reconnect_backoff_exponent_is_capped(self):
+        delays = []
+        with mock.patch.object(
+            client.urllib.request.OpenerDirector, "open", side_effect=urllib.error.URLError("offline")
+        ):
+            with self.assertRaises(client.ApiError):
+                list(client.stream_native_sse(
+                    max_reconnects=1100, reconnect_delay=0.01, max_reconnect_delay=0.05,
+                    sleep=delays.append,
+                ))
+        self.assertEqual(len(delays), 1100)
+        self.assertTrue(all(d <= 0.05 for d in delays))
+        self.assertEqual(delays[-1], 0.05)
+
 
     def test_sse_parser_multiline_crlf_comments_and_limits(self):
         raw = (
