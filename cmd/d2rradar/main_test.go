@@ -16,11 +16,51 @@ func TestParseFlagsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseFlags: %v", err)
 	}
-	if cfg.profilePath != "profiles/3.4.95041.runtime.json" ||
-		cfg.catalogPath != "profiles/3.4.95041.catalog.json" ||
+	if cfg.profilePath != "" || cfg.catalogPath != "" || cfg.profilesDir != "profiles" ||
 		cfg.listen != "127.0.0.1:8765" ||
 		cfg.pid != 0 || cfg.character != "" || cfg.interval != 500*time.Millisecond {
 		t.Fatalf("unexpected defaults: %+v", cfg)
+	}
+}
+
+func TestLoadBundlesDiscoversBothVersions(t *testing.T) {
+	bundles, err := loadBundles(config{profilesDir: filepath.Join("..", "..", "profiles")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bundles) != 2 {
+		t.Fatalf("discovered %d profiles, want 2", len(bundles))
+	}
+	if bundles[0].profile.Build != "3.4.95041" || bundles[1].profile.Build != "3.4.95032" {
+		t.Fatalf("unexpected profile order: %s, %s", bundles[0].profile.Build, bundles[1].profile.Build)
+	}
+	for _, bundle := range bundles {
+		if len(bundle.catalog) == 0 || bundle.catalog[0] != '{' {
+			t.Fatalf("%s catalog is missing or invalid", bundle.profile.Build)
+		}
+	}
+}
+
+func TestLoadBundlesExplicitProfileDisablesDiscovery(t *testing.T) {
+	root := filepath.Join("..", "..")
+	bundles, err := loadBundles(config{
+		profilePath: filepath.Join(root, "profiles", "3.4.95032.runtime.json"),
+		catalogPath: filepath.Join(root, "profiles", "3.4.95032.catalog.json"),
+		profilesDir: filepath.Join(root, "profiles"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bundles) != 1 || bundles[0].profile.Build != "3.4.95032" {
+		t.Fatalf("explicit profile was not preserved: %+v", bundles)
+	}
+}
+
+func TestParseFlagsRequiresMatchingExplicitPair(t *testing.T) {
+	for _, args := range [][]string{{"-profile", "custom.json"}, {"-catalog", "custom-catalog.json"}} {
+		if _, err := parseFlags(args); err == nil {
+			t.Fatalf("parseFlags(%v) succeeded, want error", args)
+		}
 	}
 }
 
@@ -46,8 +86,6 @@ func TestRunRejectsBadInputs(t *testing.T) {
 
 func TestRunStartsWithoutD2RAndShutsDownGracefully(t *testing.T) {
 	root := "../.."
-	prof := filepath.Join(root, "profiles", "3.4.95041.runtime.json")
-	cat := filepath.Join(root, "profiles", "3.4.95041.catalog.json")
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +98,7 @@ func TestRunStartsWithoutD2RAndShutsDownGracefully(t *testing.T) {
 	go func() {
 		// Use this test process's PID so the reader never attaches to a real D2R instance on the host.
 		done <- run(ctx, []string{
-			"-profile", prof, "-catalog", cat, "-listen", addr,
+			"-profiles", filepath.Join(root, "profiles"), "-listen", addr,
 			"-interval", "100ms", "-pid", fmt.Sprint(os.Getpid()),
 		})
 	}()

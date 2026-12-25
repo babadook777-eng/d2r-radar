@@ -88,16 +88,29 @@ try {
     }
 
     Push-Location $repoRoot
+    $resourceSyso = Join-Path $repoRoot 'cmd\d2rradar\resource.syso'
+    $resourceBackup = Join-Path $workDir 'resource.syso.backup'
+    $resourceExisted = Test-Path -LiteralPath $resourceSyso -PathType Leaf
+    if ($resourceExisted) {
+        Copy-Item -LiteralPath $resourceSyso -Destination $resourceBackup -Force
+    }
     try {
         $oldCgo = $env:CGO_ENABLED
         $env:CGO_ENABLED = '0'
         try {
+            & $GoBinary generate './cmd/d2rradar'
+            if ($LASTEXITCODE -ne 0) { throw "go generate failed with exit code $LASTEXITCODE" }
             & $GoBinary build -mod=readonly -trimpath -buildvcs=false -ldflags '-s -w -buildid=' -o $exePath './cmd/d2rradar'
             if ($LASTEXITCODE -ne 0) { throw "go build failed with exit code $LASTEXITCODE" }
         } finally {
             $env:CGO_ENABLED = $oldCgo
         }
     } finally {
+        if ($resourceExisted) {
+            Copy-Item -LiteralPath $resourceBackup -Destination $resourceSyso -Force
+        } else {
+            Remove-Item -LiteralPath $resourceSyso -Force -ErrorAction SilentlyContinue
+        }
         Pop-Location
     }
 

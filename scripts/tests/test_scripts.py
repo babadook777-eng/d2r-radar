@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import tempfile
 import time
@@ -50,6 +51,39 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def windows_resource_type_ids(path: Path) -> set[int]:
+    """Return root resource type IDs from a PE32+ image using only stdlib."""
+    data = path.read_bytes()
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    if data[pe:pe + 4] != b"PE\0\0":
+        raise AssertionError("not a PE image")
+    section_count = struct.unpack_from("<H", data, pe + 6)[0]
+    optional_size = struct.unpack_from("<H", data, pe + 20)[0]
+    optional = pe + 24
+    if struct.unpack_from("<H", data, optional)[0] != 0x20B:
+        raise AssertionError("expected PE32+")
+    resource_rva = struct.unpack_from("<I", data, optional + 112 + 2 * 8)[0]
+    if resource_rva == 0:
+        return set()
+    sections = optional + optional_size
+    resource_raw = None
+    for i in range(section_count):
+        off = sections + i * 40
+        virtual_size, virtual_address, raw_size, raw = struct.unpack_from("<IIII", data, off + 8)
+        if virtual_address <= resource_rva < virtual_address + max(virtual_size, raw_size):
+            resource_raw = raw + resource_rva - virtual_address
+            break
+    if resource_raw is None:
+        raise AssertionError("resource RVA is outside PE sections")
+    named, numeric = struct.unpack_from("<HH", data, resource_raw + 12)
+    ids = set()
+    for i in range(named + numeric):
+        name_or_id = struct.unpack_from("<I", data, resource_raw + 16 + i * 8)[0]
+        if name_or_id & 0x80000000 == 0:
+            ids.add(name_or_id)
+    return ids
+
+
 @unittest.skipIf(POWERSHELL is None, "requires Windows PowerShell")
 class PackageReleaseTests(unittest.TestCase):
     def test_release_layout_hashes_metadata_and_repeatability(self) -> None:
@@ -74,10 +108,14 @@ class PackageReleaseTests(unittest.TestCase):
             for rel in (
                 "d2rradar.exe",
                 "runtime/3.4.95041.runtime.json",
+                "runtime/3.4.95032.runtime.json",
                 "catalog/3.4.95041.catalog.json",
+                "catalog/3.4.95032.catalog.json",
                 "schema/schema.json",
                 "profiles/3.4.95041.runtime.json",
                 "profiles/3.4.95041.catalog.json",
+                "profiles/3.4.95032.runtime.json",
+                "profiles/3.4.95032.catalog.json",
                 "profiles/schema.json",
                 "docs/API.md",
                 "scripts/README.md",
@@ -86,6 +124,10 @@ class PackageReleaseTests(unittest.TestCase):
                 "version.json",
             ):
                 self.assertTrue((stage1 / rel).is_file(), f"missing package file {rel}")
+
+            resource_ids = windows_resource_type_ids(stage1 / "d2rradar.exe")
+            self.assertIn(3, resource_ids, "RT_ICON is missing from the packaged executable")
+            self.assertIn(14, resource_ids, "RT_GROUP_ICON is missing from the packaged executable")
 
             meta_text = (stage1 / "version.json").read_text(encoding="utf-8")
             meta = json.loads(meta_text)

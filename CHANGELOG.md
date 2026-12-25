@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-25
+
+### Added — automatic Steam and Battle.net version selection
+
+- Added independent runtime/catalog profiles for **Steam 3.4.95041** (`SizeOfImage` `0x279B000`) and **Battle.net 3.4.95032** (`SizeOfImage` `0x279C000`).
+- Normal startup now discovers `profiles/*.runtime.json` and matching catalogs. `MultiReader` selects the profile through validated process attachment and retries other versions after process/version changes; `-profile` + `-catalog` remain an explicit single-profile override.
+- `/health`, `/api/v1/profile`, `/api/v1/catalog`, and the dashboard follow the active snapshot build. Profile/catalog JSON, gzip, and ETags are precomputed independently per version.
+- Battle.net runtime globals were verified through live read-only snapshots and targeted AOB resolution. Its catalog omits unresolved/cold-page-only addresses instead of applying a blanket data-section delta.
+- Release packages include both profile pairs and start in automatic-detection mode without version flags.
+- Windows executables embed an original multi-size radar icon and product/version metadata through reproducible `go generate` resources.
+
+## [1.0.0] — 2026-12-25
+
 ### Added — expanded reader game data and display metadata
 
 - **Embedded DTO extensions (`UnitData`, `ClientData`):**

@@ -31,3 +31,4 @@ __pycache__/
 
 # Go Windows build leftovers
 *.exe~
+*.syso

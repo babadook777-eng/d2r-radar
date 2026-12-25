@@ -51,10 +51,19 @@ func newProfileResponse(p *profile.Profile) profileResponse {
 	}
 }
 
+// ProfileCatalog pairs a runtime profile with its serialized catalog JSON.
+type ProfileCatalog struct {
+	Profile *profile.Profile
+	Catalog []byte
+}
+
 // Config configures the read-only loopback HTTP server.
 type Config struct {
-	Profile    *profile.Profile
-	Catalog    []byte
+	Profile *profile.Profile
+	Catalog []byte
+	// Profiles optionally configures multiple build-specific bundles keyed by Profile.Build.
+	// When empty, Profile/Catalog are used. The first entry is the default bundle.
+	Profiles   []ProfileCatalog
 	Store      service.Store
 	ListenAddr string // loopback host:port; port 0 disables strict Host port matching (tests)
 	Build      string // optional build/version label exposed in /health
@@ -68,17 +77,24 @@ type Config struct {
 	SSEMaxClients int
 }
 
-// Server is a read-only http.Handler enforcing loopback Host allowlist and security headers.
-type Server struct {
+// profileBundle holds precomputed serialized responses for one profile build.
+type profileBundle struct {
 	profile     *profile.Profile
 	catalogJSON []byte
 	catalogGzip []byte
 	catalogETag string
 	profileJSON []byte
 	profileETag string
-	store       service.Store
-	build       string
-	dashboard   http.Handler
+}
+
+// Server is a read-only http.Handler enforcing loopback Host allowlist and security headers.
+type Server struct {
+	bundles       map[string]*profileBundle
+	defaultBundle *profileBundle
+	catalogJSON   []byte // default bundle catalog, retained for package compatibility
+	store         service.Store
+	build         string
+	dashboard     http.Handler
 
 	mu       sync.RWMutex
 	hostPort string // expected Host port; "" or "0" allows any port on a loopback host
@@ -94,22 +110,27 @@ type Server struct {
 
 // New validates inputs and returns a ready-to-use handler. It performs no network IO.
 func New(cfg Config) (*Server, error) {
-	if cfg.Profile == nil {
-		return nil, errors.New("profile is nil")
-	}
-	if err := cfg.Profile.Validate(); err != nil {
-		return nil, errors.New("profile validation failed")
-	}
 	if cfg.Store == nil {
 		return nil, errors.New("store is nil")
 	}
-	trimmed := bytes.TrimSpace(cfg.Catalog)
-	if len(trimmed) == 0 || trimmed[0] != '{' || !json.Valid(trimmed) {
-		return nil, errors.New("catalog must be a valid JSON object")
+	entries := cfg.Profiles
+	if len(entries) == 0 {
+		entries = []ProfileCatalog{{Profile: cfg.Profile, Catalog: cfg.Catalog}}
 	}
-	var compact bytes.Buffer
-	if err := json.Compact(&compact, trimmed); err != nil {
-		return nil, errors.New("catalog JSON invalid")
+	bundles := make(map[string]*profileBundle, len(entries))
+	var defaultBundle *profileBundle
+	for _, entry := range entries {
+		b, err := newProfileBundle(entry.Profile, entry.Catalog)
+		if err != nil {
+			return nil, err
+		}
+		if _, exists := bundles[b.profile.Build]; exists {
+			return nil, fmt.Errorf("duplicate profile build %q", b.profile.Build)
+		}
+		bundles[b.profile.Build] = b
+		if defaultBundle == nil {
+			defaultBundle = b
+		}
 	}
 	if cfg.ListenAddr == "" {
 		cfg.ListenAddr = "127.0.0.1:8765"
@@ -118,18 +139,6 @@ func New(cfg Config) (*Server, error) {
 		return nil, err
 	}
 	_, port, _ := net.SplitHostPort(cfg.ListenAddr)
-	profJSON, err := json.Marshal(newProfileResponse(cfg.Profile))
-	if err != nil {
-		return nil, errors.New("profile encoding failed")
-	}
-	var gzBuf bytes.Buffer
-	gz := gzip.NewWriter(&gzBuf)
-	if _, err := gz.Write(compact.Bytes()); err != nil {
-		return nil, errors.New("catalog gzip failed")
-	}
-	if err := gz.Close(); err != nil {
-		return nil, errors.New("catalog gzip failed")
-	}
 	poll := cfg.SSEPollInterval
 	if poll <= 0 {
 		poll = 100 * time.Millisecond
@@ -147,12 +156,9 @@ func New(cfg Config) (*Server, error) {
 		maxClients = DefaultSSEMaxClients
 	}
 	return &Server{
-		profile:         cfg.Profile,
-		catalogJSON:     compact.Bytes(),
-		catalogGzip:     gzBuf.Bytes(),
-		catalogETag:     weakETag(compact.Bytes()),
-		profileJSON:     profJSON,
-		profileETag:     weakETag(profJSON),
+		bundles:         bundles,
+		defaultBundle:   defaultBundle,
+		catalogJSON:     defaultBundle.catalogJSON,
 		store:           cfg.Store,
 		build:           cfg.Build,
 		dashboard:       web.Handler(),
@@ -163,6 +169,53 @@ func New(cfg Config) (*Server, error) {
 		sseMaxClients:   int64(maxClients),
 		sseDone:         make(chan struct{}),
 	}, nil
+}
+
+func newProfileBundle(p *profile.Profile, catalog []byte) (*profileBundle, error) {
+	if p == nil {
+		return nil, errors.New("profile is nil")
+	}
+	if err := p.Validate(); err != nil {
+		return nil, errors.New("profile validation failed")
+	}
+	trimmed := bytes.TrimSpace(catalog)
+	if len(trimmed) == 0 || trimmed[0] != '{' || !json.Valid(trimmed) {
+		return nil, errors.New("catalog must be a valid JSON object")
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, trimmed); err != nil {
+		return nil, errors.New("catalog JSON invalid")
+	}
+	profJSON, err := json.Marshal(newProfileResponse(p))
+	if err != nil {
+		return nil, errors.New("profile encoding failed")
+	}
+	var gzBuf bytes.Buffer
+	gz := gzip.NewWriter(&gzBuf)
+	if _, err := gz.Write(compact.Bytes()); err != nil {
+		return nil, errors.New("catalog gzip failed")
+	}
+	if err := gz.Close(); err != nil {
+		return nil, errors.New("catalog gzip failed")
+	}
+	return &profileBundle{
+		profile:     p,
+		catalogJSON: compact.Bytes(),
+		catalogGzip: gzBuf.Bytes(),
+		catalogETag: weakETag(compact.Bytes()),
+		profileJSON: profJSON,
+		profileETag: weakETag(profJSON),
+	}, nil
+}
+
+// activeBundle selects the bundle matching the latest snapshot build, falling back to default.
+func (s *Server) activeBundle() *profileBundle {
+	if snap := s.store.Snapshot(); snap != nil {
+		if b, ok := s.bundles[snap.Build]; ok {
+			return b
+		}
+	}
+	return s.defaultBundle
 }
 
 // SetListenAddr updates the expected Host port (useful after binding an ephemeral port 0).

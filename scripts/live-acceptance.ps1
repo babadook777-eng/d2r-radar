@@ -42,23 +42,33 @@ if (-not [int]::TryParse($listenParts[1], [ref]$port) -or $port -lt 1 -or $port 
 }
 
 if ([string]::IsNullOrWhiteSpace($Binary)) { $Binary = Join-Path $repoRoot 'd2rradar.exe' }
-if ([string]::IsNullOrWhiteSpace($ProfilePath)) { $ProfilePath = Join-Path $repoRoot 'profiles\3.4.95041.runtime.json' }
-if ([string]::IsNullOrWhiteSpace($CatalogPath)) { $CatalogPath = Join-Path $repoRoot 'profiles\3.4.95041.catalog.json' }
+$autoProfiles = [string]::IsNullOrWhiteSpace($ProfilePath)
+if (-not $autoProfiles -and [string]::IsNullOrWhiteSpace($CatalogPath)) {
+    $CatalogPath = $ProfilePath.Replace('.runtime.json', '.catalog.json')
+}
+if ($autoProfiles -and -not [string]::IsNullOrWhiteSpace($CatalogPath)) {
+    throw "-CatalogPath requires an explicit -ProfilePath; omit both for automatic version detection."
+}
+$profilesDir = Join-Path $repoRoot 'profiles'
 
 # Read-only query of target process metadata. The target process is NEVER stopped or killed by this script.
 $targetProc = Get-Process -Id $ProcessId -ErrorAction Stop
 
 if ($DryRun) {
     Write-Output "DRY RUN READ-ONLY plan: target PID=$ProcessId name=$($targetProc.ProcessName) character=$Character"
-    Write-Output "Would launch d2rradar with -pid $ProcessId -character $Character -listen $Listen (GET-only HTTP checks; no process kill of target)."
+    Write-Output "Would launch d2rradar with automatic version detection=$autoProfiles; -pid $ProcessId -character $Character -listen $Listen (GET-only HTTP checks; no process kill of target)."
     return
 }
 
 if (-not (Test-Path -LiteralPath $Binary -PathType Leaf)) {
     throw "d2rradar binary not found at '$Binary'. Build it or pass -Binary."
 }
-if (-not (Test-Path -LiteralPath $ProfilePath -PathType Leaf)) { throw "Profile not found: $ProfilePath" }
-if (-not (Test-Path -LiteralPath $CatalogPath -PathType Leaf)) { throw "Catalog not found: $CatalogPath" }
+if ($autoProfiles) {
+    if (-not (Test-Path -LiteralPath $profilesDir -PathType Container)) { throw "Profiles directory not found: $profilesDir" }
+} else {
+    if (-not (Test-Path -LiteralPath $ProfilePath -PathType Leaf)) { throw "Profile not found: $ProfilePath" }
+    if (-not (Test-Path -LiteralPath $CatalogPath -PathType Leaf)) { throw "Catalog not found: $CatalogPath" }
+}
 
 # Refuse to start if the chosen loopback port is already bound by another server.
 $probe = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $port)
@@ -79,9 +89,15 @@ $child = $null
 
 try {
     Write-Output "READ-ONLY live acceptance: target PID=$ProcessId ($($targetProc.ProcessName)), character=$Character"
-    $argList = @(
-        '-profile', "`"$ProfilePath`"",
-        '-catalog', "`"$CatalogPath`"",
+    if ($autoProfiles) {
+        $argList = @('-profiles', 'profiles')
+    } else {
+        $argList = @(
+            '-profile', "`"$ProfilePath`"",
+            '-catalog', "`"$CatalogPath`""
+        )
+    }
+    $argList += @(
         '-listen', $Listen,
         '-pid', "$ProcessId",
         '-character', "`"$Character`""
@@ -110,7 +126,11 @@ try {
 
     $profInfo = Invoke-RestMethod -Uri "$baseUrl/api/v1/profile" -Method Get -TimeoutSec 5
     $snap = Invoke-RestMethod -Uri "$baseUrl/api/v1/snapshot" -Method Get -TimeoutSec 5
-    $expectedBuild = (Get-Content -LiteralPath $ProfilePath -Raw | ConvertFrom-Json).build
+    $expectedBuild = if ($autoProfiles) {
+        [string]$targetProc.MainModule.FileVersionInfo.FileVersion
+    } else {
+        [string](Get-Content -LiteralPath $ProfilePath -Raw | ConvertFrom-Json).build
+    }
     if ([string]$profInfo.build -ne [string]$expectedBuild -or [string]$snap.build -ne [string]$expectedBuild) {
         throw "Build identity mismatch in /profile or /snapshot."
     }

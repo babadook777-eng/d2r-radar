@@ -229,7 +229,7 @@ func openAPISchemas() map[string]any {
 		"ErrorResponse": schemaObject("Uniform error envelope used by non-2xx responses.", map[string]any{
 			"error": withDesc(refSchema("Error"), "Structured error object with stable code and safe message."),
 		}),
-		"ProfileInfo": schemaObject("Sanitized active profile identity. No module base address or process handle is exposed.", map[string]any{
+		"ProfileInfo": schemaObject("Sanitized identity for the latest snapshot build, or the default profile before the first snapshot. No module base address or process handle is exposed.", map[string]any{
 			"schemaVersion": integer("Runtime profile schema version."),
 			"kind":          text("Profile document kind, d2rradar.runtimeProfile."),
 			"build":         text("Full game version used for identity validation (for example 3.4.95041)."),
@@ -297,8 +297,8 @@ func openAPISchemas() map[string]any {
 	// The four worker counters are always emitted; processId is omitted when zero.
 	healthProps, _ := reflector.structFields(reflect.TypeOf(service.Status{}), "Health")
 	healthProps["status"] = text("ok when a fresh snapshot is attached; degraded when no fresh game data is available.")
-	healthProps["build"] = text("Full game version from the selected runtime profile (for example 3.4.95041).")
-	healthProps["fileVersion"] = text("Expected PE StringFileInfo version, currently 3.4.95041.")
+	healthProps["build"] = text("Full game version selected from the latest snapshot; the default profile is used before the first snapshot (3.4.95041 or 3.4.95032).")
+	healthProps["fileVersion"] = text("Expected PE StringFileInfo version for the selected profile (3.4.95041 or 3.4.95032).")
 	healthProps["serviceVersion"] = text("Optional service build/version label supplied by the embedding application; omitted when empty.")
 	healthProps["lastSuccess"] = schemaNullable(text("RFC3339 timestamp of the last successful snapshot; null before first success."))
 	healthProps["lastError"] = schemaNullable(text("Sanitized non-null string while polling errors persist; null after success or when no error is recorded. Never includes local paths or raw process errors."))

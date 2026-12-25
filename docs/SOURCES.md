@@ -1,8 +1,8 @@
 # Sources, provenance, evidence classes, and publication boundary
 
-`d2rradar` documents client build **3.4.95041** (`FileVersion` `3.4.95041`, `SizeOfImage` `0x279B000`) offsets and memory layouts for its read-only reader and HTTP API. Verification metadata and binary SHA-256/size pairs are recorded in [`profiles/3.4.95041.catalog.json`](../profiles/3.4.95041.catalog.json) under `provenance`, and the compact runtime values consumed by the reader are in [`profiles/3.4.95041.runtime.json`](../profiles/3.4.95041.runtime.json).
+`d2rradar` supports two Windows x64 clients: **Steam 3.4.95041** (`SizeOfImage` `0x279B000`) and **Battle.net 3.4.95032** (`SizeOfImage` `0x279C000`). Each has a separate runtime/catalog pair: [`3.4.95041.runtime.json`](../profiles/3.4.95041.runtime.json) + [`3.4.95041.catalog.json`](../profiles/3.4.95041.catalog.json), and [`3.4.95032.runtime.json`](../profiles/3.4.95032.runtime.json) + [`3.4.95032.catalog.json`](../profiles/3.4.95032.catalog.json). The daemon discovers both pairs and selects the validated profile for the running process automatically.
 
-No binary files, unpacked images, CASC/game assets, memory or process dumps, personal configs, save files, or credentials are included in this repository. Every layout, RVA, access rule, and evidence caveat needed to interpret an entry is stated directly in the catalog and in [OFFSETS_95041.md](OFFSETS_95041.md), [STRUCTURES.md](STRUCTURES.md), and [API.md](API.md).
+No binary files, unpacked images, CASC/game assets, memory or process dumps, personal configs, save files, or credentials are included in this repository. Every layout, RVA, access rule, and evidence caveat needed to interpret an entry is stated directly in the catalogs and in [OFFSETS_95041.md](OFFSETS_95041.md), [OFFSETS_3.4.95032.md](OFFSETS_3.4.95032.md), [STRUCTURES.md](STRUCTURES.md), and [API.md](API.md).
 
 ## 1. Offline verification provenance
 
@@ -17,6 +17,15 @@ Verification date: **2026-12-25**.
 - On that date, all **15 AOB patterns**, their hit counts/RVAs, RIP-relative targets, and hardcoded instruction-site byte sequences were re-verified offline against those hashed artifacts. Results are embedded in the catalog (`aobSignatures`) and summarized in [OFFSETS_95041.md](OFFSETS_95041.md).
 - Offline byte-pattern and RIP-displacement matching proves **byte location only**. It does not by itself prove runtime semantics, dereference depth, current execution context, or in-game field validity — which is why runtime module identity checks and bounded exact reads remain mandatory.
 
+### Battle.net 3.4.95032 artifacts and live AOB boundary
+
+| Catalog artifact label | SHA-256 | Size |
+| --- | --- | --- |
+| `clientExe` | `a04cfaeee9890ed0215c8ab68b6b9c0f8d5cfdef3bc81119b8ccdc3bb4d2f30d` | `32180944` bytes |
+| `liveTextDump` | `dd9cfac0d4f4430562bd64c5386b0208d1acb5db6dde00af032916d994c0ac6e` | `22916544` bytes |
+
+The Battle.net text buffer records 2,879 readable pages out of 5,595. The other 2,716 committed `MEM_IMAGE` pages were `PAGE_NOACCESS` and were treated as cold/unknown, not as missing code. Thirteen runtime AOB anchors were selected, including the semantic UI anchor. Only unique live AOB mappings remain in the engine address catalog. Runtime globals were additionally accepted through the full read-only snapshot path. See [OFFSETS_3.4.95032.md](OFFSETS_3.4.95032.md) for the exact mapping and why unrelated `.data` addresses must not all be shifted by the same delta.
+
 ## 2. Three distinct evidence tiers (do not conflate)
 
 Documentation and profile fields distinguish three different kinds of proof:
@@ -26,6 +35,7 @@ Documentation and profile fields distinguish three different kinds of proof:
 | **Offline / static proof** | PE headers/version resources, instruction disassembly and operand widths, AOB uniqueness or documented decoy rejection, RIP/displacement math against the hashed `3.4.95041` image. Catalog evidence labels such as `static_aob_verified`, `static_semantic_verified`, `static_site_verified`, `aob_rip_target_verified`, and `aob_semantic_verified`. | Live behavior in a running game session, transient null pointers in lobby/loading states, or semantic correctness of display interpretations (e.g. what a specific flag byte means to game logic). |
 | **Synthetic / automated test proof** | Deterministic synthetic memory arenas mapped into test readers (pointer chains, cycles, bounds, duplicate layers, charged skills, item flags/pages/parent links, quest words, waypoint masks, roster nodes, hash pairs), `httptest` HTTP checks, reflection-based OpenAPI/DTO contract tests, Node/Python script and example tests, and fuzz targets. | That the real client placed the same pointers at those offsets during an in-game frame. Synthetic arenas prove decoder correctness and safety invariants only. |
 | **Live-observed data on 3.4.95041** | Actual read-only process attachment to a running version 3.4.95041 client with verified Toolhelp `SizeOfImage` (`0x279B000`, fail-closed) on a client whose PE `FileVersion` is `3.4.95041`. | Other client builds, other patch states, or game-server authoritative truth (memory reads are non-transactional client observations). |
+| **Live-observed data on 3.4.95032** | Read-only attachment to Battle.net 3.4.95032 with verified `SizeOfImage` `0x279C000`, expanded snapshot reads, and automatic profile selection after starting with no version flags. | Unreadable cold pages, unresolved addresses omitted from the catalog, other client builds, or game-server authoritative truth. |
 
 ### Labels inside `3.4.95041.catalog.json` and runtime JSON
 
@@ -43,6 +53,11 @@ To keep public claims precise, the verification status of the current integrated
 
 - **Core v1 surfaces (earlier `d2rradar` live checks):** daemon startup, `/health` attach/stale behavior, `/api/v1/profile`, `/api/v1/catalog`, `/api/v1/openapi.json`, main-player identity (`name`, `UnitID`, area/coordinates, HP/MP/vitals), and monster unit records were exercised against a live 3.4.95041 client via HTTP GET, along with non-loopback `Host` rejection (`403 forbidden_host`) and non-`GET`/`HEAD` method rejection (`405 method_not_allowed`). No game input was sent. Lifecycle failure, stale retention, and retry cases are additionally covered by automated worker tests.
 - **Current expanded reader and HTTP surfaces:** integrated live in-game acceptance exercised `/api/v1/player`, `/player/stats`, `/player/skills`, filtered snapshots, ETag/`304`, catalog gzip and native SSE. It observed named main-player stats/skills, area/class/mode names, inventory/equipment and item base names, mercenary flag/equipment/unit, 27 quest records, waypoint unlock mask, single-player roster, left/right skills, hotbar, keybindings and a mapSeed value that passed the reader's forward-hash checks. Dashboard and `/docs` static routes also returned successfully. No game input or writes were used.
+
+### Live-observed (read-only) on Battle.net version 3.4.95032
+
+- A separate 3.4.95032 runtime candidate produced a fresh expanded snapshot with no warnings: main player and units, 47 stat records, 16 skills, 34 inventory records, 27 quests, roster, mercenary, map seed, 16 hotbar slots, and 59 keybindings were observed. This proves those fields in that session, not every lifecycle edge case.
+- The integrated automatic-profile daemon was then exercised without `-profile`, `-catalog`, or `-pid`. After Battle.net was started, it selected `3.4.95032`, exposed `SizeOfImage` `0x279c000`, returned the matching catalog, and published a fresh main-player snapshot on the primary dashboard port. Optional quest/waypoint pointers were unavailable in one later session and were reported through `warnings`; they were not fabricated as empty successful values.
 
 ### Static + synthetic proof only for unobserved live edge cases
 
@@ -68,8 +83,8 @@ When consuming these fields: check `warnings` for the specific chain/read warnin
 
 ## 5. Client-versus-world scope and publication boundary
 
-- **Included:** client-side memory layouts, unit/stat/path/skill/item structures, UI byte flags, client-observed quest flags, waypoints, roster nodes, key bindings, hotbar skill banks, and versioned engine global/function/site anchors. `engineAddressCatalog` stores each canonical RVA once (123 unique RVAs: 31 globals, 79 function anchors, 13 site anchors) and maps 118 alternate names through RFC 6901 JSON Pointer `aliases` (`~1` for `/`, `~0` for `~`). `sharedEngineStructures` documents data-table row layouts without repeating addresses.
-- **Runtime boundary:** the live reader consumes only the validated compact runtime profile (`3.4.95041.runtime.json` or a profile passed with `-profile`). Catalog function and instruction-site anchors are documentation only and are never called, hooked, patched, or written. Client observations are not authoritative server state.
+- **Included:** client-side memory layouts, unit/stat/path/skill/item structures, UI byte flags, client-observed quest flags, waypoints, roster nodes, key bindings, hotbar skill banks, and versioned engine global/function/site anchors. For 3.4.95041, `engineAddressCatalog` stores each canonical RVA once (123 unique RVAs: 31 globals, 79 function anchors, 13 site anchors) and maps 118 alternate names through RFC 6901 JSON Pointer `aliases` (`~1` for `/`, `~0` for `~`). The 3.4.95032 catalog intentionally retains only its verified subset. `sharedEngineStructures` documents 3.4.95041 data-table row layouts without repeating addresses.
+- **Runtime boundary:** the live reader discovers validated compact runtime profiles from `profiles/*.runtime.json` and selects one through validated process attachment; `-profile` + `-catalog` can force a single candidate. `/health`, `/api/v1/profile`, `/api/v1/catalog`, and the dashboard follow the active snapshot build. Catalog function and instruction-site anchors are documentation only and are never called, hooked, patched, or written. Client observations are not authoritative server state.
 - **No private infrastructure or personal data:** private hostnames/endpoints, deployment topology, account tokens, passwords, certificates, service credentials, deployment manifests, personal configuration files, local user-profile and home-directory paths, and private capture fixtures are excluded from tracked files and from HTTP error responses.
 - **Related commands and scripts:** packaging and live-acceptance harness behavior is documented in [scripts/README.md](../scripts/README.md). Inside a release zip, `scripts/README.md`, `docs/*.md`, `profiles/`, and `LICENSE` sit alongside `d2rradar.exe`, so the relative link `../scripts/README.md` resolves both in this repository and inside the unpacked package.
 

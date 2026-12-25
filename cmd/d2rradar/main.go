@@ -10,6 +10,9 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"sort"
+	"strings"
 	"syscall"
 	"time"
 
@@ -22,6 +25,7 @@ import (
 type config struct {
 	profilePath string
 	catalogPath string
+	profilesDir string
 	listen      string
 	pid         uint
 	character   string
@@ -32,8 +36,9 @@ func parseFlags(args []string) (config, error) {
 	fs := flag.NewFlagSet("d2rradar", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	cfg := config{}
-	fs.StringVar(&cfg.profilePath, "profile", "profiles/3.4.95041.runtime.json", "runtime profile JSON path")
-	fs.StringVar(&cfg.catalogPath, "catalog", "profiles/3.4.95041.catalog.json", "reference catalog JSON path")
+	fs.StringVar(&cfg.profilePath, "profile", "", "force one runtime profile JSON path (requires -catalog)")
+	fs.StringVar(&cfg.catalogPath, "catalog", "", "catalog for the forced runtime profile (requires -profile)")
+	fs.StringVar(&cfg.profilesDir, "profiles", "profiles", "directory scanned for *.runtime.json when -profile is omitted")
 	fs.StringVar(&cfg.listen, "listen", "127.0.0.1:8765", "loopback listen address (host:port)")
 	fs.UintVar(&cfg.pid, "pid", 0, "optional target D2R process ID (0 = attach by name)")
 	fs.StringVar(&cfg.character, "character", "", "optional character name preferred for main unit selection")
@@ -44,6 +49,9 @@ func parseFlags(args []string) (config, error) {
 	if fs.NArg() != 0 {
 		return config{}, errors.New("unexpected positional arguments")
 	}
+	if (cfg.profilePath == "") != (cfg.catalogPath == "") {
+		return config{}, errors.New("-profile and -catalog must be specified together")
+	}
 	if cfg.pid > math.MaxUint32 {
 		return config{}, errors.New("pid exceeds uint32 range")
 	}
@@ -51,6 +59,56 @@ func parseFlags(args []string) (config, error) {
 		return config{}, err
 	}
 	return cfg, nil
+}
+
+type profileCatalogBundle struct {
+	profile *profile.Profile
+	catalog []byte
+}
+
+func loadBundle(profilePath, catalogPath string) (profileCatalogBundle, error) {
+	p, err := profile.Load(profilePath)
+	if err != nil {
+		return profileCatalogBundle{}, fmt.Errorf("load profile %s: %w", profilePath, err)
+	}
+	catalog, err := os.ReadFile(catalogPath)
+	if err != nil {
+		return profileCatalogBundle{}, fmt.Errorf("read catalog %s: %w", catalogPath, err)
+	}
+	return profileCatalogBundle{profile: p, catalog: catalog}, nil
+}
+
+func loadBundles(cfg config) ([]profileCatalogBundle, error) {
+	if cfg.profilePath != "" {
+		bundle, err := loadBundle(cfg.profilePath, cfg.catalogPath)
+		if err != nil {
+			return nil, err
+		}
+		return []profileCatalogBundle{bundle}, nil
+	}
+	entries, err := os.ReadDir(cfg.profilesDir)
+	if err != nil {
+		return nil, fmt.Errorf("read profiles directory: %w", err)
+	}
+	bundles := []profileCatalogBundle{}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".runtime.json") {
+			continue
+		}
+		profilePath := filepath.Join(cfg.profilesDir, entry.Name())
+		catalogPath := filepath.Join(cfg.profilesDir, strings.TrimSuffix(entry.Name(), ".runtime.json")+".catalog.json")
+		bundle, err := loadBundle(profilePath, catalogPath)
+		if err != nil {
+			return nil, err
+		}
+		bundles = append(bundles, bundle)
+	}
+	if len(bundles) == 0 {
+		return nil, fmt.Errorf("no *.runtime.json profiles found in %s", cfg.profilesDir)
+	}
+	// Keep the newest bundled version as the pre-attach/default API identity.
+	sort.Slice(bundles, func(i, j int) bool { return bundles[i].profile.Build > bundles[j].profile.Build })
+	return bundles, nil
 }
 
 func main() {
@@ -67,15 +125,17 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	p, err := profile.Load(cfg.profilePath)
+	bundles, err := loadBundles(cfg)
 	if err != nil {
-		return fmt.Errorf("load profile: %w", err)
+		return err
 	}
-	catalog, err := os.ReadFile(cfg.catalogPath)
-	if err != nil {
-		return fmt.Errorf("read catalog: %w", err)
+	profiles := make([]*profile.Profile, 0, len(bundles))
+	apiProfiles := make([]httpapi.ProfileCatalog, 0, len(bundles))
+	for _, bundle := range bundles {
+		profiles = append(profiles, bundle.profile)
+		apiProfiles = append(apiProfiles, httpapi.ProfileCatalog{Profile: bundle.profile, Catalog: bundle.catalog})
 	}
-	r, err := reader.New(p, cfg.character, uint32(cfg.pid))
+	r, err := reader.NewMulti(profiles, cfg.character, uint32(cfg.pid))
 	if err != nil {
 		return fmt.Errorf("create reader: %w", err)
 	}
@@ -84,8 +144,7 @@ func run(ctx context.Context, args []string) error {
 	defer w.Close()
 
 	srvHandler, err := httpapi.New(httpapi.Config{
-		Profile:    p,
-		Catalog:    catalog,
+		Profiles:   apiProfiles,
 		Store:      w,
 		ListenAddr: cfg.listen,
 	})

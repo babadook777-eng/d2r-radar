@@ -19,19 +19,22 @@ d2rradar serves a read-only, loopback-only HTTP API over immutable snapshots pro
 
 ```bat
 go build -mod=readonly -o d2rradar.exe ./cmd/d2rradar
-d2rradar.exe -profile profiles/3.4.95041.runtime.json -catalog profiles/3.4.95041.catalog.json -listen 127.0.0.1:8765
+d2rradar.exe -listen 127.0.0.1:8765
 ```
+
+With no `-profile`, the daemon discovers every `profiles/*.runtime.json` and its matching `*.catalog.json`, then automatically selects the validated profile for the running client. The bundled set supports Steam `3.4.95041` and Battle.net `3.4.95032`.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `-profile` | `profiles/3.4.95041.runtime.json` | Runtime profile JSON path (validated strictly at startup; unknown JSON fields are rejected, `kind` must be `d2rradar.runtimeProfile`, schema version `1`). |
-| `-catalog` | `profiles/3.4.95041.catalog.json` | Catalog JSON file served by `/api/v1/catalog`. Must be a valid JSON object (compacted at startup). |
+| `-profile` | empty (automatic) | Force one runtime profile JSON path and disable discovery; requires `-catalog`. Unknown fields are rejected, `kind` must be `d2rradar.runtimeProfile`, schema version `1`. |
+| `-catalog` | empty (automatic) | Catalog for the forced runtime profile; requires `-profile`. Must be a valid JSON object. |
+| `-profiles` | `profiles` | Directory scanned for `*.runtime.json` and same-basename `*.catalog.json` when `-profile` is omitted. All candidates are loaded strictly at startup. |
 | `-listen` | `127.0.0.1:8765` | Loopback `host:port` bind address. Only loopback hosts (`localhost` case-insensitive, or loopback IPs such as `127.0.0.1` / `::1`) and numeric ports `0..65535` are accepted. `0.0.0.0`, LAN addresses, and empty hosts are rejected at startup. |
 | `-pid` | `0` | Specific D2R process ID to open; `0` attaches by process name from the profile. Must fit in `uint32`. |
 | `-character` | `""` | Preferred character name for main-player selection (case-insensitive `EqualFold` match on player records with nonzero `unitId`). |
 | `-interval` | `500ms` | Polling interval of the background worker (Go duration syntax such as `500ms` or `1s`). Non-positive durations fall back to the built-in `500ms` default. |
 
-The daemon starts before D2R if needed. Attachment is lazy and retried on every polling cycle while unattached. Live attach validates module `SizeOfImage` from Toolhelp against `profile.sizeOfImage` (`0x279b000`) fail-closed; `fileVersion` (`"3.4.95041"`) is the profile's expected PE version label surfaced in responses. Positional arguments and unknown flags fail startup.
+The daemon starts before D2R if needed. Attachment is lazy and retried on every polling cycle while unattached. Automatic selection tries the active profile first, then other validated candidates after an attach/read failure. Live attach validates module `SizeOfImage` from Toolhelp against each candidate fail-closed (`0x279b000` for Steam `3.4.95041`, `0x279c000` for Battle.net `3.4.95032`). No offsets are changed to force a match. Positional arguments, unknown flags, and an unpaired `-profile`/`-catalog` fail startup.
 
 ### Web mounts outside the native route table
 
@@ -101,8 +104,8 @@ Unrecognized query parameters (for example `foo=bar`) are silently ignored. Perc
 
 Endpoints **with** weak ETag support:
 
-- `/api/v1/profile` (ETag precomputed once at server construction)
-- `/api/v1/catalog` (ETag precomputed once over the compacted identity JSON bytes)
+- `/api/v1/profile` (ETag precomputed once per configured profile at server construction)
+- `/api/v1/catalog` (ETag precomputed once per configured catalog over the compacted identity JSON bytes)
 - `/api/v1/snapshot`, `/api/v1/units`, `/api/v1/player`, `/api/v1/player/stats`, `/api/v1/player/skills` (ETag computed over the exact serialized response bytes for the current request, including active filters and `stale` status at request time)
 
 Endpoints **without** ETag support: `/health`, `/api/v1/events`, and `/api/v1/openapi.json` (sending `If-None-Match` to them is ignored and they return `200` normally).
@@ -119,7 +122,7 @@ ETag format and matching rules:
 
 Only `/api/v1/catalog` is compressed; all other JSON endpoints serve identity JSON (no response compression).
 
-- Gzip bytes and ETag are precomputed once at startup from the compacted catalog JSON.
+- Gzip bytes and ETag are precomputed once per configured profile at startup from its compacted catalog JSON.
 - `/api/v1/catalog` always sets `Vary: Accept-Encoding` (on both `200` and `304`).
 - `Accept-Encoding` parsing (case-insensitive for coding name and `q=` parameter name):
   - If any explicit `gzip` coding token appears across the header values, it governs: gzip is used iff its `q` value (default `1.0` when omitted, `0` when unparseable) is `> 0`. Explicit `gzip;q=0` therefore disables gzip **even if** `*;q=1` is present.
@@ -131,8 +134,8 @@ Only `/api/v1/catalog` is compressed; all other JSON endpoints serve identity JS
 
 - `Unit`, `Client`, `Hover`, `Stat`, `Skill`, and all nested item/quest/roster DTOs contain logical game values only: **no virtual addresses, pointers, module base addresses, process handles, or raw memory dumps**.
 - `/health` exposes a numeric target `processId` (when attached and nonzero) for attach diagnostics; a PID is an OS process identifier, not a memory address or handle. It never exposes process handles or module base addresses.
-- `/api/v1/profile` exposes only sanitized static identity metadata (including module image size `sizeOfImage` as a hex string).
-- `/api/v1/catalog` serves the static versioned offset catalog (RVAs and structure offsets from JSON, not live heap addresses). Catalog function/site anchors are documentation only; the runtime never calls, hooks, or patches them.
+- `/api/v1/profile` exposes only sanitized identity metadata for the active version (including module image size `sizeOfImage` as a hex string).
+- `/api/v1/catalog` serves the active version's static offset catalog (RVAs and structure offsets from JSON, not live heap addresses). Catalog function/site anchors are documentation only; the runtime never calls, hooks, or patches them.
 - The API has no write, patch, injection, input, game-create/join, or process-control route.
 
 ## Lifecycle, attachment, and stale semantics
@@ -205,8 +208,8 @@ Example (healthy attached worker; diagnostic values change over time):
 | Field | JSON type | Nullable / presence | Description |
 | --- | --- | --- | --- |
 | `status` | string | Always present | `"ok"` when `attached && !stale`; otherwise `"degraded"`. Never HTTP `503` for degraded game state. |
-| `build` | string | Always present | Full game version from the active runtime profile (`"3.4.95041"` for the bundled profile). |
-| `fileVersion` | string | Always present | Expected PE `StringFileInfo` `FileVersion` (`"3.4.95041"`). |
+| `build` | string | Always present | Full game version from the active snapshot profile (`"3.4.95041"` or `"3.4.95032"`); the default profile is used before the first snapshot. |
+| `fileVersion` | string | Always present | Expected PE `StringFileInfo` `FileVersion` for the selected profile (`"3.4.95041"` or `"3.4.95032"`). |
 | `attached` | boolean | Always present | `true` when the latest polling cycle succeeded. Set to `false` after any failed poll, even when an older snapshot is retained. |
 | `lastSuccess` | string (RFC3339Nano, UTC) | `null` until first success | Timestamp when the worker last completed a successful snapshot publication. Retained (not cleared) after later failures. |
 | `stale` | boolean | Always present | `true` when no fresh game data is available: initially `true`, `false` after a successful poll, and back to `true` after a failed poll. |
@@ -222,7 +225,7 @@ When `processId` is omitted, it is absent from JSON rather than `null`. Process 
 
 ### `GET /api/v1/profile`
 
-Returns sanitized static identity from the active runtime profile with a precomputed weak `ETag` and `If-None-Match`/`304` support. Independent of game attachment; exposes no offsets, module base addresses, or handles. `sizeOfImage` is formatted with lowercase hexadecimal digits (`0x279b000`).
+Returns sanitized identity from the profile matching the latest snapshot's `build`, with a precomputed weak `ETag` and `If-None-Match`/`304` support. Before the first snapshot, the first discovered profile (newest bundled version) is returned. A stale snapshot retains its version. Exposes no offsets, module base addresses, or handles. `sizeOfImage` is formatted with lowercase hexadecimal digits (`0x279b000` or `0x279c000`).
 
 Example:
 
@@ -252,7 +255,7 @@ Example:
 
 ### `GET /api/v1/catalog`
 
-Returns the configured catalog JSON file, compacted once at startup (`json.Compact` — insignificant whitespace removed, string contents preserved), and served on every call from precomputed bytes with `200 OK` (identity or negotiated gzip). It is static profile documentation, not a live memory read, and supports weak `ETag` + `If-None-Match` (`304`) and `Vary: Accept-Encoding` gzip as documented above.
+Returns the catalog matching the latest snapshot's `build` (or the default profile before the first snapshot). Every configured catalog is compacted once at startup (`json.Compact` — insignificant whitespace removed, string contents preserved) and served from precomputed bytes with `200 OK` (identity or negotiated gzip). It is static profile documentation, not a live memory read, and supports version-specific weak `ETag` + `If-None-Match` (`304`) and `Vary: Accept-Encoding` gzip as documented above.
 
 Top-level keys and sizes in the bundled version 3.4.95041 catalog:
 

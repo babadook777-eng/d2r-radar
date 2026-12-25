@@ -14,16 +14,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1 
 Outputs in `<OutputDir>`:
 - `d2rradar_<version>_windows_amd64/` staging folder:
   - `d2rradar.exe` (built from `./cmd/d2rradar`)
-  - `runtime/3.4.95041.runtime.json`, `catalog/3.4.95041.catalog.json`, `schema/schema.json`
-  - `profiles/` copies of all three profile files so running `d2rradar.exe` from the
-    package root works with its default relative flags without extra arguments
+  - `runtime/3.4.95041.runtime.json`, `runtime/3.4.95032.runtime.json`
+  - `catalog/3.4.95041.catalog.json`, `catalog/3.4.95032.catalog.json`, `schema/schema.json`
+  - `profiles/` copies of both runtime/catalog pairs plus the schema so running `d2rradar.exe` from the
+    package root automatically detects either supported client without extra arguments
   - `docs/*.md`, `scripts/README.md` (target of the `../scripts/README.md` link from
     packaged `docs/SOURCES.md`), `LICENSE`, `version.json`, `SHA256SUMS`
 - `d2rradar_<version>_windows_amd64.zip` — archive with top-level folder `d2rradar_<version>_windows_amd64/`
 - `d2rradar_<version>_windows_amd64.zip.sha256` — `<sha256>  <zipname>` line
 
 `version.json` contains `name`, `version`, `commit`, `goos`, `goarch`, `goVersion`,
-`profileBuild`, profile entry paths and `checksumsFile`. `SHA256SUMS` uses lowercase
+`profileBuild`, profile entry paths and `checksumsFile`. The executable embeds the original
+radar icon and Windows version metadata through `go generate ./cmd/d2rradar`; the generated
+`resource.syso` is ignored and cleaned/restored by packaging. `SHA256SUMS` uses lowercase
 SHA-256, two spaces, sorted forward-slash relative paths (`<hash>  <rel/path>`), covers
 every payload file including `version.json`, and excludes itself.
 
@@ -43,7 +46,7 @@ Verify hashes from Git Bash: `(cd <staging-dir> && sha256sum -c SHA256SUMS)` or 
 
 **Opt-in, read-only, and explicit-target only.** Never run automatically by CI.
 
-Prerequisites: matching D2R 3.4.95041 client already running and a character loaded in game,
+Prerequisites: a supported D2R client (Steam 3.4.95041 or Battle.net 3.4.95032) already running and a character loaded in game,
 plus a built `d2rradar.exe` (default `<repo>\d2rradar.exe`, or pass `-Binary` pointing to a
 packaged binary). Preview the plan without launching anything:
 
@@ -64,6 +67,7 @@ Safety properties:
 - Requires `-ConfirmLive` (or env `D2RRADAR_LIVE_ACCEPTANCE=1`), a positive nonzero
   `-ProcessId` (never by-name attachment), and a non-empty `-Character`.
 - `-DryRun` performs a read-only `Get-Process` lookup and prints the planned actions only.
+- Starts with automatic profile discovery by default and verifies the selected `/profile` build against the target executable's `FileVersion`. Passing `-ProfilePath` forces one profile; its matching catalog is derived automatically unless `-CatalogPath` is also supplied.
 - Checks listener host is loopback and port is free before starting its child.
 - Polls only HTTP `GET` on `/health`, `/api/v1/profile`, `/api/v1/snapshot` and verifies:
   fresh attachment (`attached && !stale`), matching build, non-null `mainPlayer`, and

@@ -46,9 +46,9 @@ type catalogDocument struct {
 	} `json:"tables"`
 }
 
-func loadCatalogForTest(t *testing.T) catalogDocument {
+func loadCatalogForTest(t *testing.T, version string) catalogDocument {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "profiles", "3.4.95041.catalog.json"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "profiles", version+".catalog.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,67 +71,75 @@ func requireHexEqual(t *testing.T, label, catalogText string, runtimeValue uint6
 }
 
 func TestRuntimeMatchesPublicCatalog(t *testing.T) {
-	runtime, err := Load(filepath.Join("..", "..", "profiles", "3.4.95041.runtime.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	catalog := loadCatalogForTest(t)
-	if catalog.ModuleIdentity.Build != runtime.Build || catalog.ModuleIdentity.ClientVersionString != runtime.FileVersion {
-		t.Fatalf("build identity mismatch: catalog=%+v runtime=%s/%s", catalog.ModuleIdentity, runtime.Build, runtime.FileVersion)
-	}
-	requireHexEqual(t, "SizeOfImage", catalog.ModuleIdentity.SizeOfImage, uint64(runtime.SizeOfImage))
+	for _, version := range []string{"3.4.95041", "3.4.95032"} {
+		t.Run(version, func(t *testing.T) {
+			runtime, err := Load(filepath.Join("..", "..", "profiles", version+".runtime.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			catalog := loadCatalogForTest(t, version)
+			if catalog.ModuleIdentity.Build != runtime.Build || catalog.ModuleIdentity.ClientVersionString != runtime.FileVersion {
+				t.Fatalf("build identity mismatch: catalog=%+v runtime=%s/%s", catalog.ModuleIdentity, runtime.Build, runtime.FileVersion)
+			}
+			requireHexEqual(t, "SizeOfImage", catalog.ModuleIdentity.SizeOfImage, uint64(runtime.SizeOfImage))
+			if version == "3.4.95032" {
+				requireHexEqual(t, "Battle.net UnitTable", "0x1EBE5F0", uint64(runtime.Globals["UnitTable"].RVA))
+				requireHexEqual(t, "Battle.net key binding blob", "0x19E95E4", uint64(runtime.KeyBindings.BlobRVA))
+			}
 
-	for name, global := range runtime.Globals {
-		entry, ok := catalog.OffsetFields[name]
-		if !ok {
-			entry, ok = catalog.HardcodedGlobals[name]
-		}
-		if !ok {
-			t.Errorf("runtime global %s missing from catalog", name)
-			continue
-		}
-		requireHexEqual(t, "global "+name, entry.RVA, uint64(global.RVA))
-	}
+			for name, global := range runtime.Globals {
+				entry, ok := catalog.OffsetFields[name]
+				if !ok {
+					entry, ok = catalog.HardcodedGlobals[name]
+				}
+				if !ok {
+					t.Errorf("runtime global %s missing from catalog", name)
+					continue
+				}
+				requireHexEqual(t, "global "+name, entry.RVA, uint64(global.RVA))
+			}
 
-	requireHexEqual(t, "UnitTable base", catalog.UnitTable.BaseRVA, uint64(runtime.Globals["UnitTable"].RVA))
-	requireHexEqual(t, "UnitTable category stride", firstHex(t, catalog.UnitTable.CategoryStrideBytes), uint64(runtime.UnitTable.CategoryStride))
-	if catalog.UnitTable.BucketsPerCategory != runtime.UnitTable.Buckets {
-		t.Fatalf("bucket count: catalog=%d runtime=%d", catalog.UnitTable.BucketsPerCategory, runtime.UnitTable.Buckets)
-	}
-	unit := catalog.Structs["Unit"]
-	for name, field := range runtime.Unit.Fields {
-		raw, ok := unit.Fields[name]
-		if !ok {
-			t.Errorf("unit field %s missing from catalog", name)
-			continue
-		}
-		var catalogField struct {
-			Off string `json:"off"`
-		}
-		if err := json.Unmarshal(raw, &catalogField); err != nil {
-			t.Errorf("unit field %s has invalid catalog entry: %v", name, err)
-			continue
-		}
-		requireHexEqual(t, "unit."+name, catalogField.Off, uint64(field.Offset))
-	}
+			requireHexEqual(t, "UnitTable base", catalog.UnitTable.BaseRVA, uint64(runtime.Globals["UnitTable"].RVA))
+			requireHexEqual(t, "UnitTable category stride", firstHex(t, catalog.UnitTable.CategoryStrideBytes), uint64(runtime.UnitTable.CategoryStride))
+			if catalog.UnitTable.BucketsPerCategory != runtime.UnitTable.Buckets {
+				t.Fatalf("bucket count: catalog=%d runtime=%d", catalog.UnitTable.BucketsPerCategory, runtime.UnitTable.Buckets)
+			}
+			unit := catalog.Structs["Unit"]
+			for name, field := range runtime.Unit.Fields {
+				raw, ok := unit.Fields[name]
+				if !ok {
+					t.Errorf("unit field %s missing from catalog", name)
+					continue
+				}
+				var catalogField struct {
+					Off string `json:"off"`
+				}
+				if err := json.Unmarshal(raw, &catalogField); err != nil {
+					t.Errorf("unit field %s has invalid catalog entry: %v", name, err)
+					continue
+				}
+				requireHexEqual(t, "unit."+name, catalogField.Off, uint64(field.Offset))
+			}
 
-	stats := catalog.Structs["StatListEx"]
-	for name, id := range runtime.Stats.IDs {
-		if catalogID, ok := stats.StatIDs[name]; !ok || catalogID != id {
-			t.Errorf("stat %s: catalog=%d present=%v runtime=%d", name, catalogID, ok, id)
-		}
-	}
-	requireHexEqual(t, "stats base ptr", stats.BaseHeader.PtrOff, uint64(runtime.Stats.BasePtr))
-	requireHexEqual(t, "stats base count", stats.BaseHeader.CountOff, uint64(runtime.Stats.BaseCount))
-	requireHexEqual(t, "stats full ptr", stats.FullHeader.PtrOff, uint64(runtime.Stats.FullPtr))
-	requireHexEqual(t, "stats full count", stats.FullHeader.CountOff, uint64(runtime.Stats.FullCount))
-	for name, offset := range runtime.Client.Menus {
-		catalogOffset, ok := catalog.Tables.Menus.Indices[name]
-		if !ok {
-			t.Errorf("menu %s missing from catalog", name)
-			continue
-		}
-		requireHexEqual(t, "menu "+name, catalogOffset, uint64(offset))
+			stats := catalog.Structs["StatListEx"]
+			for name, id := range runtime.Stats.IDs {
+				if catalogID, ok := stats.StatIDs[name]; !ok || catalogID != id {
+					t.Errorf("stat %s: catalog=%d present=%v runtime=%d", name, catalogID, ok, id)
+				}
+			}
+			requireHexEqual(t, "stats base ptr", stats.BaseHeader.PtrOff, uint64(runtime.Stats.BasePtr))
+			requireHexEqual(t, "stats base count", stats.BaseHeader.CountOff, uint64(runtime.Stats.BaseCount))
+			requireHexEqual(t, "stats full ptr", stats.FullHeader.PtrOff, uint64(runtime.Stats.FullPtr))
+			requireHexEqual(t, "stats full count", stats.FullHeader.CountOff, uint64(runtime.Stats.FullCount))
+			for name, offset := range runtime.Client.Menus {
+				catalogOffset, ok := catalog.Tables.Menus.Indices[name]
+				if !ok {
+					t.Errorf("menu %s missing from catalog", name)
+					continue
+				}
+				requireHexEqual(t, "menu "+name, catalogOffset, uint64(offset))
+			}
+		})
 	}
 }
 
@@ -155,42 +163,46 @@ var externalCatalogWording = regexp.MustCompile(`(?i)d2go|reference client|inher
 var brokenCatalogWording = regexp.MustCompile(`(?i)verified by and|exact port of\s*$|not read by\s*$|[,;]\s*\)|\bfrom\s*$|\bin\s*$`)
 
 func TestCatalogIsSelfContained(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "profiles", "3.4.95041.catalog.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var document any
-	if err := json.Unmarshal(data, &document); err != nil {
-		t.Fatal(err)
-	}
-	var walk func(string, any)
-	walk = func(path string, value any) {
-		switch typed := value.(type) {
-		case map[string]any:
-			for key, child := range typed {
-				switch strings.ToLower(key) {
-				case "source", "sourcelabel", "sourcelabels", "areasource", "canonicalsources":
-					t.Errorf("%s.%s: external source metadata is not self-contained", path, key)
+	for _, version := range []string{"3.4.95041", "3.4.95032"} {
+		t.Run(version, func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join("..", "..", "profiles", version+".catalog.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var document any
+			if err := json.Unmarshal(data, &document); err != nil {
+				t.Fatal(err)
+			}
+			var walk func(string, any)
+			walk = func(path string, value any) {
+				switch typed := value.(type) {
+				case map[string]any:
+					for key, child := range typed {
+						switch strings.ToLower(key) {
+						case "source", "sourcelabel", "sourcelabels", "areasource", "canonicalsources":
+							t.Errorf("%s.%s: external source metadata is not self-contained", path, key)
+						}
+						walk(path+"."+key, child)
+					}
+				case []any:
+					for i, child := range typed {
+						walk(path+"["+strconv.Itoa(i)+"]", child)
+					}
+				case string:
+					if strings.TrimSpace(typed) == "" {
+						t.Errorf("%s: empty description/value", path)
+					}
+					if externalCatalogReference.MatchString(typed) || externalCatalogWording.MatchString(typed) {
+						t.Errorf("%s: external reference or wording: %s", path, typed)
+					}
+					if brokenCatalogWording.MatchString(typed) {
+						t.Errorf("%s: citation removal left broken wording: %s", path, typed)
+					}
 				}
-				walk(path+"."+key, child)
 			}
-		case []any:
-			for i, child := range typed {
-				walk(path+"["+strconv.Itoa(i)+"]", child)
-			}
-		case string:
-			if strings.TrimSpace(typed) == "" {
-				t.Errorf("%s: empty description/value", path)
-			}
-			if externalCatalogReference.MatchString(typed) || externalCatalogWording.MatchString(typed) {
-				t.Errorf("%s: external reference or wording: %s", path, typed)
-			}
-			if brokenCatalogWording.MatchString(typed) {
-				t.Errorf("%s: citation removal left broken wording: %s", path, typed)
-			}
-		}
+			walk("$", document)
+		})
 	}
-	walk("$", document)
 }
 
 func TestEngineAddressCatalogDeduplicated(t *testing.T) {

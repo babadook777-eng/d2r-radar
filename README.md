@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/babadook777-eng/d2r-radar)](https://github.com/babadook777-eng/d2r-radar/releases)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**d2r-radar** is an external, read-only memory reader for **Diablo II: Resurrected 3.4.95041** on Windows x64. It publishes game data through a local JSON/SSE API and an embedded browser dashboard.
+**d2r-radar** is an external, read-only memory reader for **Diablo II: Resurrected 3.4.95041 (Steam)** and **3.4.95032 (Battle.net)** on Windows x64. It automatically detects the supported client version and publishes game data through a local JSON/SSE API and an embedded browser dashboard.
 
 Versioned JSON profiles keep addresses, structure layouts, stat/skill names, and display tables outside the Go code. The service never writes game memory, injects code, calls game functions, or sends game input.
 
@@ -21,7 +21,9 @@ Versioned JSON profiles keep addresses, structure layouts, stat/skill names, and
 ## Requirements
 
 - Windows x64
-- D2R client **3.4.95041** (`SizeOfImage`: `0x279B000`)
+- One of the supported D2R clients:
+  - **Steam 3.4.95041** — `SizeOfImage` `0x279B000`
+  - **Battle.net 3.4.95032** — `SizeOfImage` `0x279C000`
 - Go **1.25+** only when building from source
 
 ## Quick start
@@ -30,7 +32,7 @@ Versioned JSON profiles keep addresses, structure layouts, stat/skill names, and
 
 Download and extract the ready-to-run package:
 
-[**d2r-radar v1.0.0 Windows x64 ZIP**](https://github.com/babadook777-eng/d2r-radar/releases/download/v1.0.0/d2r-radar_1.0.0_windows_amd64.zip)
+[**d2r-radar v1.1.0 Windows x64 ZIP**](https://github.com/babadook777-eng/d2r-radar/releases/download/v1.1.0/d2r-radar_1.1.0_windows_amd64.zip)
 
 The executable inside the package is named `d2rradar.exe`.
 
@@ -42,7 +44,7 @@ From the extracted directory:
 d2rradar.exe -character YourCharacter
 ```
 
-`-character` is optional. If omitted, the reader selects the main player automatically. D2R can be started before or after the service; attachment is retried automatically.
+`-character` is optional. If omitted, the reader selects the main player automatically. **The client version is also detected automatically**: both bundled profiles are loaded, and the reader selects the one matching the running process. You do not need `-profile` or `-catalog` for either Steam or Battle.net. D2R can be started before or after the service; attachment and version selection are retried automatically.
 
 ### 3. Open
 
@@ -60,6 +62,7 @@ Keep the console open while using the service. Press `Ctrl+C` to stop it.
 git clone https://github.com/babadook777-eng/d2r-radar.git
 cd d2r-radar
 go test -mod=readonly ./...
+go generate ./cmd/d2rradar
 go build -mod=readonly -o d2rradar.exe ./cmd/d2rradar
 d2rradar.exe -character YourCharacter
 ```
@@ -68,8 +71,9 @@ d2rradar.exe -character YourCharacter
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-profile` | `profiles/3.4.95041.runtime.json` | Validated runtime profile |
-| `-catalog` | `profiles/3.4.95041.catalog.json` | Reference catalog served by the API |
+| `-profile` | empty (automatic) | Force one runtime profile; requires `-catalog` and disables version auto-detection |
+| `-catalog` | empty (automatic) | Catalog for the forced profile; requires `-profile` |
+| `-profiles` | `profiles` | Directory scanned for `*.runtime.json` and matching catalogs |
 | `-listen` | `127.0.0.1:8765` | Loopback listen address |
 | `-pid` | `0` | Explicit D2R process ID; `0` enables automatic discovery |
 | `-character` | `""` | Preferred character name for main-player selection |
@@ -79,6 +83,12 @@ Example with an explicit process:
 
 ```bat
 d2rradar.exe -pid 12345 -character YourCharacter -interval 500ms
+```
+
+To force one version instead of automatic detection:
+
+```bat
+d2rradar.exe -profile profiles/3.4.95032.runtime.json -catalog profiles/3.4.95032.catalog.json
 ```
 
 ## HTTP API
@@ -163,20 +173,25 @@ Complete DTO tables: [docs/API.md](docs/API.md). Native layouts and pointer chai
 
 ## Versioned profiles
 
-| File | Role |
-| --- | --- |
-| `profiles/3.4.95041.runtime.json` | Runtime addresses, layouts, limits, stat/skill IDs, and display tables |
-| `profiles/3.4.95041.catalog.json` | Full self-contained reference and evidence catalog |
-| `profiles/schema.json` | Strict JSON Schema for runtime profiles |
+| File | Client | Role |
+| --- | --- | --- |
+| `profiles/3.4.95041.runtime.json` | Steam 3.4.95041 | Runtime addresses, layouts, limits, stat/skill IDs, and display tables |
+| `profiles/3.4.95041.catalog.json` | Steam 3.4.95041 | Self-contained reference and evidence catalog |
+| `profiles/3.4.95032.runtime.json` | Battle.net 3.4.95032 | Runtime addresses, layouts, limits, stat/skill IDs, and display tables |
+| `profiles/3.4.95032.catalog.json` | Battle.net 3.4.95032 | Self-contained reference and evidence catalog |
+| `profiles/schema.json` | All profiles | Strict JSON Schema for runtime profiles |
 
-The reader has no built-in 3.4.95041 RVA table. For a new build with compatible structure semantics, add a new runtime profile and catalog without recompiling. Changes to native encoding or pointer semantics may also require reader changes.
+The reader has no built-in RVA table for either client. At startup it discovers every `*.runtime.json` profile and its matching catalog, then selects a profile through validated process attachment. `/health`, `/api/v1/profile`, `/api/v1/catalog`, snapshots, and the dashboard follow the active version. For another build with compatible structure semantics, add a new runtime/catalog pair without recompiling. Changes to native encoding or pointer semantics may also require reader changes.
 
-See [docs/OFFSETS_95041.md](docs/OFFSETS_95041.md) for address conventions and catalog organization.
+Address conventions: [Steam 3.4.95041](docs/OFFSETS_95041.md) · [Battle.net 3.4.95032](docs/OFFSETS_3.4.95032.md).
 
 ## Architecture
 
 ```text
-Versioned JSON profile
+Versioned JSON profiles
+        |
+        v
+Automatic validated profile selection
         |
         v
 Read-only reader --> Single polling worker --> Immutable snapshot store
@@ -200,7 +215,8 @@ internal/profile/   Strict profile types, validation, and schema support
 internal/winmem/    Read-only Windows process access
 internal/service/   Polling worker and immutable snapshot store
 internal/httpapi/   HTTP API, SSE, and OpenAPI
-profiles/           Runtime profile, catalog, and JSON Schema
+profiles/           Runtime profiles, catalogs, and JSON Schema
+assets/             Original radar icon sources and Windows icon
 web/                Embedded dashboard and API documentation UI
 examples/           Python, JavaScript, and Go clients
 docs/               Detailed API, structures, offsets, and evidence
@@ -213,7 +229,8 @@ scripts/            Release packaging and opt-in live acceptance
 | --- | --- |
 | [docs/API.md](docs/API.md) | Complete field-by-field HTTP reference |
 | [docs/STRUCTURES.md](docs/STRUCTURES.md) | Native structures, offsets, and pointer chains |
-| [docs/OFFSETS_95041.md](docs/OFFSETS_95041.md) | Build identity, RVA conventions, AOBs, and address catalog |
+| [docs/OFFSETS_95041.md](docs/OFFSETS_95041.md) | Steam 3.4.95041 identity, RVA conventions, AOBs, and address catalog |
+| [docs/OFFSETS_3.4.95032.md](docs/OFFSETS_3.4.95032.md) | Battle.net 3.4.95032 identity, verified RVA mapping, and evidence |
 | [docs/CLIENTS.md](docs/CLIENTS.md) | Dashboard, browser, SSE, and client integration |
 | [docs/SOURCES.md](docs/SOURCES.md) | Evidence levels and live-versus-synthetic boundaries |
 | [examples/README.md](examples/README.md) | Client commands, flags, and error handling |
@@ -225,6 +242,7 @@ scripts/            Release packaging and opt-in live acceptance
 ```bash
 go vet -mod=readonly ./...
 go test -mod=readonly -count=1 ./...
+go generate ./cmd/d2rradar
 go build -mod=readonly ./cmd/d2rradar
 node --test web/app.test.js
 python examples/python/test_client.py

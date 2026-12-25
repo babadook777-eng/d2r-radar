@@ -13,6 +13,7 @@ import (
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	st := s.store.Status()
+	b := s.activeBundle()
 	healthy := st.Attached && !st.Stale
 	state := "degraded"
 	var lastErr any
@@ -25,8 +26,8 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	}
 	resp := map[string]any{
 		"status":             state,
-		"build":              s.profile.Build,
-		"fileVersion":        s.profile.FileVersion,
+		"build":              b.profile.Build,
+		"fileVersion":        b.profile.FileVersion,
 		"attached":           st.Attached,
 		"lastSuccess":        st.LastSuccess,
 		"stale":              st.Stale,
@@ -281,14 +282,15 @@ func filterIndices[T any](in []T, keep func(int) bool) []T {
 }
 
 func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("ETag", s.profileETag)
-	if ifNoneMatch(r.Header.Values("If-None-Match"), s.profileETag) {
+	b := s.activeBundle()
+	w.Header().Set("ETag", b.profileETag)
+	if ifNoneMatch(r.Header.Values("If-None-Match"), b.profileETag) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(s.profileJSON)
+	_, _ = w.Write(b.profileJSON)
 }
 
 // acceptsGzip parses Accept-Encoding for gzip or wildcard with nonzero q.
@@ -332,18 +334,19 @@ func acceptsGzip(values []string) bool {
 }
 
 func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {
+	b := s.activeBundle()
 	w.Header().Set("Vary", "Accept-Encoding")
-	w.Header().Set("ETag", s.catalogETag)
+	w.Header().Set("ETag", b.catalogETag)
 	gzipped := acceptsGzip(r.Header.Values("Accept-Encoding"))
-	if ifNoneMatch(r.Header.Values("If-None-Match"), s.catalogETag) {
+	if ifNoneMatch(r.Header.Values("If-None-Match"), b.catalogETag) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	body := s.catalogJSON
+	body := b.catalogJSON
 	if gzipped {
 		w.Header().Set("Content-Encoding", "gzip")
-		body = s.catalogGzip
+		body = b.catalogGzip
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(body)
