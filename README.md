@@ -32,7 +32,7 @@ Versioned JSON profiles keep addresses, structure layouts, stat/skill names, and
 
 Download and extract the ready-to-run package:
 
-[**d2r-radar v1.1.0 Windows x64 ZIP**](https://github.com/babadook777-eng/d2r-radar/releases/download/v1.1.0/d2r-radar_1.1.0_windows_amd64.zip)
+[**d2r-radar v1.1.1 Windows x64 ZIP**](https://github.com/babadook777-eng/d2r-radar/releases/download/v1.1.1/d2r-radar_1.1.1_windows_amd64.zip)
 
 The executable inside the package is named `d2rradar.exe`.
 

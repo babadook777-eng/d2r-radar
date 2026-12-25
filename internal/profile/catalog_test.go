@@ -206,59 +206,66 @@ func TestCatalogIsSelfContained(t *testing.T) {
 }
 
 func TestEngineAddressCatalogDeduplicated(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "profiles", "3.4.95041.catalog.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var root map[string]any
-	if err := json.Unmarshal(data, &root); err != nil {
-		t.Fatal(err)
-	}
-	engine, ok := root["engineAddressCatalog"].(map[string]any)
-	if !ok {
-		t.Fatal("engineAddressCatalog is missing or invalid")
-	}
-	seen := make(map[uint64]string)
-	canonicalCount := 0
-	for _, section := range []string{"globals", "functionAnchors", "siteAnchors"} {
-		records, ok := engine[section].(map[string]any)
-		if !ok {
-			t.Fatalf("%s is missing or invalid", section)
-		}
-		for name, raw := range records {
-			record, ok := raw.(map[string]any)
+	for _, tc := range []struct {
+		version string
+		maxSize uint64
+	}{{"3.4.95041", 0x279B000}, {"3.4.95032", 0x279C000}} {
+		t.Run(tc.version, func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join("..", "..", "profiles", tc.version+".catalog.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var root map[string]any
+			if err := json.Unmarshal(data, &root); err != nil {
+				t.Fatal(err)
+			}
+			engine, ok := root["engineAddressCatalog"].(map[string]any)
 			if !ok {
-				t.Fatalf("%s.%s is not an object", section, name)
+				t.Fatal("engineAddressCatalog is missing or invalid")
 			}
-			rvaText, _ := record["rva"].(string)
-			rva, err := ParseHex(rvaText)
-			if err != nil || rva == 0 || rva >= 0x279B000 {
-				t.Errorf("%s.%s has invalid RVA %q", section, name, rvaText)
+			seen := make(map[uint64]string)
+			canonicalCount := 0
+			for _, section := range []string{"globals", "functionAnchors", "siteAnchors"} {
+				records, ok := engine[section].(map[string]any)
+				if !ok {
+					t.Fatalf("%s is missing or invalid", section)
+				}
+				for name, raw := range records {
+					record, ok := raw.(map[string]any)
+					if !ok {
+						t.Fatalf("%s.%s is not an object", section, name)
+					}
+					rvaText, _ := record["rva"].(string)
+					rva, err := ParseHex(rvaText)
+					if err != nil || rva == 0 || rva >= tc.maxSize {
+						t.Errorf("%s.%s has invalid RVA %q", section, name, rvaText)
+					}
+					if previous, exists := seen[rva]; exists {
+						t.Errorf("duplicate canonical RVA %#x: %s and %s.%s", rva, previous, section, name)
+					}
+					seen[rva] = section + "." + name
+					if description, _ := record["description"].(string); strings.TrimSpace(description) == "" {
+						t.Errorf("%s.%s has no self-contained description", section, name)
+					}
+					canonicalCount++
+				}
 			}
-			if previous, exists := seen[rva]; exists {
-				t.Errorf("duplicate canonical RVA %#x: %s and %s.%s", rva, previous, section, name)
+			aliases, ok := engine["aliases"].(map[string]any)
+			if !ok {
+				t.Fatal("engineAddressCatalog.aliases is missing or invalid")
 			}
-			seen[rva] = section + "." + name
-			if description, _ := record["description"].(string); strings.TrimSpace(description) == "" {
-				t.Errorf("%s.%s has no self-contained description", section, name)
+			for name, raw := range aliases {
+				pointer, _ := raw.(string)
+				if !strings.HasPrefix(pointer, "/") {
+					t.Errorf("alias %s is not a JSON Pointer: %q", name, pointer)
+					continue
+				}
+				resolveCatalogPointer(t, root, pointer)
 			}
-			canonicalCount++
-		}
-	}
-	aliases, ok := engine["aliases"].(map[string]any)
-	if !ok {
-		t.Fatal("engineAddressCatalog.aliases is missing or invalid")
-	}
-	for name, raw := range aliases {
-		pointer, _ := raw.(string)
-		if !strings.HasPrefix(pointer, "/") {
-			t.Errorf("alias %s is not a JSON Pointer: %q", name, pointer)
-			continue
-		}
-		resolveCatalogPointer(t, root, pointer)
-	}
-	if canonicalCount != 123 || len(aliases) != 118 {
-		t.Fatalf("unexpected 3.4.95041 engine catalog counts: canonical=%d aliases=%d", canonicalCount, len(aliases))
+			if canonicalCount != 123 || len(aliases) != 118 {
+				t.Fatalf("unexpected %s engine catalog counts: canonical=%d aliases=%d", tc.version, canonicalCount, len(aliases))
+			}
+		})
 	}
 }
 

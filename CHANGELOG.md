@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.1.1] — 2026-12-25
+
+### Changed — complete Battle.net address catalog
+
+- Unpacked Battle.net 3.4.95032 with the independently validated 16 KiB Eidolon pad at loader file offset `0x2206E40`. All 5,595 text pages were recovered; all 2,879 live-readable pages match byte-for-byte.
+- Completed the 3.4.95032 catalog to **123 canonical engine RVAs, 118 aliases, and 15 runtime AOB signatures**. Added instruction-aware masked RIP/rel32 and targeted string/xref proofs instead of omitting cold-page records or assuming a uniform section delta.
+- Renamed the Steam reference document to `docs/OFFSETS_3.4.95041.md` for consistent full-version naming.
+
 ## [1.1.0] — 2026-12-25
 
 ### Added — automatic Steam and Battle.net version selection

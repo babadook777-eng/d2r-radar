@@ -61,24 +61,31 @@ The following are unchanged from 3.4.95041 and are stored explicitly in the 3.4.
 
 Live read-only acceptance observed the main player, units, vitals, named stats and skills, inventory, mercenary, quests, roster, map seed, hotbar, and 59 keybindings. Later automatic-profile acceptance also confirmed build/profile/catalog switching on a running Battle.net client. Optional pointers can be legitimately unavailable during lifecycle transitions; check snapshot `warnings` and `stale` rather than treating an absent optional value as zero.
 
-## AOB and cold-page evidence
+## Unpacking and AOB evidence
 
-The live `.text` scan read 2,879 of 5,595 pages. The remaining 2,716 pages were committed `MEM_IMAGE` pages with `PAGE_NOACCESS`; RPM returned `ERROR_PARTIAL_COPY`. These are **cold/unreadable pages, not missing code**. Patterns and RIP displacement bytes were evaluated only when fully readable.
+The packed client and loader were analysed read-only. The actual 16 KiB Eidolon pad was located in `D2R_loader.dll` at file offset **`0x2206E40`**, rather than assumed from 3.4.95041. Its correctness was pinned by independent `.pdata` prologue scoring and by `C XOR P` matches against live plaintext pages.
 
-- 13 runtime AOB anchors were selected, including the documented multi-hit UI semantic anchor.
-- `GameData` and `WidgetStatesOffset` have live runtime evidence but no direct AOB claim in this profile. `WidgetStatesOffset` is also consistent with the verified `GameCtx + 8` invariant.
-- The engine address catalog retains only unique live AOB mappings: 11 globals, 54 function anchors, and 2 site anchors, with 70 JSON Pointer aliases. Unresolved, ambiguous, and cold-page-only candidates are omitted.
+- All **5,595/5,595** `.text` pages were decrypted over 4,096 cyclic windows per page. The minimum window margin was `0.4529`; no page emitted an entropy/margin warning.
+- The resulting text is byte-identical to live plaintext on **2,879/2,879** previously readable pages (11,792,384 bytes). Cold-page placeholders were never used as ground truth.
+- Strict chain-aware `.pdata` function decode coverage is **97.02%**; whole-text entropy is `6.519851`. Residual non-decoding stubs occupy 25,621 bytes (`0.112%` of `.text`) and are listed as analysis limits, not presented as valid anchors.
+- All **15 runtime AOB signatures** resolve in the full text, including `GameData`, `WidgetStatesOffset`, and the documented multi-hit UI semantic anchor.
+- The engine address catalog is complete: **31 globals, 79 function anchors, 13 site anchors, and 118 JSON Pointer aliases**. 110 canonical records have unique full-text AOB proofs, 5 have instruction-aware masked RIP/rel32 proofs, and 8 shared-engine globals have targeted string/xref proofs. Seventy-eight also have exact live AOB agreement.
+- Of 132 usable AOBs in the broader 153-entry reference profile, **129 are unique**. The previously unexplained 51 cold-page misses are all resolved statically. Remaining records were recovered through targeted masked/xref analysis rather than omitted or guessed.
 - Function and site RVAs are documentation anchors only. The reader never calls, hooks, patches, or writes them.
 
-Offline section comparison also showed why a blanket `.data + 0x1000` rule is unsafe for unrelated globals: pointer cross-references include `+0x1010` and other deltas. The runtime table above was therefore validated individually.
+The first live scan treated 2,716 `PAGE_NOACCESS` pages as cold/unknown, not missing code. Full static unpacking subsequently explained those pages. Avoid the residual non-decoding ranges recorded in the analysis report when creating new anchors or hooks.
+
+Offline section comparison also showed why a blanket `.data + 0x1000` rule is unsafe for unrelated globals: pointer cross-references include `+0x1010` and other deltas. Every address in the catalog was therefore derived individually, even where the final delta happens to be `+0x1000`.
 
 ## Published artifact identity
 
-Only hashes and sizes are published; game executables and memory dumps are not included in the repository or release archives.
+Only hashes and sizes are published; game executables, loaders, and memory dumps are not included in the repository or release archives.
 
 | Artifact | SHA-256 | Size |
 | --- | --- | ---: |
 | Battle.net client executable | `a04cfaeee9890ed0215c8ab68b6b9c0f8d5cfdef3bc81119b8ccdc3bb4d2f30d` | 32,180,944 bytes |
-| Live text buffer, including marked cold-page placeholders | `dd9cfac0d4f4430562bd64c5386b0208d1acb5db6dde00af032916d994c0ac6e` | 22,916,544 bytes |
+| `D2R_loader.dll` | `fc173134640a5f69fd660a1bbb4f95fc0e0969e590bfbf037d67a2ccc60e4093` | 40,552,656 bytes |
+| Fully decrypted analysis text | `1cca3ecb84ace1ebe0c2fde149a2d7938bbdd0a6a15eadc80e3640f1a6246b12` | 22,916,544 bytes |
+| Analysis-only unpacked PE | `befa2da00594b25c24c1b89c5a5d113444d76c9ebda483ac87edd503e4696b88` | 32,180,944 bytes |
 
 Machine-readable values and evidence are in [`profiles/3.4.95032.catalog.json`](../profiles/3.4.95032.catalog.json); the reader consumes [`profiles/3.4.95032.runtime.json`](../profiles/3.4.95032.runtime.json).
