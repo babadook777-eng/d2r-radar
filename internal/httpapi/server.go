@@ -2,6 +2,9 @@ package httpapi
 
 import (
 	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"d2rradar/internal/profile"
@@ -22,6 +26,28 @@ const (
 	MaxLimit     = 1024
 )
 
+type profileResponse struct {
+	SchemaVersion int    `json:"schemaVersion"`
+	Kind          string `json:"kind"`
+	Build         int    `json:"build"`
+	FileVersion   string `json:"fileVersion"`
+	ProcessName   string `json:"processName"`
+	ModuleName    string `json:"moduleName"`
+	SizeOfImage   string `json:"sizeOfImage"`
+}
+
+func newProfileResponse(p *profile.Profile) profileResponse {
+	return profileResponse{
+		SchemaVersion: p.SchemaVersion,
+		Kind:          p.Kind,
+		Build:         p.Build,
+		FileVersion:   p.FileVersion,
+		ProcessName:   p.ProcessName,
+		ModuleName:    p.ModuleName,
+		SizeOfImage:   fmt.Sprintf("0x%x", uint64(p.SizeOfImage)),
+	}
+}
+
 // Config configures the read-only loopback HTTP server.
 type Config struct {
 	Profile    *profile.Profile
@@ -29,17 +55,31 @@ type Config struct {
 	Store      service.Store
 	ListenAddr string // loopback host:port; port 0 disables strict Host port matching (tests)
 	Build      string // optional build/version label exposed in /health
+	// SSEPollInterval is how often /api/v1/events checks the published store (default 100ms).
+	SSEPollInterval time.Duration
+	// SSEHeartbeat is the SSE comment heartbeat interval (default 15s).
+	SSEHeartbeat time.Duration
 }
 
 // Server is a read-only http.Handler enforcing loopback Host allowlist and security headers.
 type Server struct {
 	profile     *profile.Profile
 	catalogJSON []byte
+	catalogGzip []byte
+	catalogETag string
+	profileJSON []byte
+	profileETag string
 	store       service.Store
 	build       string
 
 	mu       sync.RWMutex
 	hostPort string // expected Host port; "" or "0" allows any port on a loopback host
+
+	ssePoll      time.Duration
+	sseHeartbeat time.Duration
+	sseDone      chan struct{}
+	sseClose     sync.Once
+	sseActive    atomic.Int64
 }
 
 // New validates inputs and returns a ready-to-use handler. It performs no network IO.
@@ -68,12 +108,39 @@ func New(cfg Config) (*Server, error) {
 		return nil, err
 	}
 	_, port, _ := net.SplitHostPort(cfg.ListenAddr)
+	profJSON, err := json.Marshal(newProfileResponse(cfg.Profile))
+	if err != nil {
+		return nil, errors.New("profile encoding failed")
+	}
+	var gzBuf bytes.Buffer
+	gz := gzip.NewWriter(&gzBuf)
+	if _, err := gz.Write(compact.Bytes()); err != nil {
+		return nil, errors.New("catalog gzip failed")
+	}
+	if err := gz.Close(); err != nil {
+		return nil, errors.New("catalog gzip failed")
+	}
+	poll := cfg.SSEPollInterval
+	if poll <= 0 {
+		poll = 100 * time.Millisecond
+	}
+	hb := cfg.SSEHeartbeat
+	if hb <= 0 {
+		hb = 15 * time.Second
+	}
 	return &Server{
-		profile:     cfg.Profile,
-		catalogJSON: compact.Bytes(),
-		store:       cfg.Store,
-		build:       cfg.Build,
-		hostPort:    port,
+		profile:      cfg.Profile,
+		catalogJSON:  compact.Bytes(),
+		catalogGzip:  gzBuf.Bytes(),
+		catalogETag:  weakETag(compact.Bytes()),
+		profileJSON:  profJSON,
+		profileETag:  weakETag(profJSON),
+		store:        cfg.Store,
+		build:        cfg.Build,
+		hostPort:     port,
+		ssePoll:      poll,
+		sseHeartbeat: hb,
+		sseDone:      make(chan struct{}),
 	}, nil
 }
 
@@ -117,7 +184,7 @@ func Listen(addr string) (net.Listener, error) {
 
 // NewHTTPServer builds an *http.Server with explicit header/idle timeouts and header size cap.
 func NewHTTPServer(addr string, handler http.Handler) *http.Server {
-	return &http.Server{
+	hs := &http.Server{
 		Addr:              addr,
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -126,11 +193,24 @@ func NewHTTPServer(addr string, handler http.Handler) *http.Server {
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    32 << 10,
 	}
+	if s, ok := handler.(*Server); ok {
+		hs.RegisterOnShutdown(s.Shutdown)
+	}
+	return hs
+}
+
+// Shutdown closes active SSE streams so http.Server.Shutdown can complete cleanly.
+// It never closes or mutates the snapshot store.
+func (s *Server) Shutdown() {
+	if s.sseDone != nil {
+		s.sseClose.Do(func() { close(s.sseDone) })
+	}
 }
 
 type headWriter struct{ http.ResponseWriter }
 
 func (h headWriter) Write(b []byte) (int, error) { return len(b), nil }
+func (h headWriter) Unwrap() http.ResponseWriter { return h.ResponseWriter }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -154,15 +234,21 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/health":
 		s.handleHealth(w, r)
 	case "/api/v1/profile":
-		s.handleProfile(w)
+		s.handleProfile(w, r)
 	case "/api/v1/catalog":
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(s.catalogJSON)
+		s.handleCatalog(w, r)
 	case "/api/v1/snapshot":
 		s.handleSnapshot(w, r)
 	case "/api/v1/units":
 		s.handleUnits(w, r)
+	case "/api/v1/player":
+		s.handlePlayer(w, r)
+	case "/api/v1/player/stats":
+		s.handlePlayerStats(w, r)
+	case "/api/v1/player/skills":
+		s.handlePlayerSkills(w, r)
+	case "/api/v1/events":
+		s.handleEvents(w, r)
 	case "/api/v1/openapi.json":
 		s.handleOpenAPI(w)
 	default:
@@ -237,6 +323,51 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// weakETag returns a weak validator over the exact serialized representation.
+func weakETag(b []byte) string {
+	sum := sha256.Sum256(b)
+	return `W/"` + hex.EncodeToString(sum[:16]) + `"`
+}
+
+func normalizeETag(tag string) string {
+	tag = strings.TrimSpace(tag)
+	if strings.HasPrefix(tag, "W/") || strings.HasPrefix(tag, "w/") {
+		tag = strings.TrimSpace(tag[2:])
+	}
+	return tag
+}
+
+// ifNoneMatch reports whether any If-None-Match validator weakly matches etag.
+func ifNoneMatch(values []string, etag string) bool {
+	want := normalizeETag(etag)
+	for _, v := range values {
+		for _, part := range strings.Split(v, ",") {
+			part = strings.TrimSpace(part)
+			if part == "*" || (part != "" && normalizeETag(part) == want) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func writeJSONWithETag(w http.ResponseWriter, r *http.Request, status int, v any) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "encode_error", "response encoding failed")
+		return
+	}
+	etag := weakETag(b)
+	w.Header().Set("ETag", etag)
+	if status == http.StatusOK && ifNoneMatch(r.Header.Values("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = w.Write(b)
+}
+
 func writeError(w http.ResponseWriter, status int, code, msg string) {
 	writeJSON(w, status, errorEnvelope{Error: errorBody{Code: code, Message: msg}})
 }
@@ -254,6 +385,24 @@ func parseLimit(q url.Values) (int, error) {
 		return 0, fmt.Errorf("limit must be 1..%d", MaxLimit)
 	}
 	return n, nil
+}
+
+func parseBoolQuery(q url.Values, key string, def bool) (bool, error) {
+	vals, ok := q[key]
+	if !ok {
+		return def, nil
+	}
+	if len(vals) != 1 {
+		return false, errors.New("invalid " + key)
+	}
+	switch vals[0] {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	default:
+		return false, errors.New("invalid " + key)
+	}
 }
 
 func parseUnitType(raw string) (uint32, error) {

@@ -70,12 +70,185 @@ func TestOpenAPISchemasHaveDescriptionsAndRouteReferences(t *testing.T) {
 	for path, raw := range paths {
 		operations := raw.(map[string]any)
 		get := operations["get"].(map[string]any)
+		if operations["head"] == nil {
+			t.Errorf("%s missing HEAD operation", path)
+		}
 		responses := get["responses"].(map[string]any)
 		success := responses["200"].(map[string]any)
 		content := success["content"].(map[string]any)
-		jsonContent := content["application/json"].(map[string]any)
-		if jsonContent["schema"] == nil {
-			t.Errorf("%s has no success response schema", path)
+		mediaType := "application/json"
+		if path == "/api/v1/events" {
+			mediaType = "text/event-stream"
+		}
+		jsonContent, ok := content[mediaType].(map[string]any)
+		if !ok || jsonContent["schema"] == nil {
+			t.Errorf("%s has no 200 %s response schema", path, mediaType)
+		}
+	}
+}
+
+func TestOpenAPIModernAPIContracts(t *testing.T) {
+	document := httpapi.OpenAPIDocument()
+	paths := document["paths"].(map[string]any)
+	schemas := document["components"].(map[string]any)["schemas"].(map[string]any)
+
+	// New routes, schemas, and error codes.
+	expectedSchemas := map[string][]string{
+		"PlayerResponse":       {"snapshotId", "capturedAt", "stale", "mainPlayer"},
+		"PlayerStatsResponse":  {"snapshotId", "capturedAt", "stale", "stats", "statValues"},
+		"PlayerSkillsResponse": {"snapshotId", "capturedAt", "stale", "skills", "skillList"},
+	}
+	for name, fields := range expectedSchemas {
+		raw := schemas[name].(map[string]any)
+		props := raw["properties"].(map[string]any)
+		for _, f := range fields {
+			p, ok := props[f].(map[string]any)
+			if !ok {
+				t.Errorf("schema %s missing property %s", name, f)
+				continue
+			}
+			if p["$ref"] == nil {
+				if desc, _ := p["description"].(string); desc == "" {
+					t.Errorf("schema %s.%s missing description", name, f)
+				}
+			}
+		}
+	}
+	playerProps := schemas["PlayerStatsResponse"].(map[string]any)["properties"].(map[string]any)
+	if playerProps["stats"].(map[string]any)["items"].(map[string]any)["$ref"] != "#/components/schemas/Stat" {
+		t.Errorf("PlayerStatsResponse.stats must reference Stat")
+	}
+	skillProps := schemas["PlayerSkillsResponse"].(map[string]any)["properties"].(map[string]any)
+	if skillProps["skillList"].(map[string]any)["items"].(map[string]any)["$ref"] != "#/components/schemas/Skill" {
+		t.Errorf("PlayerSkillsResponse.skillList must reference Skill")
+	}
+	errDesc := schemas["Error"].(map[string]any)["properties"].(map[string]any)["code"].(map[string]any)["description"].(string)
+	for _, code := range []string{"snapshot_unavailable", "player_not_found", "invalid_active_only", "invalid_corpses", "forbidden_host", "method_not_allowed", "not_found"} {
+		if !strings.Contains(errDesc, code) {
+			t.Errorf("Error.code description missing %s", code)
+		}
+	}
+
+	// Path operations: query params, headers, and status codes.
+	pathChecks := map[string]struct {
+		params   []string
+		codes    []string
+		resp200  string
+		isEvents bool
+	}{
+		"/api/v1/player":        {params: []string{"If-None-Match"}, codes: []string{"200", "304", "403", "404", "405", "503"}, resp200: "PlayerResponse"},
+		"/api/v1/player/stats":  {params: []string{"If-None-Match"}, codes: []string{"200", "304", "403", "404", "405", "503"}, resp200: "PlayerStatsResponse"},
+		"/api/v1/player/skills": {params: []string{"If-None-Match"}, codes: []string{"200", "304", "403", "404", "405", "503"}, resp200: "PlayerSkillsResponse"},
+		"/api/v1/snapshot":      {params: []string{"types", "limit", "activeOnly", "corpses", "If-None-Match"}, codes: []string{"200", "304", "400", "403", "405", "503"}, resp200: "SnapshotResponse"},
+		"/api/v1/units":         {params: []string{"type", "limit", "activeOnly", "corpses", "If-None-Match"}, codes: []string{"200", "304", "400", "403", "405", "503"}, resp200: "UnitsResponse"},
+		"/api/v1/profile":       {params: []string{"If-None-Match"}, codes: []string{"200", "304", "403", "405"}, resp200: "ProfileInfo"},
+		"/api/v1/catalog":       {params: []string{"Accept-Encoding", "If-None-Match"}, codes: []string{"200", "304", "403", "405"}},
+		"/api/v1/events":        {codes: []string{"200", "403", "405"}, isEvents: true},
+	}
+	opIDs := map[string]bool{}
+	for p, want := range pathChecks {
+		item, ok := paths[p].(map[string]any)
+		if !ok {
+			t.Errorf("missing path %s", p)
+			continue
+		}
+		for _, method := range []string{"get", "head"} {
+			op, ok := item[method].(map[string]any)
+			if !ok {
+				t.Errorf("path %s missing %s", p, method)
+				continue
+			}
+			id, _ := op["operationId"].(string)
+			if id == "" || opIDs[id] {
+				t.Errorf("path %s %s has missing/duplicate operationId %q", p, method, id)
+			}
+			opIDs[id] = true
+		}
+		get := item["get"].(map[string]any)
+		params, _ := get["parameters"].([]map[string]any)
+		byName := map[string]map[string]any{}
+		for _, p := range params {
+			byName[p["name"].(string)] = p
+		}
+		for _, pname := range want.params {
+			param, ok := byName[pname]
+			if !ok {
+				t.Errorf("%s missing parameter %s", p, pname)
+				continue
+			}
+			if param["description"] == nil || param["description"] == "" {
+				t.Errorf("%s param %s missing description", p, pname)
+			}
+			if pname == "If-None-Match" || pname == "Accept-Encoding" {
+				if param["in"] != "header" {
+					t.Errorf("%s param %s must be in header", p, pname)
+				}
+			} else if param["in"] != "query" {
+				t.Errorf("%s param %s must be in query", p, pname)
+			}
+		}
+		if ao, ok := byName["activeOnly"]; ok {
+			if ao["schema"].(map[string]any)["default"] != false {
+				t.Errorf("activeOnly default must be false")
+			}
+		}
+		if cp, ok := byName["corpses"]; ok {
+			if cp["schema"].(map[string]any)["default"] != true {
+				t.Errorf("corpses default must be true")
+			}
+		}
+		responses := get["responses"].(map[string]any)
+		for _, code := range want.codes {
+			codeStr := code
+			r, ok := responses[codeStr].(map[string]any)
+			if !ok {
+				t.Errorf("%s missing response %s", p, codeStr)
+				continue
+			}
+			if code != "200" && code != "304" {
+				ref := r["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)["$ref"]
+				if ref != "#/components/schemas/ErrorResponse" {
+					t.Errorf("%s response %s must use ErrorResponse schema, got %v", p, code, ref)
+				}
+			}
+		}
+		r200 := responses["200"].(map[string]any)
+		if !want.isEvents {
+			headers := r200["headers"].(map[string]any)
+			if headers["ETag"] == nil {
+				t.Errorf("%s 200 missing ETag response header", p)
+			}
+			r304 := responses["304"].(map[string]any)
+			if r304["content"] != nil {
+				t.Errorf("%s 304 must not define a response body", p)
+			}
+			if h, ok := r304["headers"].(map[string]any); !ok || h["ETag"] == nil {
+				t.Errorf("%s 304 missing ETag header", p)
+			}
+		}
+		if want.resp200 != "" {
+			ref := r200["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)["$ref"]
+			if ref != "#/components/schemas/"+want.resp200 {
+				t.Errorf("%s 200 schema ref = %v, want %s", p, ref, want.resp200)
+			}
+		}
+		if p == "/api/v1/catalog" {
+			if r200["headers"].(map[string]any)["Vary"] == nil {
+				t.Errorf("catalog 200 missing Vary header")
+			}
+		}
+		if want.isEvents {
+			ct := r200["content"].(map[string]any)["text/event-stream"].(map[string]any)
+			sch := ct["schema"].(map[string]any)
+			if sch["type"] != "string" {
+				t.Errorf("events 200 text/event-stream schema must be string")
+			}
+			desc := r200["description"].(string)
+			for _, term := range []string{"snapshot", "id", "heartbeat"} {
+				if !strings.Contains(strings.ToLower(desc), term) {
+					t.Errorf("events 200 description missing %q: %s", term, desc)
+				}
+			}
 		}
 	}
 }

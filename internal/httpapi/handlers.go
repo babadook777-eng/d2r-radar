@@ -1,9 +1,10 @@
 package httpapi
 
 import (
-	"fmt"
 	"net/http"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -37,29 +38,6 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-func (s *Server) handleProfile(w http.ResponseWriter) {
-	p := s.profile
-	// Sanitized build identity only — no runtime offsets or pointer values here.
-	resp := struct {
-		SchemaVersion int    `json:"schemaVersion"`
-		Kind          string `json:"kind"`
-		Build         int    `json:"build"`
-		FileVersion   string `json:"fileVersion"`
-		ProcessName   string `json:"processName"`
-		ModuleName    string `json:"moduleName"`
-		SizeOfImage   string `json:"sizeOfImage"`
-	}{
-		SchemaVersion: p.SchemaVersion,
-		Kind:          p.Kind,
-		Build:         p.Build,
-		FileVersion:   p.FileVersion,
-		ProcessName:   p.ProcessName,
-		ModuleName:    p.ModuleName,
-		SizeOfImage:   fmt.Sprintf("0x%x", uint64(p.SizeOfImage)),
-	}
-	writeJSON(w, http.StatusOK, resp)
-}
-
 type snapshotResponse struct {
 	SnapshotID uint64    `json:"snapshotId"`
 	CapturedAt time.Time `json:"capturedAt"`
@@ -82,6 +60,16 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_types", "types must be a comma-separated list of unit types 0..5")
 		return
 	}
+	activeOnly, err := parseBoolQuery(r.URL.Query(), "activeOnly", false)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_active_only", "activeOnly must be true or false")
+		return
+	}
+	corpses, err := parseBoolQuery(r.URL.Query(), "corpses", true)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_corpses", "corpses must be true or false")
+		return
+	}
 	snap := s.store.Snapshot()
 	if snap == nil {
 		writeError(w, http.StatusServiceUnavailable, "snapshot_unavailable", "no snapshot available yet")
@@ -90,15 +78,22 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 	st := s.store.Status()
 	// Filter on a freshly allocated slice so the published snapshot stays immutable.
 	filtered := filterIndices(snap.Units, func(i int) bool {
-		if types == nil {
-			return true
+		u := snap.Units[i]
+		if types != nil && !types[u.UnitType] {
+			return false
 		}
-		return types[snap.Units[i].UnitType]
+		if activeOnly && (u.UnitType == 0 || u.UnitType == 1) && (u.Area == 0 || u.X == 0 || u.Y == 0) {
+			return false
+		}
+		if !corpses && u.IsCorpse {
+			return false
+		}
+		return true
 	})
 	if len(filtered) > limit {
 		filtered = filtered[:limit]
 	}
-	writeJSON(w, http.StatusOK, snapshotResponse{
+	writeJSONWithETag(w, r, http.StatusOK, snapshotResponse{
 		SnapshotID: snap.SnapshotID,
 		CapturedAt: snap.CapturedAt,
 		Build:      snap.Build,
@@ -127,12 +122,34 @@ func (s *Server) handleUnits(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_limit", "limit must be an integer between 1 and 1024")
 		return
 	}
+	activeOnly, err := parseBoolQuery(q, "activeOnly", false)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_active_only", "activeOnly must be true or false")
+		return
+	}
+	corpses, err := parseBoolQuery(q, "corpses", true)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_corpses", "corpses must be true or false")
+		return
+	}
 	snap := s.store.Snapshot()
 	if snap == nil {
 		writeError(w, http.StatusServiceUnavailable, "snapshot_unavailable", "no snapshot available yet")
 		return
 	}
-	matched := filterIndices(snap.Units, func(i int) bool { return snap.Units[i].UnitType == typ })
+	matched := filterIndices(snap.Units, func(i int) bool {
+		u := snap.Units[i]
+		if u.UnitType != typ {
+			return false
+		}
+		if activeOnly && (u.UnitType == 0 || u.UnitType == 1) && (u.Area == 0 || u.X == 0 || u.Y == 0) {
+			return false
+		}
+		if !corpses && u.IsCorpse {
+			return false
+		}
+		return true
+	})
 	sort.SliceStable(matched, func(i, j int) bool {
 		if matched[i].UnitID != matched[j].UnitID {
 			return matched[i].UnitID < matched[j].UnitID
@@ -150,7 +167,7 @@ func (s *Server) handleUnits(w http.ResponseWriter, r *http.Request) {
 		matched = matched[:limit]
 	}
 	st := s.store.Status()
-	writeJSON(w, http.StatusOK, struct {
+	writeJSONWithETag(w, r, http.StatusOK, struct {
 		Type      uint32 `json:"type"`
 		Count     int    `json:"count"`    // total matching before truncation
 		Returned  int    `json:"returned"` // number of units in this response
@@ -169,6 +186,82 @@ func (s *Server) handleUnits(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// nonNilSlice and nonNilMap keep collection DTO fields JSON arrays/objects rather than null.
+func nonNilSlice[T any](in []T) []T {
+	if in == nil {
+		return []T{}
+	}
+	return in
+}
+
+func nonNilMap[K comparable, V any](in map[K]V) map[K]V {
+	if in == nil {
+		return map[K]V{}
+	}
+	return in
+}
+
+func (s *Server) handlePlayer(w http.ResponseWriter, r *http.Request) {
+	snap := s.store.Snapshot()
+	if snap == nil {
+		writeError(w, http.StatusServiceUnavailable, "snapshot_unavailable", "no snapshot available yet")
+		return
+	}
+	if snap.MainPlayer == nil {
+		writeError(w, http.StatusNotFound, "player_not_found", "main player is not present in the stored snapshot")
+		return
+	}
+	st := s.store.Status()
+	writeJSONWithETag(w, r, http.StatusOK, struct {
+		SnapshotID uint64    `json:"snapshotId"`
+		CapturedAt time.Time `json:"capturedAt"`
+		Stale      bool      `json:"stale"`
+		MainPlayer any       `json:"mainPlayer"`
+	}{snap.SnapshotID, snap.CapturedAt, st.Stale, snap.MainPlayer})
+}
+
+func (s *Server) handlePlayerStats(w http.ResponseWriter, r *http.Request) {
+	snap := s.store.Snapshot()
+	if snap == nil {
+		writeError(w, http.StatusServiceUnavailable, "snapshot_unavailable", "no snapshot available yet")
+		return
+	}
+	if snap.MainPlayer == nil {
+		writeError(w, http.StatusNotFound, "player_not_found", "main player is not present in the stored snapshot")
+		return
+	}
+	u := snap.MainPlayer
+	st := s.store.Status()
+	writeJSONWithETag(w, r, http.StatusOK, struct {
+		SnapshotID uint64           `json:"snapshotId"`
+		CapturedAt time.Time        `json:"capturedAt"`
+		Stale      bool             `json:"stale"`
+		Stats      any              `json:"stats"`
+		StatValues map[string]int32 `json:"statValues"`
+	}{snap.SnapshotID, snap.CapturedAt, st.Stale, nonNilSlice(u.Stats), nonNilMap(u.StatValues)})
+}
+
+func (s *Server) handlePlayerSkills(w http.ResponseWriter, r *http.Request) {
+	snap := s.store.Snapshot()
+	if snap == nil {
+		writeError(w, http.StatusServiceUnavailable, "snapshot_unavailable", "no snapshot available yet")
+		return
+	}
+	if snap.MainPlayer == nil {
+		writeError(w, http.StatusNotFound, "player_not_found", "main player is not present in the stored snapshot")
+		return
+	}
+	u := snap.MainPlayer
+	st := s.store.Status()
+	writeJSONWithETag(w, r, http.StatusOK, struct {
+		SnapshotID uint64    `json:"snapshotId"`
+		CapturedAt time.Time `json:"capturedAt"`
+		Stale      bool      `json:"stale"`
+		Skills     any       `json:"skills"`
+		SkillList  any       `json:"skillList"`
+	}{snap.SnapshotID, snap.CapturedAt, st.Stale, nonNilMap(u.Skills), nonNilSlice(u.SkillList)})
+}
+
 // filterIndices allocates a new slice of elements from in whose indices satisfy keep.
 func filterIndices[T any](in []T, keep func(int) bool) []T {
 	out := make([]T, 0, len(in))
@@ -178,6 +271,75 @@ func filterIndices[T any](in []T, keep func(int) bool) []T {
 		}
 	}
 	return out
+}
+
+func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("ETag", s.profileETag)
+	if ifNoneMatch(r.Header.Values("If-None-Match"), s.profileETag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(s.profileJSON)
+}
+
+// acceptsGzip parses Accept-Encoding for gzip or wildcard with nonzero q.
+func acceptsGzip(values []string) bool {
+	explicitSeen := false
+	explicitQ := 0.0
+	wildcardQ := 0.0
+	wildcardSeen := false
+	for _, v := range values {
+		for _, part := range strings.Split(v, ",") {
+			fields := strings.Split(strings.TrimSpace(part), ";")
+			name := strings.ToLower(strings.TrimSpace(fields[0]))
+			if name != "gzip" && name != "*" {
+				continue
+			}
+			q := 1.0
+			for _, param := range fields[1:] {
+				param = strings.TrimSpace(param)
+				if strings.HasPrefix(strings.ToLower(param), "q=") {
+					qv, err := strconv.ParseFloat(strings.TrimSpace(param[2:]), 64)
+					if err != nil {
+						q = 0
+					} else {
+						q = qv
+					}
+				}
+			}
+			if name == "gzip" {
+				explicitSeen = true
+				explicitQ = q
+			} else {
+				wildcardSeen = true
+				wildcardQ = q
+			}
+		}
+	}
+	if explicitSeen {
+		return explicitQ > 0
+	}
+	return wildcardSeen && wildcardQ > 0
+}
+
+func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Vary", "Accept-Encoding")
+	w.Header().Set("ETag", s.catalogETag)
+	gzipped := acceptsGzip(r.Header.Values("Accept-Encoding"))
+	if ifNoneMatch(r.Header.Values("If-None-Match"), s.catalogETag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	body := s.catalogJSON
+	if gzipped {
+		w.Header().Set("Content-Encoding", "gzip")
+		body = s.catalogGzip
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
 }
 
 func (s *Server) handleOpenAPI(w http.ResponseWriter) {

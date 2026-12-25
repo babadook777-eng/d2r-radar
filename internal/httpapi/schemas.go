@@ -31,7 +31,7 @@ func openAPISchemas() map[string]any {
 	boolean := func(description string) map[string]any { return schemaProperty("boolean", description) }
 	return map[string]any{
 		"Error": schemaObject("Safe public error without local paths, handles or memory addresses.", map[string]any{
-			"code":    text("Stable emitted code: forbidden_host, method_not_allowed, not_found, invalid_limit, invalid_types, invalid_type, or snapshot_unavailable."),
+			"code":    text("Stable emitted code: forbidden_host, method_not_allowed, not_found, invalid_limit, invalid_types, invalid_type, invalid_active_only, invalid_corpses, snapshot_unavailable, or player_not_found."),
 			"message": text("Short human-readable explanation safe for API consumers."),
 		}),
 		"ErrorResponse": schemaObject("Uniform error envelope used by non-2xx responses.", map[string]any{
@@ -129,12 +129,36 @@ func openAPISchemas() map[string]any {
 		}),
 		"UnitsResponse": schemaObject("Deterministic one-type unit view of the latest stored snapshot.", map[string]any{
 			"type":      integer("Requested native unit type."),
-			"count":     integer("Total matching units before response truncation."),
+			"count":     integer("Total matching units after activeOnly/corpses filtering and before limit truncation."),
 			"returned":  integer("Number of units in this response."),
 			"limit":     integer("Effective response limit."),
 			"truncated": boolean("True when count exceeds returned because of the response limit."),
 			"stale":     boolean("Whether the underlying stored snapshot is stale."),
 			"units":     schemaArray("Matching units sorted by UnitID, coordinates and name.", refSchema("Unit")),
+		}),
+		"PlayerResponse": schemaObject("Main player view from the latest stored snapshot with stale status. Returns 503 snapshot_unavailable when no snapshot exists and 404 player_not_found when no main player is selected.", map[string]any{
+			"snapshotId": integer("Snapshot identifier from which mainPlayer was read."),
+			"capturedAt": text("RFC3339 capture timestamp of the stored snapshot."),
+			"stale":      boolean("True when the retained snapshot is stale after a polling failure."),
+			"mainPlayer": refSchema("Unit"),
+		}),
+		"PlayerStatsResponse": schemaObject("Full ordered stat records and first-value-per-name convenience map of the current main player. 503 when no snapshot; 404 when no main player.", map[string]any{
+			"snapshotId": integer("Snapshot identifier from which stats were read."),
+			"capturedAt": text("RFC3339 capture timestamp of the stored snapshot."),
+			"stale":      boolean("True when the retained snapshot is stale after a polling failure."),
+			"stats":      schemaArray("All decoded native stat records in source order, preserving duplicate IDs and layers.", refSchema("Stat")),
+			"statValues": schemaObject("Convenience map of normalized stat name to first value; stats is authoritative for layers.", map[string]any{
+				"additionalProperties": integer("Normalized value for the named stat."),
+			}),
+		}),
+		"PlayerSkillsResponse": schemaObject("Skill map keyed by decimal native ID plus the same skills sorted numerically by ID in skillList. 503 when no snapshot; 404 when no main player.", map[string]any{
+			"snapshotId": integer("Snapshot identifier from which skills were read."),
+			"capturedAt": text("RFC3339 capture timestamp of the stored snapshot."),
+			"stale":      boolean("True when the retained snapshot is stale after a polling failure."),
+			"skills": schemaObject("Skill map keyed by decimal native skill ID.", map[string]any{
+				"additionalProperties": refSchema("Skill"),
+			}),
+			"skillList": schemaArray("Skills sorted numerically by native ID for UI rendering.", refSchema("Skill")),
 		}),
 	}
 }
