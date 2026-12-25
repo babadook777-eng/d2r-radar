@@ -25,6 +25,7 @@ import zipfile
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PKG_SCRIPT = REPO_ROOT / "scripts" / "package-release.ps1"
 LIVE_SCRIPT = REPO_ROOT / "scripts" / "live-acceptance.ps1"
+LIVE_OFFLINE_TEST = REPO_ROOT / "scripts" / "tests" / "live-acceptance-offline.ps1"
 POWERSHELL = shutil.which("powershell") or shutil.which("powershell.exe")
 
 
@@ -291,6 +292,125 @@ class LiveAcceptanceScriptTests(unittest.TestCase):
         self.assertIn(str(os.getpid()), r.stdout)
         self.assertIn("DryRunHero", r.stdout)
         self.assertIn("READ-ONLY", r.stdout.upper())
+
+    def test_offline_mocked_scenario_unit_tests(self) -> None:
+        r = ps_file(LIVE_OFFLINE_TEST, str(LIVE_SCRIPT))
+        self.assertEqual(r.returncode, 0, f"{r.stdout}\n{r.stderr}")
+        self.assertIn("OFFLINE UNIT PASS:", r.stdout)
+
+    def test_dry_run_new_scenarios_and_opt_in(self) -> None:
+        base = ["-ConfirmLive", "-DryRun", "-TimeoutSec", "10"]
+        # Explicit PID list (comma-separated so -File binding works in PS 5.1 and 7).
+        r = ps_file(
+            LIVE_SCRIPT, *base, "-Scenario", "multi-pid",
+            "-ProcessIds", f"{os.getpid()},{os.getppid()}",
+            "-ExpectedCharacters", "SteamHero,BnetHero",
+        )
+        self.assertEqual(r.returncode, 0, f"{r.stdout}\n{r.stderr}")
+        self.assertIn("multi-pid", r.stdout)
+        self.assertIn("READ-ONLY", r.stdout.upper())
+
+        # Steam -> Battle.net -> Steam cycle.
+        r = ps_file(
+            LIVE_SCRIPT, *base, "-Scenario", "steam-bnet-steam",
+            "-SteamPid", str(os.getpid()), "-BattleNetPid", str(os.getppid()),
+            "-SteamCharacter", "SteamHero", "-BattleNetCharacter", "BnetHero",
+            "-RequireSessions",
+        )
+        self.assertEqual(r.returncode, 0, f"{r.stdout}\n{r.stderr}")
+        self.assertIn("steam-bnet-steam", r.stdout)
+        self.assertIn("/api/v1/sessions", r.stdout)
+
+        # Lobby/game transition sequence.
+        r = ps_file(
+            LIVE_SCRIPT, *base, "-Scenario", "lobby-game",
+            "-ProcessId", str(os.getpid()), "-Character", "SteamHero",
+            "-ExpectedPhases", "game,lobby,game",
+        )
+        self.assertEqual(r.returncode, 0, f"{r.stdout}\n{r.stderr}")
+        self.assertIn("game,lobby,game", r.stdout)
+
+        # Future GET /api/v1/sessions assertion on one target, expecting both PIDs.
+        r = ps_file(
+            LIVE_SCRIPT, *base, "-Scenario", "sessions",
+            "-ProcessId", str(os.getpid()), "-Character", "SteamHero",
+            "-ExpectedSessionPids", f"{os.getpid()},{os.getppid()}",
+        )
+        self.assertEqual(r.returncode, 0, f"{r.stdout}\n{r.stderr}")
+        self.assertIn("/api/v1/sessions", r.stdout)
+
+        # error-code scenario may target an explicit non-running PID (process_not_found).
+        r = ps_file(
+            LIVE_SCRIPT, *base, "-Scenario", "error-code",
+            "-ProcessId", "2147483646",
+            "-ExpectedLastErrorCode", "process_not_found",
+        )
+        self.assertEqual(r.returncode, 0, f"{r.stdout}\n{r.stderr}")
+        self.assertIn("process_not_found", r.stdout)
+
+    def test_scenario_safety_and_parameter_gates_fail_closed(self) -> None:
+        # New scenarios still require ConfirmLive/env opt-in.
+        r = ps_file(LIVE_SCRIPT, "-Scenario", "sessions", "-ProcessId", str(os.getpid()))
+        self.assertNotEqual(r.returncode, 0)
+        # Non-loopback listen is rejected even with ConfirmLive and -DryRun.
+        r = ps_file(
+            LIVE_SCRIPT, "-ConfirmLive", "-DryRun", "-Scenario", "lobby-game",
+            "-ProcessId", str(os.getpid()), "-Character", "SteamHero",
+            "-Listen", "0.0.0.0:18765",
+        )
+        self.assertNotEqual(r.returncode, 0)
+        # error-code requires one of the five safe ExpectedLastErrorCode values.
+        r = ps_file(
+            LIVE_SCRIPT, "-ConfirmLive", "-DryRun", "-Scenario", "error-code",
+            "-ProcessId", "2147483646",
+        )
+        self.assertNotEqual(r.returncode, 0)
+        r = ps_file(
+            LIVE_SCRIPT, "-ConfirmLive", "-DryRun", "-Scenario", "error-code",
+            "-ProcessId", "2147483646", "-ExpectedLastErrorCode", "raw_crash_details",
+        )
+        self.assertNotEqual(r.returncode, 0)
+        # multi-pid rejects non-positive, duplicate or single-entry lists.
+        for pids in ("1234,0", "1234,1234", "1234", "1234,abc"):
+            r = ps_file(
+                LIVE_SCRIPT, "-ConfirmLive", "-DryRun", "-Scenario", "multi-pid",
+                "-ProcessIds", pids, "-ExpectedCharacters", "A,B",
+            )
+            self.assertNotEqual(r.returncode, 0, f"pids {pids} should fail")
+        # steam-bnet-steam rejects missing Battle.net character when no fallback given,
+        # and identical Steam/Battle.net PIDs.
+        r = ps_file(
+            LIVE_SCRIPT, "-ConfirmLive", "-DryRun", "-Scenario", "steam-bnet-steam",
+            "-SteamPid", str(os.getpid()), "-BattleNetPid", str(os.getppid()),
+            "-SteamCharacter", "SteamHero",
+        )
+        self.assertNotEqual(r.returncode, 0)
+        r = ps_file(
+            LIVE_SCRIPT, "-ConfirmLive", "-DryRun", "-Scenario", "steam-bnet-steam",
+            "-SteamPid", str(os.getpid()), "-BattleNetPid", str(os.getpid()),
+            "-SteamCharacter", "A", "-BattleNetCharacter", "B",
+        )
+        self.assertNotEqual(r.returncode, 0)
+        # lobby-game rejects unknown phases.
+        r = ps_file(
+            LIVE_SCRIPT, "-ConfirmLive", "-DryRun", "-Scenario", "lobby-game",
+            "-ProcessId", str(os.getpid()), "-Character", "A", "-ExpectedPhases", "menu,game",
+        )
+        self.assertNotEqual(r.returncode, 0)
+
+    def test_script_remains_target_read_only_and_ascii(self) -> None:
+        raw = LIVE_SCRIPT.read_bytes()
+        self.assertTrue(all(b < 128 for b in raw), "live-acceptance.ps1 should stay pure ASCII for PS 5.1")
+        text = raw.decode("ascii")
+        self.assertNotIn("taskkill", text.lower())
+        self.assertNotRegex(text, r"Stop-Process[^\n]*\$ProcessId\b")
+        self.assertNotRegex(text, r"Stop-Process[^\n]*\$(Target|Steam|BattleNet)")
+
+        go_files = subprocess.run(
+            ["git", "status", "--porcelain", "--", "*.go"],
+            cwd=str(REPO_ROOT), capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        self.assertEqual(go_files, "", "live scenario work must not modify Go files")
 
 
 if __name__ == "__main__":
