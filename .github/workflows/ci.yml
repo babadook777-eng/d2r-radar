@@ -89,7 +89,7 @@ jobs:
       # Default staticcheck set minus ST1005 (error-string capitalization): two pre-existing
       # production error strings trigger ST1005 and are outside quality-infra change scope.
       - name: Staticcheck
-        run: go run honnef.co/go/tools/cmd/staticcheck@2025.1.1 -checks=inherit,-ST1005 ./...
+        run: go run honnef.co/go/tools/cmd/staticcheck@2025.1.1 '-checks=inherit,-ST1005' ./...
 
   govulncheck:
     # Advisory: stdlib symbol-level findings depend on the patch release of the runner toolchain

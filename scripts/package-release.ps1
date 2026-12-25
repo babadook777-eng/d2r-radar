@@ -76,6 +76,17 @@ try {
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     $exePath = Join-Path $workStage 'd2rradar.exe'
 
+    function Get-Sha256Hex([string]$Path) {
+        $stream = [System.IO.File]::OpenRead($Path)
+        try {
+            $algorithm = [System.Security.Cryptography.SHA256]::Create()
+            try { $bytes = $algorithm.ComputeHash($stream) } finally { $algorithm.Dispose() }
+        } finally {
+            $stream.Dispose()
+        }
+        return ([System.BitConverter]::ToString($bytes)).Replace('-', '').ToLowerInvariant()
+    }
+
     Push-Location $repoRoot
     try {
         $oldCgo = $env:CGO_ENABLED
@@ -145,7 +156,7 @@ try {
     $sumLines = New-Object System.Collections.Generic.List[string]
     foreach ($rel in $payloadPaths) {
         $full = Join-Path $workStage ($rel.Replace('/', '\'))
-        $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $full).Hash.ToLowerInvariant()
+        $hash = Get-Sha256Hex $full
         $sumLines.Add("$hash  $rel")
     }
     $sumsText = ($sumLines -join "`n") + "`n"
@@ -179,7 +190,7 @@ try {
         $fs.Dispose()
     }
 
-    $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $workZip).Hash.ToLowerInvariant()
+    $zipHash = Get-Sha256Hex $workZip
     [System.IO.File]::WriteAllText($workHash, "$zipHash  $baseName.zip`n", $utf8NoBom)
 
     $backups = New-Object System.Collections.Generic.List[object]
