@@ -77,6 +77,34 @@ func decodeMap(t *testing.T, b []byte) map[string]any {
 	return m
 }
 
+func TestDashboardAndDocsRoutes(t *testing.T) {
+	srv := newTestServer(t, nil)
+	for _, target := range []string{"/", "/app.js", "/styles.css", "/docs", "/docs.js", "/docs.css"} {
+		rec := doReq(srv, http.MethodGet, target, "127.0.0.1:8765")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s status=%d body=%s", target, rec.Code, rec.Body.String())
+		}
+		if rec.Header().Get("Cache-Control") != "no-store" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+			t.Fatalf("GET %s lost security headers: %#v", target, rec.Header())
+		}
+		if rec.Body.Len() == 0 {
+			t.Fatalf("GET %s returned an empty asset", target)
+		}
+	}
+	if rec := doReq(srv, http.MethodHead, "/styles.css", "127.0.0.1:8765"); rec.Code != http.StatusOK || rec.Body.Len() != 0 {
+		t.Fatalf("HEAD static asset status=%d body=%q", rec.Code, rec.Body.String())
+	}
+	if rec := doReq(srv, http.MethodPost, "/", "127.0.0.1:8765"); rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST dashboard status=%d", rec.Code)
+	}
+	if rec := doReq(srv, http.MethodGet, "/", "evil.example"); rec.Code != http.StatusForbidden {
+		t.Fatalf("dashboard forbidden host status=%d", rec.Code)
+	}
+	if rec := doReq(srv, http.MethodGet, "/missing", "127.0.0.1:8765"); rec.Code != http.StatusNotFound || !strings.Contains(rec.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("unknown route changed: status=%d headers=%#v", rec.Code, rec.Header())
+	}
+}
+
 func TestNewRejectsInvalidConfig(t *testing.T) {
 	p := testProfile(t)
 	cat := testCatalog(t)
@@ -195,6 +223,23 @@ func TestHealthAlways200Sanitized(t *testing.T) {
 	m = decodeMap(t, rec.Body.Bytes())
 	if m["stale"] != false || m["attached"] != true || m["status"] != "ok" {
 		t.Errorf("healthy body = %v", m)
+	}
+}
+
+func TestHealthDiagnostics(t *testing.T) {
+	srv := newTestServer(t, &fakeStore{st: service.Status{
+		Attached: true, ProcessID: 16672, PollsTotal: 20, PollFailuresTotal: 2,
+		ReattachesTotal: 1, LastPollDurationMs: 7,
+	}})
+	rec := doReq(srv, http.MethodGet, "/health", "127.0.0.1:8765")
+	m := decodeMap(t, rec.Body.Bytes())
+	for key, want := range map[string]float64{
+		"processId": 16672, "pollsTotal": 20, "pollFailuresTotal": 2,
+		"reattachesTotal": 1, "lastPollDurationMs": 7,
+	} {
+		if got := m[key]; got != want {
+			t.Errorf("health %s=%v, want %v (body=%v)", key, got, want, m)
+		}
 	}
 }
 

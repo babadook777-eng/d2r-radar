@@ -70,6 +70,37 @@ func (r *Reader) Close() error {
 	return err
 }
 
+func selectProcessCandidate(pids []uint32, probe func(uint32) error) error {
+	for _, pid := range pids {
+		if err := probe(pid); err == nil {
+			return nil
+		}
+	}
+	return errors.New("no readable D2R process candidate")
+}
+
+// attachPIDLocked opens and validates one process, including a core table read.
+// A failed candidate is always closed before another PID is attempted.
+func (r *Reader) attachPIDLocked(pid uint32) error {
+	p, err := winmem.OpenPID(pid, r.p.ModuleName)
+	if err != nil {
+		return err
+	}
+	if uint64(p.Size()) != uint64(r.p.SizeOfImage) {
+		_ = p.Close()
+		return errors.New("module SizeOfImage mismatch")
+	}
+	r.proc = p
+	r.base = uint64(p.Base())
+	if err := r.validateUnitTableRead(); err != nil {
+		_ = p.Close()
+		r.proc = nil
+		r.base = 0
+		return err
+	}
+	return nil
+}
+
 // ensureBaseLocked attaches lazily if needed and returns module base. Caller holds r.mu.
 func (r *Reader) ensureBaseLocked() (uint64, error) {
 	if r.readMem != nil {
@@ -78,26 +109,19 @@ func (r *Reader) ensureBaseLocked() (uint64, error) {
 	if r.proc != nil {
 		return uint64(r.proc.Base()), nil
 	}
-	var (
-		p   *winmem.Process
-		err error
-	)
 	if r.pid != 0 {
-		p, err = winmem.OpenPID(r.pid, r.p.ModuleName)
-	} else {
-		p, err = winmem.OpenName(r.p.ProcessName, r.p.ModuleName)
+		if err := r.attachPIDLocked(r.pid); err != nil {
+			return 0, err
+		}
+		return r.base, nil
 	}
+	pids, err := winmem.FindPIDs(r.p.ProcessName)
 	if err != nil {
 		return 0, err
 	}
-	// Fail closed on module identity mismatch (SizeOfImage from Toolhelp).
-	if uint64(p.Size()) != uint64(r.p.SizeOfImage) {
-		got := p.Size()
-		_ = p.Close()
-		return 0, fmt.Errorf("module SizeOfImage mismatch (process=0x%x profile=0x%x)", got, uint64(r.p.SizeOfImage))
+	if err := selectProcessCandidate(pids, r.attachPIDLocked); err != nil {
+		return 0, err
 	}
-	r.proc = p
-	r.base = uint64(p.Base())
 	return r.base, nil
 }
 

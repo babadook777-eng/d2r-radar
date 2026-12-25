@@ -777,6 +777,23 @@ func TestSkillNamesAndSortedList(t *testing.T) {
 	}
 }
 
+func TestSelectProcessCandidateSkipsUnreadable(t *testing.T) {
+	var tried []uint32
+	err := selectProcessCandidate([]uint32{11, 22, 33}, func(pid uint32) error {
+		tried = append(tried, pid)
+		if pid != 22 {
+			return errors.New("unreadable")
+		}
+		return nil
+	})
+	if err != nil || fmt.Sprint(tried) != "[11 22]" {
+		t.Fatalf("candidate selection tried %v, err=%v", tried, err)
+	}
+	if err := selectProcessCandidate([]uint32{11, 22}, func(uint32) error { return errors.New("unreadable") }); err == nil {
+		t.Fatal("all unreadable candidates must fail attachment")
+	}
+}
+
 func TestSnapshotFailsWhenUnitTableUnreadable(t *testing.T) {
 	p := customProfile(t)
 	m := newFakeMem()

@@ -1,0 +1,29 @@
+.docs-header { position: sticky; top: 0; z-index: 5; }
+.docs-nav { display: flex; gap: 8px; margin-left: auto; }
+.docs-nav a { text-decoration: none; }
+.docs-layout { display: grid; grid-template-columns: minmax(210px, 280px) minmax(0, 1fr); gap: 12px; padding: 12px; max-width: 1500px; margin: 0 auto; }
+.docs-sidebar { padding: 14px; align-self: start; position: sticky; top: 86px; max-height: calc(100vh - 100px); overflow: auto; }
+.docs-search-label { display: block; color: var(--text-muted); margin-bottom: 6px; }
+.docs-search { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px; color: var(--parchment); background: var(--bg-deep); border: 1px solid var(--border-strong); border-radius: 4px; }
+.docs-toc { margin-top: 12px; display: grid; gap: 3px; }
+.docs-toc a { color: var(--text-muted); text-decoration: none; padding: 6px 8px; border-radius: 3px; overflow-wrap: anywhere; }
+.docs-toc a:hover { color: var(--parchment); background: var(--panel-alt); }
+.docs-content { min-width: 0; }
+.docs-operation, .docs-schema { padding: 16px 0; border-bottom: 1px solid var(--border); }
+.docs-operation:last-child, .docs-schema:last-child { border-bottom: 0; }
+.docs-operation h2, .docs-schema h2 { color: var(--gold); font-family: var(--font-mono); font-size: 16px; overflow-wrap: anywhere; }
+.docs-method { display: inline-block; min-width: 48px; margin-right: 8px; color: var(--ember-soft); font-weight: 700; }
+.docs-description { margin: 8px 0 12px; color: var(--text-muted); white-space: pre-wrap; }
+.docs-section-title { margin: 18px 0 8px; color: var(--gold); font-size: 14px; }
+.docs-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.docs-table th, .docs-table td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+.docs-table th { color: var(--text-muted); }
+.docs-table code { color: var(--parchment); overflow-wrap: anywhere; }
+.docs-required { color: var(--ember-soft); }
+.docs-empty { color: var(--text-muted); padding: 16px 0; }
+@media (max-width: 760px) {
+  .docs-layout { grid-template-columns: 1fr; padding: 8px; }
+  .docs-sidebar { position: static; max-height: 260px; }
+  .docs-nav { margin-left: 0; width: 100%; }
+  .docs-table { display: block; overflow-x: auto; }
+}

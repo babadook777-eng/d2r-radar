@@ -15,7 +15,7 @@ import (
 // (index.html, styles.css, app.js). It is exported so the host HTTP package can
 // mount it at any route without touching game-server integration code.
 //
-//go:embed index.html styles.css app.js
+//go:embed index.html styles.css app.js docs.html docs.css docs.js
 var Assets embed.FS
 
 // Handler serves the embedded dashboard files. Mount it behind StripPrefix when

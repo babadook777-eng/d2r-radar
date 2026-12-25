@@ -19,6 +19,7 @@ import (
 
 	"d2rradar/internal/profile"
 	"d2rradar/internal/service"
+	"d2rradar/web"
 )
 
 const (
@@ -71,6 +72,7 @@ type Server struct {
 	profileETag string
 	store       service.Store
 	build       string
+	dashboard   http.Handler
 
 	mu       sync.RWMutex
 	hostPort string // expected Host port; "" or "0" allows any port on a loopback host
@@ -137,6 +139,7 @@ func New(cfg Config) (*Server, error) {
 		profileETag:  weakETag(profJSON),
 		store:        cfg.Store,
 		build:        cfg.Build,
+		dashboard:    web.Handler(),
 		hostPort:     port,
 		ssePoll:      poll,
 		sseHeartbeat: hb,
@@ -251,9 +254,25 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleEvents(w, r)
 	case "/api/v1/openapi.json":
 		s.handleOpenAPI(w)
+	case "/", "/index.html", "/app.js", "/styles.css", "/docs.js", "/docs.css":
+		s.serveDashboardAsset(w, r, "")
+	case "/docs":
+		s.serveDashboardAsset(w, r, "/docs.html")
 	default:
 		writeError(w, http.StatusNotFound, "not_found", "route not found")
 	}
+}
+
+func (s *Server) serveDashboardAsset(w http.ResponseWriter, r *http.Request, path string) {
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	if path == "" {
+		s.dashboard.ServeHTTP(w, r)
+		return
+	}
+	clone := r.Clone(r.Context())
+	clone.URL.Path = path
+	s.dashboard.ServeHTTP(w, clone)
 }
 
 func (s *Server) hostAllowed(reqHost string) bool {

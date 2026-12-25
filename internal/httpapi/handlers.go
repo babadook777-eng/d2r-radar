@@ -24,13 +24,20 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 		state = "ok"
 	}
 	resp := map[string]any{
-		"status":      state,
-		"build":       s.profile.Build,
-		"fileVersion": s.profile.FileVersion,
-		"attached":    st.Attached,
-		"lastSuccess": st.LastSuccess,
-		"stale":       st.Stale,
-		"lastError":   lastErr,
+		"status":             state,
+		"build":              s.profile.Build,
+		"fileVersion":        s.profile.FileVersion,
+		"attached":           st.Attached,
+		"lastSuccess":        st.LastSuccess,
+		"stale":              st.Stale,
+		"lastError":          lastErr,
+		"pollsTotal":         st.PollsTotal,
+		"pollFailuresTotal":  st.PollFailuresTotal,
+		"reattachesTotal":    st.ReattachesTotal,
+		"lastPollDurationMs": st.LastPollDurationMs,
+	}
+	if st.ProcessID != 0 {
+		resp["processId"] = st.ProcessID
 	}
 	if s.build != "" {
 		resp["serviceVersion"] = s.build
