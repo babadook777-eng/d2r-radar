@@ -111,10 +111,9 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
 
   race:
-    # Advisory: Windows -race requires CGO plus a compatible MinGW gcc on the runner image.
+    # Blocking: Windows -race requires CGO plus a compatible MinGW gcc.
     runs-on: windows-latest
     timeout-minutes: 25
-    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -125,27 +124,16 @@ jobs:
           go-version: '1.25.x'
           cache: false
 
-      - name: Detect C compiler and run race tests
+      - name: Install MinGW gcc
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc
+
+      - name: Race tests
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $gcc = Get-Command gcc.exe -ErrorAction SilentlyContinue
-          if ($null -eq $gcc) {
-            foreach ($candidate in @('C:\msys64\mingw64\bin\gcc.exe', 'C:\Strawberry\c\bin\gcc.exe', 'C:\ProgramData\chocolatey\bin\gcc.exe')) {
-              if (Test-Path -LiteralPath $candidate) {
-                $dir = Split-Path -Parent $candidate
-                $env:PATH = "$dir;$env:PATH"
-                Add-Content -LiteralPath $env:GITHUB_PATH -Value $dir
-                $gcc = Get-Command gcc.exe -ErrorAction SilentlyContinue
-                if ($null -ne $gcc) { break }
-              }
-            }
-          }
-          if ($null -eq $gcc) {
-            Write-Host "::warning::No gcc found on Windows runner; skipping race tests for this run."
-            exit 0
-          }
-          Write-Host "Using C compiler: $($gcc.Source)"
           $env:CGO_ENABLED = '1'
           go test -race -mod=readonly -count=1 ./...
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

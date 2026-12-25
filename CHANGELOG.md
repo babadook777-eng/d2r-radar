@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Made Windows race-detector CI blocking with an explicit MinGW gcc toolchain instead of silently skipping when gcc is unavailable.
+
 ## [1.1.1] — 2026-12-25
 
 ### Changed — complete Battle.net address catalog
