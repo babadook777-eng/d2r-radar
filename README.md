@@ -183,7 +183,7 @@ Complete DTO tables: [docs/API.md](docs/API.md). Native layouts and pointer chai
 
 The reader has no built-in RVA table for either client. At startup it discovers every `*.runtime.json` profile and its matching catalog, then selects a profile through validated process attachment. `/health`, `/api/v1/profile`, `/api/v1/catalog`, snapshots, and the dashboard follow the active version. For another build with compatible structure semantics, add a new runtime/catalog pair without recompiling. Changes to native encoding or pointer semantics may also require reader changes.
 
-Address conventions: [Steam 3.4.95041](docs/OFFSETS_95041.md) · [Battle.net 3.4.95032](docs/OFFSETS_3.4.95032.md).
+Address conventions: [Steam 3.4.95041](docs/OFFSETS_3.4.95041.md) · [Battle.net 3.4.95032](docs/OFFSETS_3.4.95032.md).
 
 ## Architecture
 
@@ -229,7 +229,7 @@ scripts/            Release packaging and opt-in live acceptance
 | --- | --- |
 | [docs/API.md](docs/API.md) | Complete field-by-field HTTP reference |
 | [docs/STRUCTURES.md](docs/STRUCTURES.md) | Native structures, offsets, and pointer chains |
-| [docs/OFFSETS_95041.md](docs/OFFSETS_95041.md) | Steam 3.4.95041 identity, RVA conventions, AOBs, and address catalog |
+| [docs/OFFSETS_3.4.95041.md](docs/OFFSETS_3.4.95041.md) | Steam 3.4.95041 identity, RVA conventions, AOBs, and address catalog |
 | [docs/OFFSETS_3.4.95032.md](docs/OFFSETS_3.4.95032.md) | Battle.net 3.4.95032 identity, verified RVA mapping, and evidence |
 | [docs/CLIENTS.md](docs/CLIENTS.md) | Dashboard, browser, SSE, and client integration |
 | [docs/SOURCES.md](docs/SOURCES.md) | Evidence levels and live-versus-synthetic boundaries |

@@ -110,7 +110,7 @@ func openAPIDoc() map[string]any {
 
 	catalog200 := respSchema("Versioned catalog as compact JSON (identity) or gzip-compressed JSON when Accept-Encoding permits gzip.", map[string]any{
 		"type":        "object",
-		"description": "Versioned catalog; see docs/OFFSETS_95041.md and docs/STRUCTURES.md.",
+		"description": "Versioned catalog; see docs/OFFSETS_3.4.95041.md and docs/STRUCTURES.md.",
 	})
 	catalog200["headers"] = map[string]any{
 		"ETag":             etagHeader()["ETag"],

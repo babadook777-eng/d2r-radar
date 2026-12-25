@@ -8,7 +8,7 @@ d2rradar serves a read-only, loopback-only HTTP API over immutable snapshots pro
 - Machine-readable specification: [`GET /api/v1/openapi.json`](#get-apiv1openapijson) (OpenAPI 3.0.3, with `components.schemas` `$ref` schemas for DTOs)
 - Related documentation:
   - [STRUCTURES.md](STRUCTURES.md) — native layouts, pointer chains, item/ownership rules, stat fixed-point rules, state IDs, skill records, quests, waypoints, roster, map seed, keybindings and hotbar banks
-  - [OFFSETS_95041.md](OFFSETS_95041.md) — version 3.4.95041 global/offset catalog and UI menu byte indices
+  - [OFFSETS_3.4.95041.md](OFFSETS_3.4.95041.md) — version 3.4.95041 global/offset catalog and UI menu byte indices
   - [SOURCES.md](SOURCES.md) — provenance hashes and explicit separation of static, synthetic-test, and live-observed evidence
   - [CLIENTS.md](CLIENTS.md) — dashboard behavior, SSE/browser integration and bundled client examples
   - [`profiles/schema.json`](../profiles/schema.json) — JSON Schema (Draft 2020-12) for runtime profile files
@@ -273,7 +273,7 @@ Top-level keys and sizes in the bundled version 3.4.95041 catalog:
 | `engineAddressCatalog` | Canonical engine address catalog: 123 unique canonical RVAs (`31` globals, `79` function anchors, `13` site anchors) plus `118` RFC 6901 JSON Pointer `aliases`. |
 | `sharedEngineStructures` | Data-table structure layout groups (5 entries). |
 
-Human-readable explanations of offsets and layouts are in [OFFSETS_95041.md](OFFSETS_95041.md) and [STRUCTURES.md](STRUCTURES.md). Entries marked unavailable or candidate are research/evidence notes, not supported runtime reads.
+Human-readable explanations of offsets and layouts are in [OFFSETS_3.4.95041.md](OFFSETS_3.4.95041.md) and [STRUCTURES.md](STRUCTURES.md). Entries marked unavailable or candidate are research/evidence notes, not supported runtime reads.
 
 ### Common query filter validation (`snapshot` and `units`)
 

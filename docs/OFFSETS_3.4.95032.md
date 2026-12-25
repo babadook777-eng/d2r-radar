@@ -2,7 +2,7 @@
 
 ## Scope
 
-This document covers the Battle.net Windows x64 client with PE `StringFileInfo FileVersion` **3.4.95032**. The Steam **3.4.95041** profile is documented separately in [OFFSETS_95041.md](OFFSETS_95041.md).
+This document covers the Battle.net Windows x64 client with PE `StringFileInfo FileVersion` **3.4.95032**. The Steam **3.4.95041** profile is documented separately in [OFFSETS_3.4.95041.md](OFFSETS_3.4.95041.md).
 
 Both runtime profiles are discovered automatically from `profiles/*.runtime.json`. The reader tries validated candidates and selects the profile whose module identity matches the attached process. No version flag is required for normal use.
 

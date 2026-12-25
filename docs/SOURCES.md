@@ -2,7 +2,7 @@
 
 `d2rradar` supports two Windows x64 clients: **Steam 3.4.95041** (`SizeOfImage` `0x279B000`) and **Battle.net 3.4.95032** (`SizeOfImage` `0x279C000`). Each has a separate runtime/catalog pair: [`3.4.95041.runtime.json`](../profiles/3.4.95041.runtime.json) + [`3.4.95041.catalog.json`](../profiles/3.4.95041.catalog.json), and [`3.4.95032.runtime.json`](../profiles/3.4.95032.runtime.json) + [`3.4.95032.catalog.json`](../profiles/3.4.95032.catalog.json). The daemon discovers both pairs and selects the validated profile for the running process automatically.
 
-No binary files, unpacked images, CASC/game assets, memory or process dumps, personal configs, save files, or credentials are included in this repository. Every layout, RVA, access rule, and evidence caveat needed to interpret an entry is stated directly in the catalogs and in [OFFSETS_95041.md](OFFSETS_95041.md), [OFFSETS_3.4.95032.md](OFFSETS_3.4.95032.md), [STRUCTURES.md](STRUCTURES.md), and [API.md](API.md).
+No binary files, unpacked images, CASC/game assets, memory or process dumps, personal configs, save files, or credentials are included in this repository. Every layout, RVA, access rule, and evidence caveat needed to interpret an entry is stated directly in the catalogs and in [OFFSETS_3.4.95041.md](OFFSETS_3.4.95041.md), [OFFSETS_3.4.95032.md](OFFSETS_3.4.95032.md), [STRUCTURES.md](STRUCTURES.md), and [API.md](API.md).
 
 ## 1. Offline verification provenance
 
@@ -14,7 +14,7 @@ Verification date: **2026-12-25**.
 | `textDump` | `69ba37a4ee74c8f485e755d375141d865f73e2188e7c39485b0dcb10f37cf17e` | `22910976` bytes (`0x15D9800`) |
 
 - Only hashes and byte sizes are published; unpacked executables and `.text` dumps stay outside the repository and release archives.
-- On that date, all **15 AOB patterns**, their hit counts/RVAs, RIP-relative targets, and hardcoded instruction-site byte sequences were re-verified offline against those hashed artifacts. Results are embedded in the catalog (`aobSignatures`) and summarized in [OFFSETS_95041.md](OFFSETS_95041.md).
+- On that date, all **15 AOB patterns**, their hit counts/RVAs, RIP-relative targets, and hardcoded instruction-site byte sequences were re-verified offline against those hashed artifacts. Results are embedded in the catalog (`aobSignatures`) and summarized in [OFFSETS_3.4.95041.md](OFFSETS_3.4.95041.md).
 - Offline byte-pattern and RIP-displacement matching proves **byte location only**. It does not by itself prove runtime semantics, dereference depth, current execution context, or in-game field validity — which is why runtime module identity checks and bounded exact reads remain mandatory.
 
 ### Battle.net 3.4.95032 artifacts and live AOB boundary
