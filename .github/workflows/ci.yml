@@ -10,7 +10,7 @@ permissions:
 jobs:
   build-and-test:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -21,14 +21,37 @@ jobs:
           go-version: '1.25.x'
           cache: false
 
+      - name: gofmt check
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $goFiles = @(Get-ChildItem -Recurse -Filter '*.go' -File | Where-Object { $_.FullName -notmatch '\\\.git\\' } | ForEach-Object FullName)
+          $unformatted = @(gofmt -l $goFiles)
+          if ($unformatted.Count -gt 0) {
+            throw "gofmt needed on:`n$($unformatted -join "`n")"
+          }
+          Write-Host "gofmt clean ($($goFiles.Count) files)"
+
       - name: Vet
         run: go vet -mod=readonly ./...
 
       - name: Test
-        run: go test -mod=readonly ./...
+        run: go test -mod=readonly -count=1 ./...
 
       - name: Build
         run: go build -mod=readonly -o d2rradar.exe ./cmd/d2rradar
+
+      - name: Fuzz smoke (offline AOB parser)
+        run: go test -mod=readonly ./scripts/aobcheck -run='^$' -fuzz=FuzzParsePatternAndFind -fuzztime=15s
+
+      - name: Python example tests
+        run: python examples/python/test_client.py
+
+      - name: JavaScript example tests
+        run: node --test examples/javascript/client.test.mjs
+
+      - name: Packaging and live-harness safety tests
+        run: python scripts/tests/test_scripts.py
 
       - name: Validate profile JSON files
         shell: pwsh
@@ -41,3 +64,80 @@ jobs:
             if ($null -eq $parsed) { throw "Failed to parse $($f.Name)" }
             Write-Host "Parsed profile JSON: $($f.Name)"
           }
+
+  staticcheck:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+
+      # Default staticcheck set minus ST1005 (error-string capitalization): two pre-existing
+      # production error strings trigger ST1005 and are outside quality-infra change scope.
+      - name: Staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@2025.1.1 -checks=inherit,-ST1005 ./...
+
+  govulncheck:
+    # Advisory: stdlib symbol-level findings depend on the patch release of the runner toolchain
+    # and a live vulnerability DB. Keeping this non-blocking prevents permanent red CI.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+
+  race:
+    # Advisory: Windows -race requires CGO plus a compatible MinGW gcc on the runner image.
+    runs-on: windows-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+
+      - name: Detect C compiler and run race tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $gcc = Get-Command gcc.exe -ErrorAction SilentlyContinue
+          if ($null -eq $gcc) {
+            foreach ($candidate in @('C:\msys64\mingw64\bin\gcc.exe', 'C:\Strawberry\c\bin\gcc.exe', 'C:\ProgramData\chocolatey\bin\gcc.exe')) {
+              if (Test-Path -LiteralPath $candidate) {
+                $dir = Split-Path -Parent $candidate
+                $env:PATH = "$dir;$env:PATH"
+                Add-Content -LiteralPath $env:GITHUB_PATH -Value $dir
+                $gcc = Get-Command gcc.exe -ErrorAction SilentlyContinue
+                if ($null -ne $gcc) { break }
+              }
+            }
+          }
+          if ($null -eq $gcc) {
+            Write-Host "::warning::No gcc found on Windows runner; skipping race tests for this run."
+            exit 0
+          }
+          Write-Host "Using C compiler: $($gcc.Source)"
+          $env:CGO_ENABLED = '1'
+          go test -race -mod=readonly -count=1 ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
